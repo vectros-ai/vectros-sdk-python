@@ -4,7 +4,15 @@ import typing
 
 DocumentExtractionOutcome = typing.Union[
     typing.Literal[
-        "OK", "TRUNCATED", "NO_TEXT", "ENCRYPTED", "UNSUPPORTED", "TOO_LARGE", "UNREADABLE", "NOT_EXTRACTED"
+        "OK",
+        "TRUNCATED",
+        "NO_TEXT",
+        "ENCRYPTED",
+        "UNSUPPORTED",
+        "TOO_LARGE",
+        "UNREADABLE",
+        "NOT_EXTRACTED",
+        "CUT_SHORT",
     ],
     typing.Any,
 ]

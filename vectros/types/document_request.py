@@ -72,7 +72,7 @@ class DocumentRequest(UniversalBaseModel):
         FieldMetadata(alias="externalId"),
         pydantic.Field(
             alias="externalId",
-            description="Stable, caller-supplied identifier for this document. Optional. Immutable after create. Unique within your account and context: posting again with the same `externalId` returns the existing document (idempotent ingest), and it is the key other records use to reference this one. Max 256 characters.",
+            description="Stable, caller-supplied identifier for this document. Optional. Immutable after create. Unique within your account and context: posting again with the same `externalId` returns the existing document (idempotent ingest), and it is the key other records use to reference this one. Max 256 characters. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.",
         ),
     ] = None
     expected_version: typing_extensions.Annotated[

@@ -83,7 +83,7 @@ class RecordResponse(UniversalBaseModel):
         FieldMetadata(alias="payloadPartial"),
         pydantic.Field(
             alias="payloadPartial",
-            description="True when THIS response returned only a PARTIAL payload — a large record's bulk fields are omitted from `payload` because you did not request them (a list or lookup without `includePayload=true`). Unlike `payloadExternalized` (which is also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete. To get the full payload, fetch the record by id (`GET /v1/records/{id}`) or pass `includePayload=true`. To UPDATE such a record, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear the omitted fields unless you pass `?allowClear=true`. Null (omitted) when the payload is complete.",
+            description="True when THIS response returned only a PARTIAL payload — a large record's bulk fields are omitted from `payload` because you did not request them (a list or lookup without `includePayload=true`). Unlike `payloadExternalized` (which is also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete. To get the full payload, fetch the record by id (`GET /v1/records/{id}`) or pass `includePayload=true`. To UPDATE such a record, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear the omitted fields unless you pass `?allowClear=true`. It is also true when the full payload could not be read for this response (a list, lookup or batch get with `includePayload=true`, a by-id read, or a create that returns an existing record); read the record by id again to get it. Null (omitted) when the payload is complete.",
         ),
     ] = None
     status: typing.Optional[RecordResponseStatus] = pydantic.Field(default=None)
@@ -109,7 +109,7 @@ class RecordResponse(UniversalBaseModel):
     ] = None
     scopes: typing.Optional[typing.List[str]] = pydantic.Field(default=None)
     """
-    The record's scope ownership as canonical `namespace:value` entries (at most 2). `org` and `client` are reserved namespace names; any other is one you registered yourself. Set at creation, either explicitly or automatically from the calling token's identity. Empty for a record owned by a user alone (or unowned). Filter lists by these values with `?scope=`.
+    The record's scope ownership as canonical `namespace:value` entries (at most 2). `org` and `client` are reserved namespace names, registered like any other; others are namespaces you registered yourself. Set at creation, either explicitly or automatically from the calling token's identity. Empty for a record owned by a user alone (or unowned). Filter lists by these values with `?scope=`.
     """
 
     index_status: typing_extensions.Annotated[
@@ -136,7 +136,7 @@ class RecordResponse(UniversalBaseModel):
         FieldMetadata(alias="geocodeStatus"),
         pydantic.Field(
             alias="geocodeStatus",
-            description="Read-only. For each `geo` field that is filled from an address (`geocode.from` on the schema), how its coordinates were obtained, keyed by field id. Absent when the record's type fills no field from an address. Geocoding runs only while the Geocoding waiver is signed for the tenant.",
+            description="Read-only. For each `geo` field that is filled from an address (`geocode.from` on the schema), how its coordinates were obtained, keyed by field id. Absent when the record's type fills no field from an address. Geocoding runs only on a paid plan, while the Geocoding waiver is signed for the tenant.",
         ),
     ] = None
     created_by: typing_extensions.Annotated[

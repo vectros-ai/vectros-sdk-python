@@ -52,7 +52,7 @@ class ErasureCertificate(UniversalBaseModel):
         FieldMetadata(alias="auditDisposition"),
         pydantic.Field(
             alias="auditDisposition",
-            description="The audit-trail disposition that was applied, echoing the request. `purge` is reported only for a request that was accepted for a subject type that supports it, and means the audit records of the erased rows were removed; stored audit payloads are deleted asynchronously and follow shortly after the request completes, and a delete that cannot complete is retried and raised to Vectros operations, so a completed request does not by itself prove every payload is already gone.",
+            description="The audit-trail disposition that was applied, echoing the request. `purge` means the audit records of the erased rows were removed; stored audit payloads are deleted asynchronously and follow shortly after the request completes, and a delete that cannot complete is retried and raised to Vectros operations, so a completed request does not by itself prove every payload is already gone.",
         ),
     ] = None
     identity_retained: typing_extensions.Annotated[

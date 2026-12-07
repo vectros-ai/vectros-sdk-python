@@ -90,8 +90,30 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 500:
                 raise InternalServerError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -133,7 +155,7 @@ class RawAuthClient:
         Parameters
         ----------
         subject_type : typing.Optional[str]
-            Kind of subject to account for: `user`, or any ownership namespace — the built-in `org` and `client`, or one you registered such as `team`. A subject kind is your data, not a fixed list.
+            Kind of subject to account for: `user`, or any ownership namespace registered in the app context, such as `org`, `client` or `team`. A subject kind is your data, not a fixed list.
 
         subject_id : typing.Optional[str]
             Identifier of the data subject whose read history to return — the primary accounting-of-disclosures axis. Must be supplied together with `subjectType` (and a `contextId`).
@@ -148,7 +170,7 @@ class RawAuthClient:
             End of the time window (ISO-8601 UTC, exclusive; defaults to now).
 
         action : typing.Optional[str]
-            Restrict to a single action: `read`, `list`, `lookup`, `search`, or `rag`.
+            Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, or `export`.
 
         caller_key_id : typing.Optional[str]
             Forensic axis — restrict to reads performed by a single credential (the API key / scoped token key id that made the call).
@@ -216,8 +238,30 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -267,8 +311,30 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -362,6 +428,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -397,6 +474,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -449,6 +537,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -462,6 +561,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -506,6 +616,17 @@ class RawAuthClient:
         try:
             if 200 <= _response.status_code < 300:
                 return HttpResponse(response=_response, data=None)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -539,6 +660,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             _response_json = _response.json()
         except JSONDecodeError:
             raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
@@ -562,7 +694,7 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[AdminLogsResponse]:
         """
-        Returns recent API call logs for your account. Each entry represents one API request; request and response bodies are never logged. `startTime` and `endTime` must be ISO-8601 UTC (e.g. `2025-01-15T09:00:00Z`); `endTime` defaults to now. Filter by resource, method, key id, or context id, or set `errorsOnly` to see only failures. Results are scoped to your account, derived from your token — never from input. Requires the `logs:r` scope.
+        Returns recent API call logs for your account. Each entry represents one API request; request and response bodies are never logged. The window from `startTime` to `endTime` may span at most 7 days (a longer one is refused with a 400), and a tenant may have at most 2 log searches in progress at a time, counted separately for live and test, (a third is refused with a 429 and a `Retry-After` header, and while that limit cannot be checked a search answers 503 and runs nothing). A search that does not finish in time is stopped and answers 400 with `errorCode` `LOG_SEARCH_TIMED_OUT`: narrow the window or add a filter. `startTime` and `endTime` must be ISO-8601 UTC (e.g. `2025-01-15T09:00:00Z`); `endTime` defaults to now. Filter by resource, method, key id, or context id, or set `errorsOnly` to see only failures. Results are scoped to your account, derived from your token — never from input. Requires the `logs:r` scope.
 
         Parameters
         ----------
@@ -634,8 +766,41 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -703,6 +868,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -716,6 +892,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -779,7 +966,7 @@ class RawAuthClient:
             The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a `roleId`-referencing profile has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
 
         status : typing.Optional[AccessProfileRequestStatus]
-            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths** (`0.43.0+`), with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
+            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -833,6 +1020,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -868,6 +1066,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -931,8 +1140,30 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -965,6 +1196,7 @@ class RawAuthClient:
         read_access_log_default: typing.Optional[bool] = OMIT,
         allow_self_erasure: typing.Optional[bool] = OMIT,
         self_erasure_grace_days: typing.Optional[int] = OMIT,
+        recovery_window_days: typing.Optional[int] = OMIT,
         identity_projection_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[AppContextResponse]:
@@ -974,7 +1206,7 @@ class RawAuthClient:
         Parameters
         ----------
         upsert : typing.Optional[bool]
-            When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, and `selfErasureGraceDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`.
+            When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, and `selfErasureGraceDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`, and a credential confined to one app context may apply it only to that context.
 
         context_id : typing.Optional[str]
             Your identifier for the app context. Must be 3-31 characters, start with a lowercase letter, and contain only lowercase letters, digits, and hyphens (for example `myapp`, `taskflow`, or `engineering-team`). Required when creating a context. Ignored when updating, since the URL path supplies the contextId on update.
@@ -989,7 +1221,7 @@ class RawAuthClient:
             Optional display name for the organization deploying this app context — distinct from `name`, which is the app's own identity. Used to personalize platform-sent correspondence (e.g. sub-user invitation emails) with your own branding instead of a generic app name.
 
         metering_axis : typing.Optional[str]
-            Declares the per-principal metering axis for this app context — enables visibility into and (with `principalUsageCap`) enforcement of per-principal usage within this context. Either `user` (per end-user) or `scope:<namespace>` (per declared namespace, e.g. `scope:org`). Only takes effect for an account with the corresponding feature enabled. When creating, omit it to keep context-only accounting (the default). When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
+            Declares the per-principal metering axis for this app context — enables visibility into and (with `principalUsageCap`) enforcement of per-principal usage within this context. Either `user` (per end-user) or `scope:<namespace>` (per declared namespace, e.g. `scope:org`). A `scope:<namespace>` value must name a namespace registered for this context (`POST /v1/namespaces`) when it is set or changed; a value the context already holds is kept. Only takes effect for an account with the corresponding feature enabled. When creating, omit it to keep context-only accounting (the default). When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
 
         principal_burst_limit : typing.Optional[int]
             Per-principal, per-minute request cap, for the opt-in per-principal burst-protection feature, at least 1. Only takes effect for an account with that feature enabled. When creating, omit it to leave it unset. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
@@ -1006,8 +1238,11 @@ class RawAuthClient:
         self_erasure_grace_days : typing.Optional[int]
             How many days a self-requested account deletion waits before it runs, so the user can cancel it: 0 to 30, default 7 when unset. 0 starts the deletion at once. Applied like `allowSelfErasure`.
 
+        recovery_window_days : typing.Optional[int]
+            How many days a replaced or deleted copy of this app context's stored objects is kept for recovery: record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). A schema's own setting overrides it; unset, the context inherits the account's setting, then 35 days. Fixed when each object is written: changing it never affects objects already stored. Applied on create, update and `?upsert=true`. On update, leaving it out and sending `null` both keep the current value, as for the context's other optional settings: the context's own value is removed in the developer portal, or set to the account's value (which then stays fixed if the account's value changes). Lengthening it needs only `app-contexts:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`.
+
         identity_projection_claims : typing.Optional[typing.Sequence[str]]
-            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Filled in once per profile, the first time a sign-in for that principal can supply a value — usually at profile-creation, but for an invited member not until they actually accept and sign in, since there is nothing to project before that. Once filled, a profile's projection does not update again even if this declaration or the underlying identity data changes later — changing this declaration affects only profiles that haven't been filled yet. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to disable future projection. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
+            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -1015,7 +1250,7 @@ class RawAuthClient:
         Returns
         -------
         HttpResponse[AppContextResponse]
-            A context with this contextId already exists; the existing context is returned.
+            A context with this contextId already exists; the existing context is returned. Without `?upsert=true`, a caller without the `app-contexts:r` scope, or confined to a different app context, gets only `contextId` and `created`; with `?upsert=true` (which needs `app-contexts:u`) the full context is returned.
         """
         _response = self._client_wrapper.httpx_client.request(
             "v1/app-contexts",
@@ -1034,6 +1269,7 @@ class RawAuthClient:
                 "readAccessLogDefault": read_access_log_default,
                 "allowSelfErasure": allow_self_erasure,
                 "selfErasureGraceDays": self_erasure_grace_days,
+                "recoveryWindowDays": recovery_window_days,
                 "identityProjectionClaims": identity_projection_claims,
             },
             headers={
@@ -1118,6 +1354,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             _response_json = _response.json()
         except JSONDecodeError:
             raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
@@ -1176,6 +1423,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -1189,6 +1447,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -1294,6 +1563,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -1329,6 +1609,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -1382,6 +1673,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -1395,6 +1697,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -1457,7 +1770,7 @@ class RawAuthClient:
             The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a `roleId`-referencing profile has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
 
         status : typing.Optional[AccessProfileRequestStatus]
-            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths** (`0.43.0+`), with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
+            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -1508,6 +1821,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -1543,6 +1867,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -1588,6 +1923,17 @@ class RawAuthClient:
         try:
             if 200 <= _response.status_code < 300:
                 return HttpResponse(response=_response, data=None)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -1623,6 +1969,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -1675,6 +2032,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -1688,6 +2056,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -1720,6 +2099,7 @@ class RawAuthClient:
         read_access_log_default: typing.Optional[bool] = OMIT,
         allow_self_erasure: typing.Optional[bool] = OMIT,
         self_erasure_grace_days: typing.Optional[int] = OMIT,
+        recovery_window_days: typing.Optional[int] = OMIT,
         identity_projection_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[AppContextResponse]:
@@ -1743,7 +2123,7 @@ class RawAuthClient:
             Optional display name for the organization deploying this app context — distinct from `name`, which is the app's own identity. Used to personalize platform-sent correspondence (e.g. sub-user invitation emails) with your own branding instead of a generic app name.
 
         metering_axis : typing.Optional[str]
-            Declares the per-principal metering axis for this app context — enables visibility into and (with `principalUsageCap`) enforcement of per-principal usage within this context. Either `user` (per end-user) or `scope:<namespace>` (per declared namespace, e.g. `scope:org`). Only takes effect for an account with the corresponding feature enabled. When creating, omit it to keep context-only accounting (the default). When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
+            Declares the per-principal metering axis for this app context — enables visibility into and (with `principalUsageCap`) enforcement of per-principal usage within this context. Either `user` (per end-user) or `scope:<namespace>` (per declared namespace, e.g. `scope:org`). A `scope:<namespace>` value must name a namespace registered for this context (`POST /v1/namespaces`) when it is set or changed; a value the context already holds is kept. Only takes effect for an account with the corresponding feature enabled. When creating, omit it to keep context-only accounting (the default). When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
 
         principal_burst_limit : typing.Optional[int]
             Per-principal, per-minute request cap, for the opt-in per-principal burst-protection feature, at least 1. Only takes effect for an account with that feature enabled. When creating, omit it to leave it unset. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
@@ -1760,8 +2140,11 @@ class RawAuthClient:
         self_erasure_grace_days : typing.Optional[int]
             How many days a self-requested account deletion waits before it runs, so the user can cancel it: 0 to 30, default 7 when unset. 0 starts the deletion at once. Applied like `allowSelfErasure`.
 
+        recovery_window_days : typing.Optional[int]
+            How many days a replaced or deleted copy of this app context's stored objects is kept for recovery: record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). A schema's own setting overrides it; unset, the context inherits the account's setting, then 35 days. Fixed when each object is written: changing it never affects objects already stored. Applied on create, update and `?upsert=true`. On update, leaving it out and sending `null` both keep the current value, as for the context's other optional settings: the context's own value is removed in the developer portal, or set to the account's value (which then stays fixed if the account's value changes). Lengthening it needs only `app-contexts:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`.
+
         identity_projection_claims : typing.Optional[typing.Sequence[str]]
-            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Filled in once per profile, the first time a sign-in for that principal can supply a value — usually at profile-creation, but for an invited member not until they actually accept and sign in, since there is nothing to project before that. Once filled, a profile's projection does not update again even if this declaration or the underlying identity data changes later — changing this declaration affects only profiles that haven't been filled yet. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to disable future projection. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
+            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -1785,6 +2168,7 @@ class RawAuthClient:
                 "readAccessLogDefault": read_access_log_default,
                 "allowSelfErasure": allow_self_erasure,
                 "selfErasureGraceDays": self_erasure_grace_days,
+                "recoveryWindowDays": recovery_window_days,
                 "identityProjectionClaims": identity_projection_claims,
             },
             headers={
@@ -1805,6 +2189,17 @@ class RawAuthClient:
                 return HttpResponse(response=_response, data=_data)
             if _response.status_code == 400:
                 raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -1849,6 +2244,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -1904,6 +2310,17 @@ class RawAuthClient:
                 return HttpResponse(response=_response, data=None)
             if _response.status_code == 400:
                 raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2012,6 +2429,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -2025,6 +2453,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2115,6 +2554,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -2150,6 +2600,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2195,6 +2656,17 @@ class RawAuthClient:
         try:
             if 200 <= _response.status_code < 300:
                 return HttpResponse(response=_response, data=None)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -2230,6 +2702,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2294,6 +2777,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -2307,6 +2801,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2372,6 +2877,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -2385,6 +2901,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2464,8 +2991,30 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2518,6 +3067,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -2531,6 +3091,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2665,6 +3236,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -2700,6 +3282,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2744,6 +3337,17 @@ class RawAuthClient:
         try:
             if 200 <= _response.status_code < 300:
                 return HttpResponse(response=_response, data=None)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -2779,6 +3383,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2842,8 +3457,30 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2974,6 +3611,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -2987,6 +3635,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -3060,6 +3719,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -3095,6 +3765,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -3168,6 +3849,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -3203,6 +3895,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -3250,6 +3953,28 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             _response_json = _response.json()
         except JSONDecodeError:
             raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
@@ -3319,8 +4044,30 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -3395,8 +4142,30 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -3480,6 +4249,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -3515,6 +4295,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -3567,6 +4358,17 @@ class RawAuthClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -3702,6 +4504,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -3726,6 +4539,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -3837,6 +4661,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -3872,6 +4707,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -3983,6 +4829,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -4018,6 +4875,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -4104,6 +4972,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -4128,6 +5007,17 @@ class RawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -4288,6 +5178,17 @@ class RawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             _response_json = _response.json()
         except JSONDecodeError:
             raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
@@ -4333,8 +5234,30 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 500:
                 raise InternalServerError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -4376,7 +5299,7 @@ class AsyncRawAuthClient:
         Parameters
         ----------
         subject_type : typing.Optional[str]
-            Kind of subject to account for: `user`, or any ownership namespace — the built-in `org` and `client`, or one you registered such as `team`. A subject kind is your data, not a fixed list.
+            Kind of subject to account for: `user`, or any ownership namespace registered in the app context, such as `org`, `client` or `team`. A subject kind is your data, not a fixed list.
 
         subject_id : typing.Optional[str]
             Identifier of the data subject whose read history to return — the primary accounting-of-disclosures axis. Must be supplied together with `subjectType` (and a `contextId`).
@@ -4391,7 +5314,7 @@ class AsyncRawAuthClient:
             End of the time window (ISO-8601 UTC, exclusive; defaults to now).
 
         action : typing.Optional[str]
-            Restrict to a single action: `read`, `list`, `lookup`, `search`, or `rag`.
+            Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, or `export`.
 
         caller_key_id : typing.Optional[str]
             Forensic axis — restrict to reads performed by a single credential (the API key / scoped token key id that made the call).
@@ -4459,8 +5382,30 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -4510,8 +5455,30 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -4605,6 +5572,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -4640,6 +5618,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -4692,6 +5681,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -4705,6 +5705,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -4749,6 +5760,17 @@ class AsyncRawAuthClient:
         try:
             if 200 <= _response.status_code < 300:
                 return AsyncHttpResponse(response=_response, data=None)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -4782,6 +5804,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             _response_json = _response.json()
         except JSONDecodeError:
             raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
@@ -4805,7 +5838,7 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[AdminLogsResponse]:
         """
-        Returns recent API call logs for your account. Each entry represents one API request; request and response bodies are never logged. `startTime` and `endTime` must be ISO-8601 UTC (e.g. `2025-01-15T09:00:00Z`); `endTime` defaults to now. Filter by resource, method, key id, or context id, or set `errorsOnly` to see only failures. Results are scoped to your account, derived from your token — never from input. Requires the `logs:r` scope.
+        Returns recent API call logs for your account. Each entry represents one API request; request and response bodies are never logged. The window from `startTime` to `endTime` may span at most 7 days (a longer one is refused with a 400), and a tenant may have at most 2 log searches in progress at a time, counted separately for live and test, (a third is refused with a 429 and a `Retry-After` header, and while that limit cannot be checked a search answers 503 and runs nothing). A search that does not finish in time is stopped and answers 400 with `errorCode` `LOG_SEARCH_TIMED_OUT`: narrow the window or add a filter. `startTime` and `endTime` must be ISO-8601 UTC (e.g. `2025-01-15T09:00:00Z`); `endTime` defaults to now. Filter by resource, method, key id, or context id, or set `errorsOnly` to see only failures. Results are scoped to your account, derived from your token — never from input. Requires the `logs:r` scope.
 
         Parameters
         ----------
@@ -4877,8 +5910,41 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -4946,6 +6012,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -4959,6 +6036,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -5022,7 +6110,7 @@ class AsyncRawAuthClient:
             The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a `roleId`-referencing profile has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
 
         status : typing.Optional[AccessProfileRequestStatus]
-            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths** (`0.43.0+`), with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
+            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -5076,6 +6164,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -5111,6 +6210,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -5174,8 +6284,30 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -5208,6 +6340,7 @@ class AsyncRawAuthClient:
         read_access_log_default: typing.Optional[bool] = OMIT,
         allow_self_erasure: typing.Optional[bool] = OMIT,
         self_erasure_grace_days: typing.Optional[int] = OMIT,
+        recovery_window_days: typing.Optional[int] = OMIT,
         identity_projection_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[AppContextResponse]:
@@ -5217,7 +6350,7 @@ class AsyncRawAuthClient:
         Parameters
         ----------
         upsert : typing.Optional[bool]
-            When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, and `selfErasureGraceDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`.
+            When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, and `selfErasureGraceDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`, and a credential confined to one app context may apply it only to that context.
 
         context_id : typing.Optional[str]
             Your identifier for the app context. Must be 3-31 characters, start with a lowercase letter, and contain only lowercase letters, digits, and hyphens (for example `myapp`, `taskflow`, or `engineering-team`). Required when creating a context. Ignored when updating, since the URL path supplies the contextId on update.
@@ -5232,7 +6365,7 @@ class AsyncRawAuthClient:
             Optional display name for the organization deploying this app context — distinct from `name`, which is the app's own identity. Used to personalize platform-sent correspondence (e.g. sub-user invitation emails) with your own branding instead of a generic app name.
 
         metering_axis : typing.Optional[str]
-            Declares the per-principal metering axis for this app context — enables visibility into and (with `principalUsageCap`) enforcement of per-principal usage within this context. Either `user` (per end-user) or `scope:<namespace>` (per declared namespace, e.g. `scope:org`). Only takes effect for an account with the corresponding feature enabled. When creating, omit it to keep context-only accounting (the default). When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
+            Declares the per-principal metering axis for this app context — enables visibility into and (with `principalUsageCap`) enforcement of per-principal usage within this context. Either `user` (per end-user) or `scope:<namespace>` (per declared namespace, e.g. `scope:org`). A `scope:<namespace>` value must name a namespace registered for this context (`POST /v1/namespaces`) when it is set or changed; a value the context already holds is kept. Only takes effect for an account with the corresponding feature enabled. When creating, omit it to keep context-only accounting (the default). When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
 
         principal_burst_limit : typing.Optional[int]
             Per-principal, per-minute request cap, for the opt-in per-principal burst-protection feature, at least 1. Only takes effect for an account with that feature enabled. When creating, omit it to leave it unset. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
@@ -5249,8 +6382,11 @@ class AsyncRawAuthClient:
         self_erasure_grace_days : typing.Optional[int]
             How many days a self-requested account deletion waits before it runs, so the user can cancel it: 0 to 30, default 7 when unset. 0 starts the deletion at once. Applied like `allowSelfErasure`.
 
+        recovery_window_days : typing.Optional[int]
+            How many days a replaced or deleted copy of this app context's stored objects is kept for recovery: record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). A schema's own setting overrides it; unset, the context inherits the account's setting, then 35 days. Fixed when each object is written: changing it never affects objects already stored. Applied on create, update and `?upsert=true`. On update, leaving it out and sending `null` both keep the current value, as for the context's other optional settings: the context's own value is removed in the developer portal, or set to the account's value (which then stays fixed if the account's value changes). Lengthening it needs only `app-contexts:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`.
+
         identity_projection_claims : typing.Optional[typing.Sequence[str]]
-            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Filled in once per profile, the first time a sign-in for that principal can supply a value — usually at profile-creation, but for an invited member not until they actually accept and sign in, since there is nothing to project before that. Once filled, a profile's projection does not update again even if this declaration or the underlying identity data changes later — changing this declaration affects only profiles that haven't been filled yet. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to disable future projection. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
+            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -5258,7 +6394,7 @@ class AsyncRawAuthClient:
         Returns
         -------
         AsyncHttpResponse[AppContextResponse]
-            A context with this contextId already exists; the existing context is returned.
+            A context with this contextId already exists; the existing context is returned. Without `?upsert=true`, a caller without the `app-contexts:r` scope, or confined to a different app context, gets only `contextId` and `created`; with `?upsert=true` (which needs `app-contexts:u`) the full context is returned.
         """
         _response = await self._client_wrapper.httpx_client.request(
             "v1/app-contexts",
@@ -5277,6 +6413,7 @@ class AsyncRawAuthClient:
                 "readAccessLogDefault": read_access_log_default,
                 "allowSelfErasure": allow_self_erasure,
                 "selfErasureGraceDays": self_erasure_grace_days,
+                "recoveryWindowDays": recovery_window_days,
                 "identityProjectionClaims": identity_projection_claims,
             },
             headers={
@@ -5361,6 +6498,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             _response_json = _response.json()
         except JSONDecodeError:
             raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
@@ -5419,6 +6567,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -5432,6 +6591,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -5537,6 +6707,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -5572,6 +6753,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -5625,6 +6817,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -5638,6 +6841,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -5700,7 +6914,7 @@ class AsyncRawAuthClient:
             The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a `roleId`-referencing profile has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
 
         status : typing.Optional[AccessProfileRequestStatus]
-            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths** (`0.43.0+`), with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
+            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -5751,6 +6965,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -5786,6 +7011,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -5831,6 +7067,17 @@ class AsyncRawAuthClient:
         try:
             if 200 <= _response.status_code < 300:
                 return AsyncHttpResponse(response=_response, data=None)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -5866,6 +7113,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -5918,6 +7176,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -5931,6 +7200,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -5963,6 +7243,7 @@ class AsyncRawAuthClient:
         read_access_log_default: typing.Optional[bool] = OMIT,
         allow_self_erasure: typing.Optional[bool] = OMIT,
         self_erasure_grace_days: typing.Optional[int] = OMIT,
+        recovery_window_days: typing.Optional[int] = OMIT,
         identity_projection_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[AppContextResponse]:
@@ -5986,7 +7267,7 @@ class AsyncRawAuthClient:
             Optional display name for the organization deploying this app context — distinct from `name`, which is the app's own identity. Used to personalize platform-sent correspondence (e.g. sub-user invitation emails) with your own branding instead of a generic app name.
 
         metering_axis : typing.Optional[str]
-            Declares the per-principal metering axis for this app context — enables visibility into and (with `principalUsageCap`) enforcement of per-principal usage within this context. Either `user` (per end-user) or `scope:<namespace>` (per declared namespace, e.g. `scope:org`). Only takes effect for an account with the corresponding feature enabled. When creating, omit it to keep context-only accounting (the default). When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
+            Declares the per-principal metering axis for this app context — enables visibility into and (with `principalUsageCap`) enforcement of per-principal usage within this context. Either `user` (per end-user) or `scope:<namespace>` (per declared namespace, e.g. `scope:org`). A `scope:<namespace>` value must name a namespace registered for this context (`POST /v1/namespaces`) when it is set or changed; a value the context already holds is kept. Only takes effect for an account with the corresponding feature enabled. When creating, omit it to keep context-only accounting (the default). When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
 
         principal_burst_limit : typing.Optional[int]
             Per-principal, per-minute request cap, for the opt-in per-principal burst-protection feature, at least 1. Only takes effect for an account with that feature enabled. When creating, omit it to leave it unset. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current value.
@@ -6003,8 +7284,11 @@ class AsyncRawAuthClient:
         self_erasure_grace_days : typing.Optional[int]
             How many days a self-requested account deletion waits before it runs, so the user can cancel it: 0 to 30, default 7 when unset. 0 starts the deletion at once. Applied like `allowSelfErasure`.
 
+        recovery_window_days : typing.Optional[int]
+            How many days a replaced or deleted copy of this app context's stored objects is kept for recovery: record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). A schema's own setting overrides it; unset, the context inherits the account's setting, then 35 days. Fixed when each object is written: changing it never affects objects already stored. Applied on create, update and `?upsert=true`. On update, leaving it out and sending `null` both keep the current value, as for the context's other optional settings: the context's own value is removed in the developer portal, or set to the account's value (which then stays fixed if the account's value changes). Lengthening it needs only `app-contexts:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`.
+
         identity_projection_claims : typing.Optional[typing.Sequence[str]]
-            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Filled in once per profile, the first time a sign-in for that principal can supply a value — usually at profile-creation, but for an invited member not until they actually accept and sign in, since there is nothing to project before that. Once filled, a profile's projection does not update again even if this declaration or the underlying identity data changes later — changing this declaration affects only profiles that haven't been filled yet. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to disable future projection. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
+            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -6028,6 +7312,7 @@ class AsyncRawAuthClient:
                 "readAccessLogDefault": read_access_log_default,
                 "allowSelfErasure": allow_self_erasure,
                 "selfErasureGraceDays": self_erasure_grace_days,
+                "recoveryWindowDays": recovery_window_days,
                 "identityProjectionClaims": identity_projection_claims,
             },
             headers={
@@ -6048,6 +7333,17 @@ class AsyncRawAuthClient:
                 return AsyncHttpResponse(response=_response, data=_data)
             if _response.status_code == 400:
                 raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6092,6 +7388,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6147,6 +7454,17 @@ class AsyncRawAuthClient:
                 return AsyncHttpResponse(response=_response, data=None)
             if _response.status_code == 400:
                 raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6255,6 +7573,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -6268,6 +7597,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6358,6 +7698,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -6393,6 +7744,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6438,6 +7800,17 @@ class AsyncRawAuthClient:
         try:
             if 200 <= _response.status_code < 300:
                 return AsyncHttpResponse(response=_response, data=None)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -6473,6 +7846,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6537,6 +7921,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -6550,6 +7945,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6615,6 +8021,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -6628,6 +8045,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6707,8 +8135,30 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6761,6 +8211,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -6774,6 +8235,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 404:
                 raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6908,6 +8380,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -6943,6 +8426,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -6987,6 +8481,17 @@ class AsyncRawAuthClient:
         try:
             if 200 <= _response.status_code < 300:
                 return AsyncHttpResponse(response=_response, data=None)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -7022,6 +8527,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -7085,8 +8601,30 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -7217,6 +8755,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -7230,6 +8779,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -7303,6 +8863,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -7338,6 +8909,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -7411,6 +8993,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -7446,6 +9039,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -7493,6 +9097,28 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             _response_json = _response.json()
         except JSONDecodeError:
             raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
@@ -7562,8 +9188,30 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -7638,8 +9286,30 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -7723,6 +9393,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -7758,6 +9439,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -7810,6 +9502,17 @@ class AsyncRawAuthClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -7945,6 +9648,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -7969,6 +9683,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -8080,6 +9805,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -8115,6 +9851,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -8226,6 +9973,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -8261,6 +10019,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -8347,6 +10116,17 @@ class AsyncRawAuthClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -8371,6 +10151,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -8522,6 +10313,17 @@ class AsyncRawAuthClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,

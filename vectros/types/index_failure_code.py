@@ -11,6 +11,9 @@ IndexFailureCode = typing.Union[
         "VECTOR_LIMIT_EXCEEDED",
         "INTERNAL",
         "LOCATION_NOT_INDEXED",
+        "INDEXING_TOO_LARGE",
+        "INDEXING_DEADLINE_EXCEEDED",
+        "SUBSCRIPTION_LIMIT_EXCEEDED",
     ],
     typing.Any,
 ]

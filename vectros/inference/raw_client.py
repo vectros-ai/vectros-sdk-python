@@ -74,6 +74,28 @@ class RawInferenceClient:
                     ),
                 )
                 return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             _response_json = _response.json()
         except JSONDecodeError:
             raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
@@ -103,7 +125,7 @@ class RawInferenceClient:
         Parameters
         ----------
         messages : typing.Sequence[ChatMessage]
-            The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither.
+            The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither.
 
         model : typing.Optional[str]
             Model alias to use, from the list returned by `GET /v1/models`. Defaults to `claude-haiku-5-5`. `claude-haiku-4-5` remains available: name it to use that model. When `providerAlias` is set, this instead names the MODEL on that BYO provider's own id space (opaque to Vectros) — falls back to the provider config's own default model when omitted.
@@ -112,7 +134,7 @@ class RawInferenceClient:
             Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
 
         temperature : typing.Optional[float]
-            Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
 
         top_p : typing.Optional[float]
             Top-p (nucleus) sampling. Ignored when `temperature` is greater than 0, and for a model that does not accept sampling settings.
@@ -326,7 +348,7 @@ class RawInferenceClient:
             Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
 
         temperature : typing.Optional[float]
-            Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting.
@@ -546,7 +568,7 @@ class RawInferenceClient:
             Maximum number of tokens to generate. Defaults to 1024; the maximum is 4096.
 
         temperature : typing.Optional[float]
-            Sampling temperature. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting.
@@ -770,6 +792,28 @@ class AsyncRawInferenceClient:
                     ),
                 )
                 return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             _response_json = _response.json()
         except JSONDecodeError:
             raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
@@ -799,7 +843,7 @@ class AsyncRawInferenceClient:
         Parameters
         ----------
         messages : typing.Sequence[ChatMessage]
-            The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither.
+            The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither.
 
         model : typing.Optional[str]
             Model alias to use, from the list returned by `GET /v1/models`. Defaults to `claude-haiku-5-5`. `claude-haiku-4-5` remains available: name it to use that model. When `providerAlias` is set, this instead names the MODEL on that BYO provider's own id space (opaque to Vectros) — falls back to the provider config's own default model when omitted.
@@ -808,7 +852,7 @@ class AsyncRawInferenceClient:
             Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
 
         temperature : typing.Optional[float]
-            Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
 
         top_p : typing.Optional[float]
             Top-p (nucleus) sampling. Ignored when `temperature` is greater than 0, and for a model that does not accept sampling settings.
@@ -1022,7 +1066,7 @@ class AsyncRawInferenceClient:
             Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
 
         temperature : typing.Optional[float]
-            Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting.
@@ -1242,7 +1286,7 @@ class AsyncRawInferenceClient:
             Maximum number of tokens to generate. Defaults to 1024; the maximum is 4096.
 
         temperature : typing.Optional[float]
-            Sampling temperature. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting.

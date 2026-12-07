@@ -67,7 +67,7 @@ class RecordRequest(UniversalBaseModel):
         FieldMetadata(alias="externalId"),
         pydantic.Field(
             alias="externalId",
-            description="Your own stable identifier for this record. Optional, and immutable after create. Unique within your account, context, and record type: posting again with the same `externalId` returns the existing record (idempotent create), and it is the key other records reference. Maximum 256 characters.",
+            description="Your own stable identifier for this record. Optional, and immutable after create. Unique within your account, context, and record type: posting again with the same `externalId` returns the existing record (idempotent create), and it is the key other records reference. Maximum 256 characters. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.",
         ),
     ] = None
     index_mode: typing_extensions.Annotated[

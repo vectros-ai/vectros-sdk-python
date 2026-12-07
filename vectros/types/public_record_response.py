@@ -34,7 +34,10 @@ class PublicRecordResponse(UniversalBaseModel):
     published_at: typing_extensions.Annotated[
         typing.Optional[str],
         FieldMetadata(alias="publishedAt"),
-        pydantic.Field(alias="publishedAt", description="When the record was created (ISO-8601)."),
+        pydantic.Field(
+            alias="publishedAt",
+            description="When the record was first published (ISO-8601). For a type whose public view is in record mode, when the record was created. For a projection type, when its current public copy was first written: it stays the same while the record stays published, and a record published again after being unpublished gets a new value. Search by it with `publishedAfter` and `publishedBefore`.",
+        ),
     ] = None
     geo_precision: typing_extensions.Annotated[
         typing.Optional[typing.Dict[str, typing.Any]],

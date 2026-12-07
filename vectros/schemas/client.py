@@ -14,6 +14,7 @@ from ..types.schema_page import SchemaPage
 from ..types.schema_request_allowed_surfaces_item import SchemaRequestAllowedSurfacesItem
 from ..types.schema_request_file_profile import SchemaRequestFileProfile
 from ..types.schema_request_index_mode import SchemaRequestIndexMode
+from ..types.schema_request_stemming import SchemaRequestStemming
 from ..types.schema_request_storage_profile import SchemaRequestStorageProfile
 from ..types.schema_response import SchemaResponse
 from ..types.write_policy import WritePolicy
@@ -129,6 +130,8 @@ class SchemasClient:
         user_id: typing.Optional[str] = OMIT,
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
+        recovery_window_days: typing.Optional[int] = OMIT,
+        stemming: typing.Optional[SchemaRequestStemming] = OMIT,
         public_view: typing.Optional[PublicViewDef] = OMIT,
         write_policy: typing.Optional[WritePolicy] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
@@ -160,7 +163,7 @@ class SchemasClient:
             UI rendering hints keyed by field id.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a change-history (version) trail is kept for this type's data; setting it false stops recording the trail but never affects your record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
@@ -194,6 +197,12 @@ class SchemasClient:
 
         based_on : typing.Optional[str]
             The id of an existing schema this one is a CUSTOMIZATION of, when a schema named `typeName` already exists in this context — required in that case (a same-named schema without it is rejected: "specify basedOn"), and must be omitted when this create is the FIRST schema under that name (it becomes that name's shared base, and must be created with no `userId`/`scopes` — a root/unscoped credential). Must point directly at the base (one hop); a schema that itself declares `basedOn` is rejected. Immutable once set.
+
+        recovery_window_days : typing.Optional[int]
+            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
+
+        stemming : typing.Optional[SchemaRequestStemming]
+            How this type's text is indexed for keyword search: `en` adds an English stemmed, accent-folded copy, so a search with `stemming` finds other forms of a word; `none` indexes the text exactly. Search storage counts the copy: about 0.8 times the size of English text, none for text with no Latin letters. Omitted, the account's default applies, then `en`. On update, omit it to keep it; null removes it.
 
         public_view : typing.Optional[PublicViewDef]
 
@@ -261,6 +270,8 @@ class SchemasClient:
             user_id=user_id,
             scopes=scopes,
             based_on=based_on,
+            recovery_window_days=recovery_window_days,
+            stemming=stemming,
             public_view=public_view,
             write_policy=write_policy,
             request_options=request_options,
@@ -321,6 +332,8 @@ class SchemasClient:
         user_id: typing.Optional[str] = OMIT,
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
+        recovery_window_days: typing.Optional[int] = OMIT,
+        stemming: typing.Optional[SchemaRequestStemming] = OMIT,
         public_view: typing.Optional[PublicViewDef] = OMIT,
         write_policy: typing.Optional[WritePolicy] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
@@ -352,7 +365,7 @@ class SchemasClient:
             UI rendering hints keyed by field id.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a change-history (version) trail is kept for this type's data; setting it false stops recording the trail but never affects your record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
@@ -386,6 +399,12 @@ class SchemasClient:
 
         based_on : typing.Optional[str]
             The id of an existing schema this one is a CUSTOMIZATION of, when a schema named `typeName` already exists in this context — required in that case (a same-named schema without it is rejected: "specify basedOn"), and must be omitted when this create is the FIRST schema under that name (it becomes that name's shared base, and must be created with no `userId`/`scopes` — a root/unscoped credential). Must point directly at the base (one hop); a schema that itself declares `basedOn` is rejected. Immutable once set.
+
+        recovery_window_days : typing.Optional[int]
+            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
+
+        stemming : typing.Optional[SchemaRequestStemming]
+            How this type's text is indexed for keyword search: `en` adds an English stemmed, accent-folded copy, so a search with `stemming` finds other forms of a word; `none` indexes the text exactly. Search storage counts the copy: about 0.8 times the size of English text, none for text with no Latin letters. Omitted, the account's default applies, then `en`. On update, omit it to keep it; null removes it.
 
         public_view : typing.Optional[PublicViewDef]
 
@@ -431,6 +450,8 @@ class SchemasClient:
             user_id=user_id,
             scopes=scopes,
             based_on=based_on,
+            recovery_window_days=recovery_window_days,
+            stemming=stemming,
             public_view=public_view,
             write_policy=write_policy,
             request_options=request_options,
@@ -692,6 +713,8 @@ class AsyncSchemasClient:
         user_id: typing.Optional[str] = OMIT,
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
+        recovery_window_days: typing.Optional[int] = OMIT,
+        stemming: typing.Optional[SchemaRequestStemming] = OMIT,
         public_view: typing.Optional[PublicViewDef] = OMIT,
         write_policy: typing.Optional[WritePolicy] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
@@ -723,7 +746,7 @@ class AsyncSchemasClient:
             UI rendering hints keyed by field id.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a change-history (version) trail is kept for this type's data; setting it false stops recording the trail but never affects your record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
@@ -757,6 +780,12 @@ class AsyncSchemasClient:
 
         based_on : typing.Optional[str]
             The id of an existing schema this one is a CUSTOMIZATION of, when a schema named `typeName` already exists in this context — required in that case (a same-named schema without it is rejected: "specify basedOn"), and must be omitted when this create is the FIRST schema under that name (it becomes that name's shared base, and must be created with no `userId`/`scopes` — a root/unscoped credential). Must point directly at the base (one hop); a schema that itself declares `basedOn` is rejected. Immutable once set.
+
+        recovery_window_days : typing.Optional[int]
+            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
+
+        stemming : typing.Optional[SchemaRequestStemming]
+            How this type's text is indexed for keyword search: `en` adds an English stemmed, accent-folded copy, so a search with `stemming` finds other forms of a word; `none` indexes the text exactly. Search storage counts the copy: about 0.8 times the size of English text, none for text with no Latin letters. Omitted, the account's default applies, then `en`. On update, omit it to keep it; null removes it.
 
         public_view : typing.Optional[PublicViewDef]
 
@@ -832,6 +861,8 @@ class AsyncSchemasClient:
             user_id=user_id,
             scopes=scopes,
             based_on=based_on,
+            recovery_window_days=recovery_window_days,
+            stemming=stemming,
             public_view=public_view,
             write_policy=write_policy,
             request_options=request_options,
@@ -900,6 +931,8 @@ class AsyncSchemasClient:
         user_id: typing.Optional[str] = OMIT,
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
+        recovery_window_days: typing.Optional[int] = OMIT,
+        stemming: typing.Optional[SchemaRequestStemming] = OMIT,
         public_view: typing.Optional[PublicViewDef] = OMIT,
         write_policy: typing.Optional[WritePolicy] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
@@ -931,7 +964,7 @@ class AsyncSchemasClient:
             UI rendering hints keyed by field id.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a change-history (version) trail is kept for this type's data; setting it false stops recording the trail but never affects your record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
@@ -965,6 +998,12 @@ class AsyncSchemasClient:
 
         based_on : typing.Optional[str]
             The id of an existing schema this one is a CUSTOMIZATION of, when a schema named `typeName` already exists in this context — required in that case (a same-named schema without it is rejected: "specify basedOn"), and must be omitted when this create is the FIRST schema under that name (it becomes that name's shared base, and must be created with no `userId`/`scopes` — a root/unscoped credential). Must point directly at the base (one hop); a schema that itself declares `basedOn` is rejected. Immutable once set.
+
+        recovery_window_days : typing.Optional[int]
+            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
+
+        stemming : typing.Optional[SchemaRequestStemming]
+            How this type's text is indexed for keyword search: `en` adds an English stemmed, accent-folded copy, so a search with `stemming` finds other forms of a word; `none` indexes the text exactly. Search storage counts the copy: about 0.8 times the size of English text, none for text with no Latin letters. Omitted, the account's default applies, then `en`. On update, omit it to keep it; null removes it.
 
         public_view : typing.Optional[PublicViewDef]
 
@@ -1018,6 +1057,8 @@ class AsyncSchemasClient:
             user_id=user_id,
             scopes=scopes,
             based_on=based_on,
+            recovery_window_days=recovery_window_days,
+            stemming=stemming,
             public_view=public_view,
             write_policy=write_policy,
             request_options=request_options,

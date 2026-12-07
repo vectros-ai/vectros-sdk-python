@@ -50,12 +50,12 @@ class Credits(UniversalBaseModel):
         FieldMetadata(alias="includedCredits"),
         pydantic.Field(
             alias="includedCredits",
-            description="The credits included in the period's price, above which usage counts as overage. Equals `limit` unless an overage agreement sets a different included amount. Null when the account has no monthly limit, and not reported to a token confined to some app contexts.",
+            description="The credits included in the period's price, above which usage counts as overage. Equals `limit` unless an overage agreement sets a different included amount. With an overage agreement that sets an included amount it is that amount, even when `limit` is null (no monthly limit). Otherwise null when the account has no monthly limit. Not reported to a token confined to some app contexts.",
         ),
     ] = None
     overage: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Credits of overage for the period. With self-service overage it is the overage billed, at most your monthly budget, in whole credits rounded up as billed; for the current month it is what has been billed so far, so `used` can be past `limit` by more than it while recent usage is still being billed. With an overage agreement it is the usage past `includedCredits`, up to `admissionLimit`. Zero without overage. Not reported (null) to a token confined to some app contexts.
+    Credits of overage for the period. With self-service overage it is the overage billed, at most your monthly budget, in whole credits rounded up as billed; for the current month it is what has been billed so far, so `used` can be past `limit` by more than it while recent usage is still being billed. With an overage agreement it is the usage past `includedCredits`, up to `admissionLimit` (without an upper bound when `admissionLimit` is null). Zero without overage. Not reported (null) to a token confined to some app contexts.
     """
 
     breakdown: typing.Optional[CreditBreakdown] = None

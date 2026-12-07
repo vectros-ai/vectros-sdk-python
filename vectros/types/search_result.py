@@ -77,7 +77,7 @@ class SearchResult(UniversalBaseModel):
         FieldMetadata(alias="sourceType"),
         pydantic.Field(
             alias="sourceType",
-            description="Indicates what kind of source item this result came from: `PartnerDocument` for documents ingested via `POST /v1/documents` or `POST /v1/documents/upload`, and `GenericRecord` for typed records created via `POST /v1/records`. Use this to branch when rendering a mix of documents and records from a unified search.",
+            description="Indicates what kind of source item this result came from: `Document` for documents ingested via `POST /v1/documents` or `POST /v1/documents/upload`, and `GenericRecord` for typed records created via `POST /v1/records`. Use this to branch when rendering a mix of documents and records from a unified search.",
         ),
     ] = None
     metadata: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)

@@ -175,7 +175,7 @@ class IdentityClient:
             Which app context owns the new entity. **Required when the namespace is context-placed** and omitted otherwise: a tenant-placed namespace's entities are shared by every context, so supplying one is rejected. A context-confined credential may only name its own context. An entity's context is fixed at creation and cannot be changed afterwards.
 
         external_id : typing.Optional[str]
-            Your own unique identifier for this entity, unique within its namespace and app context. Used for idempotent create: if an entity with this `externalId` already exists there, it is returned instead of creating a duplicate. A namespace registered to one app context is a separate space from a tenant-wide namespace of the same name, so the same `externalId` may legitimately exist in both. On update you may supply a different value to re-point the entity, but it must still be unused in that space — moving onto an `externalId` another entity holds is rejected with `400`. Two entities therefore cannot swap identifiers directly; move one to a temporary value first. Required when creating; on update, omit it to keep the current value.
+            Your own unique identifier for this entity, unique within its namespace and app context, matched exactly (case included; nothing is trimmed). Used for idempotent create: if an entity with this `externalId` already exists there, it is returned instead of creating a duplicate. A namespace registered to one app context is a separate space from a tenant-wide namespace of the same name, so the same `externalId` may legitimately exist in both. On update you may supply a different value to re-point the entity, but it must still be unused in that space — moving onto an `externalId` another entity holds is rejected with `400`. Two entities therefore cannot swap identifiers directly; move one to a temporary value first. Required when creating; on update, omit it to keep the current value.
 
         name : typing.Optional[str]
             Human-readable name for the entity.
@@ -302,7 +302,7 @@ class IdentityClient:
             Which app context to read from. **Required when the namespace is context-placed** and rejected otherwise: a tenant-placed namespace's entities are shared by every context, so there is nothing to name. A context-placed namespace's entities belong to exactly one context and are invisible from the others — the same `externalId` may name a different entity in each. A context-confined credential may only name its own context.
 
         external_id : typing.Optional[str]
-            Your own unique identifier for this entity, unique within its namespace and app context. Used for idempotent create: if an entity with this `externalId` already exists there, it is returned instead of creating a duplicate. A namespace registered to one app context is a separate space from a tenant-wide namespace of the same name, so the same `externalId` may legitimately exist in both. On update you may supply a different value to re-point the entity, but it must still be unused in that space — moving onto an `externalId` another entity holds is rejected with `400`. Two entities therefore cannot swap identifiers directly; move one to a temporary value first. Required when creating; on update, omit it to keep the current value.
+            Your own unique identifier for this entity, unique within its namespace and app context, matched exactly (case included; nothing is trimmed). Used for idempotent create: if an entity with this `externalId` already exists there, it is returned instead of creating a duplicate. A namespace registered to one app context is a separate space from a tenant-wide namespace of the same name, so the same `externalId` may legitimately exist in both. On update you may supply a different value to re-point the entity, but it must still be unused in that space — moving onto an `externalId` another entity holds is rejected with `400`. Two entities therefore cannot swap identifiers directly; move one to a temporary value first. Required when creating; on update, omit it to keep the current value.
 
         name : typing.Optional[str]
             Human-readable name for the entity.
@@ -436,7 +436,7 @@ class IdentityClient:
             Which app context to read from. **Required when the namespace is context-placed** and rejected otherwise: a tenant-placed namespace's entities are shared by every context, so there is nothing to name. A context-placed namespace's entities belong to exactly one context and are invisible from the others — the same `externalId` may name a different entity in each. A context-confined credential may only name its own context.
 
         value : typing.Optional[str]
-            Exact value to match. Mutually exclusive with `from`/`to` and `prefix`.
+            Exact value to match, case included. Mutually exclusive with `from`/`to` and `prefix`.
 
         from_ : typing.Optional[str]
             Inclusive lower bound for a range lookup (requires `to`; supported only on range-enabled, non-sensitive fields). Mutually exclusive with `value` and `prefix`.
@@ -505,7 +505,7 @@ class IdentityClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ModelDataVersionPage:
         """
-        Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted in the history. Requires the `entities:r:<namespace>` scope.
+        Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope.
 
         Parameters
         ----------
@@ -961,10 +961,10 @@ class IdentityClient:
             When `true`, if a user with the same `externalId` already exists its mutable fields (email, status, payload, schemaId) are updated to the submitted values instead of being returned unchanged; the immutable `externalId` and `type` are never changed, `email` cannot be changed while an invitation to that user is still outstanding, and a user whose invitation has not been accepted cannot be set to `ACTIVE`. Defaults to `false`. Requires the `users:u` scope in addition to `users:c`. A context-confined credential attempting to overwrite a user outside its own app context receives the uniform `400` ("already exists") rather than the overwrite.
 
         external_id : typing.Optional[str]
-            Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value.
+            Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.
 
         email : typing.Optional[str]
-            The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API.
+            The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API. Stored as you send it. Looking a user up by email (`GET /v1/users/exists-by-email`) and matching an invitation to a user ignore case.
 
         status : typing.Optional[UserRequestStatus]
             The user's lifecycle status. `ACTIVE` users can be used normally; `SUSPENDED` users are retained and cannot be issued new credentials, and any credentials they already hold stop working shortly after (already-issued scoped API keys stop authenticating within minutes; already-issued tokens run out their remaining lifetime and cannot be renewed). `PENDING` is a server-managed state for invitations awaiting acceptance and cannot be set on this endpoint: send only `ACTIVE` or `SUSPENDED`. The account owner's user can never be set to `SUSPENDED`. (A pending user becomes `ACTIVE` by sending status=ACTIVE together with `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true`.)
@@ -1076,10 +1076,10 @@ class IdentityClient:
             The Vectros-assigned UUID of the user.
 
         external_id : typing.Optional[str]
-            Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value.
+            Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.
 
         email : typing.Optional[str]
-            The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API.
+            The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API. Stored as you send it. Looking a user up by email (`GET /v1/users/exists-by-email`) and matching an invitation to a user ignore case.
 
         status : typing.Optional[UserRequestStatus]
             The user's lifecycle status. `ACTIVE` users can be used normally; `SUSPENDED` users are retained and cannot be issued new credentials, and any credentials they already hold stop working shortly after (already-issued scoped API keys stop authenticating within minutes; already-issued tokens run out their remaining lifetime and cannot be renewed). `PENDING` is a server-managed state for invitations awaiting acceptance and cannot be set on this endpoint: send only `ACTIVE` or `SUSPENDED`. The account owner's user can never be set to `SUSPENDED`. (A pending user becomes `ACTIVE` by sending status=ACTIVE together with `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true`.)
@@ -1194,7 +1194,7 @@ class IdentityClient:
             Name of the lookup field declared on the schema. For a field marked sensitive, this body variant is required (the GET variant rejects looking up by a sensitive value).
 
         value : typing.Optional[str]
-            Exact value to match. Mutually exclusive with `from`/`to` and `prefix`.
+            Exact value to match, case included. Mutually exclusive with `from`/`to` and `prefix`.
 
         from_ : typing.Optional[str]
             Inclusive lower bound for a range lookup (requires `to`; supported only on range-enabled, non-sensitive fields). Mutually exclusive with `value` and `prefix`.
@@ -1301,7 +1301,7 @@ class IdentityClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ModelDataVersionPage:
         """
-        Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted in every historical version. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
+        Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
 
         Parameters
         ----------
@@ -1494,7 +1494,7 @@ class AsyncIdentityClient:
             Which app context owns the new entity. **Required when the namespace is context-placed** and omitted otherwise: a tenant-placed namespace's entities are shared by every context, so supplying one is rejected. A context-confined credential may only name its own context. An entity's context is fixed at creation and cannot be changed afterwards.
 
         external_id : typing.Optional[str]
-            Your own unique identifier for this entity, unique within its namespace and app context. Used for idempotent create: if an entity with this `externalId` already exists there, it is returned instead of creating a duplicate. A namespace registered to one app context is a separate space from a tenant-wide namespace of the same name, so the same `externalId` may legitimately exist in both. On update you may supply a different value to re-point the entity, but it must still be unused in that space — moving onto an `externalId` another entity holds is rejected with `400`. Two entities therefore cannot swap identifiers directly; move one to a temporary value first. Required when creating; on update, omit it to keep the current value.
+            Your own unique identifier for this entity, unique within its namespace and app context, matched exactly (case included; nothing is trimmed). Used for idempotent create: if an entity with this `externalId` already exists there, it is returned instead of creating a duplicate. A namespace registered to one app context is a separate space from a tenant-wide namespace of the same name, so the same `externalId` may legitimately exist in both. On update you may supply a different value to re-point the entity, but it must still be unused in that space — moving onto an `externalId` another entity holds is rejected with `400`. Two entities therefore cannot swap identifiers directly; move one to a temporary value first. Required when creating; on update, omit it to keep the current value.
 
         name : typing.Optional[str]
             Human-readable name for the entity.
@@ -1639,7 +1639,7 @@ class AsyncIdentityClient:
             Which app context to read from. **Required when the namespace is context-placed** and rejected otherwise: a tenant-placed namespace's entities are shared by every context, so there is nothing to name. A context-placed namespace's entities belong to exactly one context and are invisible from the others — the same `externalId` may name a different entity in each. A context-confined credential may only name its own context.
 
         external_id : typing.Optional[str]
-            Your own unique identifier for this entity, unique within its namespace and app context. Used for idempotent create: if an entity with this `externalId` already exists there, it is returned instead of creating a duplicate. A namespace registered to one app context is a separate space from a tenant-wide namespace of the same name, so the same `externalId` may legitimately exist in both. On update you may supply a different value to re-point the entity, but it must still be unused in that space — moving onto an `externalId` another entity holds is rejected with `400`. Two entities therefore cannot swap identifiers directly; move one to a temporary value first. Required when creating; on update, omit it to keep the current value.
+            Your own unique identifier for this entity, unique within its namespace and app context, matched exactly (case included; nothing is trimmed). Used for idempotent create: if an entity with this `externalId` already exists there, it is returned instead of creating a duplicate. A namespace registered to one app context is a separate space from a tenant-wide namespace of the same name, so the same `externalId` may legitimately exist in both. On update you may supply a different value to re-point the entity, but it must still be unused in that space — moving onto an `externalId` another entity holds is rejected with `400`. Two entities therefore cannot swap identifiers directly; move one to a temporary value first. Required when creating; on update, omit it to keep the current value.
 
         name : typing.Optional[str]
             Human-readable name for the entity.
@@ -1789,7 +1789,7 @@ class AsyncIdentityClient:
             Which app context to read from. **Required when the namespace is context-placed** and rejected otherwise: a tenant-placed namespace's entities are shared by every context, so there is nothing to name. A context-placed namespace's entities belong to exactly one context and are invisible from the others — the same `externalId` may name a different entity in each. A context-confined credential may only name its own context.
 
         value : typing.Optional[str]
-            Exact value to match. Mutually exclusive with `from`/`to` and `prefix`.
+            Exact value to match, case included. Mutually exclusive with `from`/`to` and `prefix`.
 
         from_ : typing.Optional[str]
             Inclusive lower bound for a range lookup (requires `to`; supported only on range-enabled, non-sensitive fields). Mutually exclusive with `value` and `prefix`.
@@ -1866,7 +1866,7 @@ class AsyncIdentityClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ModelDataVersionPage:
         """
-        Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted in the history. Requires the `entities:r:<namespace>` scope.
+        Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope.
 
         Parameters
         ----------
@@ -2382,10 +2382,10 @@ class AsyncIdentityClient:
             When `true`, if a user with the same `externalId` already exists its mutable fields (email, status, payload, schemaId) are updated to the submitted values instead of being returned unchanged; the immutable `externalId` and `type` are never changed, `email` cannot be changed while an invitation to that user is still outstanding, and a user whose invitation has not been accepted cannot be set to `ACTIVE`. Defaults to `false`. Requires the `users:u` scope in addition to `users:c`. A context-confined credential attempting to overwrite a user outside its own app context receives the uniform `400` ("already exists") rather than the overwrite.
 
         external_id : typing.Optional[str]
-            Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value.
+            Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.
 
         email : typing.Optional[str]
-            The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API.
+            The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API. Stored as you send it. Looking a user up by email (`GET /v1/users/exists-by-email`) and matching an invitation to a user ignore case.
 
         status : typing.Optional[UserRequestStatus]
             The user's lifecycle status. `ACTIVE` users can be used normally; `SUSPENDED` users are retained and cannot be issued new credentials, and any credentials they already hold stop working shortly after (already-issued scoped API keys stop authenticating within minutes; already-issued tokens run out their remaining lifetime and cannot be renewed). `PENDING` is a server-managed state for invitations awaiting acceptance and cannot be set on this endpoint: send only `ACTIVE` or `SUSPENDED`. The account owner's user can never be set to `SUSPENDED`. (A pending user becomes `ACTIVE` by sending status=ACTIVE together with `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true`.)
@@ -2513,10 +2513,10 @@ class AsyncIdentityClient:
             The Vectros-assigned UUID of the user.
 
         external_id : typing.Optional[str]
-            Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value.
+            Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.
 
         email : typing.Optional[str]
-            The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API.
+            The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API. Stored as you send it. Looking a user up by email (`GET /v1/users/exists-by-email`) and matching an invitation to a user ignore case.
 
         status : typing.Optional[UserRequestStatus]
             The user's lifecycle status. `ACTIVE` users can be used normally; `SUSPENDED` users are retained and cannot be issued new credentials, and any credentials they already hold stop working shortly after (already-issued scoped API keys stop authenticating within minutes; already-issued tokens run out their remaining lifetime and cannot be renewed). `PENDING` is a server-managed state for invitations awaiting acceptance and cannot be set on this endpoint: send only `ACTIVE` or `SUSPENDED`. The account owner's user can never be set to `SUSPENDED`. (A pending user becomes `ACTIVE` by sending status=ACTIVE together with `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true`.)
@@ -2647,7 +2647,7 @@ class AsyncIdentityClient:
             Name of the lookup field declared on the schema. For a field marked sensitive, this body variant is required (the GET variant rejects looking up by a sensitive value).
 
         value : typing.Optional[str]
-            Exact value to match. Mutually exclusive with `from`/`to` and `prefix`.
+            Exact value to match, case included. Mutually exclusive with `from`/`to` and `prefix`.
 
         from_ : typing.Optional[str]
             Inclusive lower bound for a range lookup (requires `to`; supported only on range-enabled, non-sensitive fields). Mutually exclusive with `value` and `prefix`.
@@ -2770,7 +2770,7 @@ class AsyncIdentityClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ModelDataVersionPage:
         """
-        Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted in every historical version. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
+        Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
 
         Parameters
         ----------

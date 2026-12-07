@@ -26,7 +26,7 @@ class IdentityLookupRequest(UniversalBaseModel):
 
     value: typing.Optional[str] = pydantic.Field(default=None)
     """
-    Exact value to match. Mutually exclusive with `from`/`to` and `prefix`.
+    Exact value to match, case included. Mutually exclusive with `from`/`to` and `prefix`.
     """
 
     from_: typing_extensions.Annotated[

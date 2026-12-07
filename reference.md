@@ -120,7 +120,7 @@ client.auth.get_access_log(
 <dl>
 <dd>
 
-**subject_type:** `typing.Optional[str]` — Kind of subject to account for: `user`, or any ownership namespace — the built-in `org` and `client`, or one you registered such as `team`. A subject kind is your data, not a fixed list.
+**subject_type:** `typing.Optional[str]` — Kind of subject to account for: `user`, or any ownership namespace registered in the app context, such as `org`, `client` or `team`. A subject kind is your data, not a fixed list.
     
 </dd>
 </dl>
@@ -160,7 +160,7 @@ client.auth.get_access_log(
 <dl>
 <dd>
 
-**action:** `typing.Optional[str]` — Restrict to a single action: `read`, `list`, `lookup`, `search`, or `rag`.
+**action:** `typing.Optional[str]` — Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, or `export`.
     
 </dd>
 </dl>
@@ -553,7 +553,7 @@ client.auth.revoke_scoped_key(
 <dl>
 <dd>
 
-Returns recent API call logs for your account. Each entry represents one API request; request and response bodies are never logged. `startTime` and `endTime` must be ISO-8601 UTC (e.g. `2025-01-15T09:00:00Z`); `endTime` defaults to now. Filter by resource, method, key id, or context id, or set `errorsOnly` to see only failures. Results are scoped to your account, derived from your token — never from input. Requires the `logs:r` scope.
+Returns recent API call logs for your account. Each entry represents one API request; request and response bodies are never logged. The window from `startTime` to `endTime` may span at most 7 days (a longer one is refused with a 400), and a tenant may have at most 2 log searches in progress at a time, counted separately for live and test, (a third is refused with a 429 and a `Retry-After` header, and while that limit cannot be checked a search answers 503 and runs nothing). A search that does not finish in time is stopped and answers 400 with `errorCode` `LOG_SEARCH_TIMED_OUT`: narrow the window or add a filter. `startTime` and `endTime` must be ISO-8601 UTC (e.g. `2025-01-15T09:00:00Z`); `endTime` defaults to now. Filter by resource, method, key id, or context id, or set `errorsOnly` to see only failures. Results are scoped to your account, derived from your token — never from input. Requires the `logs:r` scope.
 </dd>
 </dl>
 </dd>
@@ -985,7 +985,7 @@ client.auth.create_app_context()
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, and `selfErasureGraceDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`.
+**upsert:** `typing.Optional[bool]` — When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, and `selfErasureGraceDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`, and a credential confined to one app context may apply it only to that context.
     
 </dd>
 </dl>
@@ -5885,7 +5885,7 @@ client.documents.get_document_versions(
 <dl>
 <dd>
 
-Starts a file-based document by returning a short-lived presigned S3 PUT URL. Upload the file bytes directly to `uploadUrl`; the document is then automatically queued for text extraction and asynchronous indexing. Any type of file can be uploaded. Text is extracted only from document formats (plain text, CSV, TSV, Markdown, JSON, YAML, HTML, XML, PDF, RTF, Word, Excel, PowerPoint, Outlook messages, OpenDocument, EPUB, e-mail messages and mbox exports, WordPerfect, Visio, Publisher, OneNote and Apple iWork), and which format a file is in is decided from its content, not from `fileType`. Any other file (audio, video, images, archives such as zip) is stored and can be downloaded, but is not read: its `extraction.outcome` is `NOT_EXTRACTED`. Supplying an `externalId` makes this idempotent — re-initiating an upload with the same `externalId` re-issues a fresh presigned URL for the SAME existing document, targeting a newly-staged object rather than the document's current one — your PUT lands there first, and the document only adopts it once the upload is validated (so a re-upload inherently replaces the file body) rather than creating a duplicate. For a document of a public-media type the file is never replaced: while its upload is still pending, the same request issues a URL for the SAME object instead, and once the upload has arrived it is refused (`409`, errorCode `PUBLIC_MEDIA_IMMUTABLE`). An image uploaded as a document of a public-media type is re-encoded: to PNG when it has transparency, otherwise to JPEG, with its longest edge at most 2048 pixels; an animated GIF or WebP keeps only its first frame. The response's `created` field (and the HTTP status — 201 when a new document was minted, 200 when an existing one was matched) tells the two apart. With `?upsert=true`, the submitted `payload`/`title` are also applied to the matched document (file-body divergence cannot be diffed at upload-init — the bytes have not arrived yet — so the re-upload itself replaces the body). Creating a NEW document requires the `documents:c` scope. Re-uploading over an EXISTING document overwrites (and re-indexes) its body, so it is an update: it requires the `documents:u` scope (as does `?upsert=true` for the metadata). **Your PUT to `uploadUrl` MUST send every header in the response's `requiredHeaders`, with its value unchanged** (`Content-Type` and `If-None-Match`; older clients read the latter from `requiredHeaderName` and `requiredHeaderValue`). Each is a signed part of the presigned request — the PUT never reaches this service either way, so neither failure uses this API's JSON error shape. Omitting one, or sending a different value, invalidates the request's signature and S3 rejects it with a 403 `SignatureDoesNotMatch`. Sending `If-None-Match: *` makes the URL single-use: `requiredHeaderName` is always `If-None-Match` and `requiredHeaderValue` is always `*` — a create, a recovery upload for a document whose earlier file is missing, and a re-upload ALL target a freshly-minted, never-written key (for a pending public-media document, its not-yet-written object), so the same S3 conditional-write precondition applies uniformly (S3's own documented conditional-write behavior): a replay after the object already exists (from your own completed PUT, or anyone else's) fails with `412 Precondition Failed`; a replay after the object was deleted and never re-created finds an absent key again and can succeed — single-use is a property of the object's existence, not a one-time token. **Either precondition can also fail with `409 Conflict` if your PUT genuinely races a concurrent delete on the same object.** Whichever of `412` or `409` you receive, the remedy is the same: call this endpoint again for a fresh URL rather than retrying the same PUT — a fresh call targets a new key (for a public-media document, see above), so it is never subject to whatever raced the previous one. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant. **`size`, the exact length of the file in bytes, is required** (without it, `400` with errorCode `SIZE_REQUIRED`). The upload is bound: the file's media type and its length are part of `uploadUrl`'s signature, so a PUT with another `Content-Type` or another length is refused with `403 SignatureDoesNotMatch` before anything is stored. An empty file cannot be uploaded. For a public-media type, a `429` with errorCode `PUBLIC_MEDIA_BACKLOG_FULL` means too many images in this app context are waiting to be set on a record: set or delete some, then try again (no `Retry-After`).
+Starts a file-based document by returning a short-lived presigned S3 PUT URL. Upload the file bytes directly to `uploadUrl`; the document is then automatically queued for text extraction and asynchronous indexing. Any type of file can be uploaded. Text is extracted only from document formats (plain text, CSV, TSV, Markdown, JSON, YAML, HTML, XML, PDF, RTF, Word, Excel, PowerPoint, Outlook messages, OpenDocument, EPUB, e-mail messages and mbox exports, WordPerfect, Visio, Publisher, OneNote and Apple iWork), and which format a file is in is decided from its content, not from `fileType`. Any other file (audio, video, images, archives such as zip) is stored and can be downloaded, but is not read: its `extraction.outcome` is `NOT_EXTRACTED`. So is any file over 51,000,000 bytes; above that size the request is refused unless the file's type, as given in `fileType` or inferred from the extension of `fileName`, is one text is never extracted from (see `size`). **Each upload is charged when its file arrives:** 0.1 credit for any file over 51,000,000 bytes, and for an image, audio or video file in a format the upload recognizes from its content (PNG, JPEG, GIF, TIFF, WebP, HEIC, HEIF, AVIF and Photoshop images; MP3 with an ID3 tag, WAV, FLAC, MIDI and M4A audio; MP4, QuickTime, M4V, 3GP, AVI, Matroska and WebM video, and other MP4-family containers), which are stored without their text being read. Any other file, including an image, audio or video file in another format (such as SVG or BMP), an archive, an executable or a file of unrecognized type, and an image for a document of a public-media type, costs 0.1 credit plus 0.02 credit for every started 1,000,000 bytes after the first (a 5,000,000-byte PDF or zip costs 0.18 credit). A re-upload is a new upload and is charged again. If the price of the declared `size` does not fit within your account's remaining credit limit for the month, this request is refused (`402`). If it no longer fits when the file arrives, the file is deleted without being processed and nothing is charged: the document's `indexFailure.code` is `SUBSCRIPTION_LIMIT_EXCEEDED`. Supplying an `externalId` makes this idempotent — re-initiating an upload with the same `externalId` re-issues a fresh presigned URL for the SAME existing document, targeting a newly-staged object rather than the document's current one — your PUT lands there first, and the document only adopts it once the upload is validated (so a re-upload inherently replaces the file body) rather than creating a duplicate. For a document of a public-media type the file is never replaced: while its upload is still pending, the same request issues a URL for the SAME object instead, and once the upload has arrived it is refused (`409`, errorCode `PUBLIC_MEDIA_IMMUTABLE`). An image uploaded as a document of a public-media type is re-encoded: to PNG when it has transparency, otherwise to JPEG, with its longest edge at most 2048 pixels; an animated GIF or WebP keeps only its first frame. The response's `created` field (and the HTTP status — 201 when a new document was minted, 200 when an existing one was matched) tells the two apart. With `?upsert=true`, the submitted `payload`/`title` are also applied to the matched document (file-body divergence cannot be diffed at upload-init — the bytes have not arrived yet — so the re-upload itself replaces the body). Creating a NEW document requires the `documents:c` scope. Re-uploading over an EXISTING document overwrites (and re-indexes) its body, so it is an update: it requires the `documents:u` scope (as does `?upsert=true` for the metadata). **Your PUT to `uploadUrl` MUST send every header in the response's `requiredHeaders`, with its value unchanged** (`Content-Type` and `If-None-Match`; older clients read the latter from `requiredHeaderName` and `requiredHeaderValue`). Each is a signed part of the presigned request — the PUT never reaches this service either way, so neither failure uses this API's JSON error shape. Omitting one, or sending a different value, invalidates the request's signature and S3 rejects it with a 403 `SignatureDoesNotMatch`. Sending `If-None-Match: *` makes the URL single-use: `requiredHeaderName` is always `If-None-Match` and `requiredHeaderValue` is always `*` — a create, a recovery upload for a document whose earlier file is missing, and a re-upload ALL target a freshly-minted, never-written key (for a pending public-media document, its not-yet-written object), so the same S3 conditional-write precondition applies uniformly (S3's own documented conditional-write behavior): a replay after the object already exists (from your own completed PUT, or anyone else's) fails with `412 Precondition Failed`; a replay after the object was deleted and never re-created finds an absent key again and can succeed — single-use is a property of the object's existence, not a one-time token. **Either precondition can also fail with `409 Conflict` if your PUT genuinely races a concurrent delete on the same object.** Whichever of `412` or `409` you receive, the remedy is the same: call this endpoint again for a fresh URL rather than retrying the same PUT — a fresh call targets a new key (for a public-media document, see above), so it is never subject to whatever raced the previous one. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant. **`size`, the exact length of the file in bytes, is required** (without it, `400` with errorCode `SIZE_REQUIRED`). The upload is bound: the file's media type and its length are part of `uploadUrl`'s signature, so a PUT with another `Content-Type` or another length is refused with `403 SignatureDoesNotMatch` before anything is stored. An empty file cannot be uploaded. For a public-media type, a `429` with errorCode `PUBLIC_MEDIA_BACKLOG_FULL` means too many images in this app context are waiting to be set on a record: set or delete some, then try again (no `Retry-After`).
 </dd>
 </dl>
 </dd>
@@ -5934,7 +5934,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**size:** `int` — The exact length of the file in bytes, at least 1. Required: without it the request is refused (`400`, errorCode `SIZE_REQUIRED`), so an empty file cannot be uploaded. The upload is bound: the file's media type and this length become part of `uploadUrl`'s signature, so the storage service refuses a PUT whose `Content-Type` differs from the one in the response's `requiredHeaders` or whose length differs from `size` (`403 SignatureDoesNotMatch`), before anything is stored. Send the exact number of bytes you will upload (in a browser, `File.size`); your HTTP client sets `Content-Length` from the body. A file can be at most 104857600 bytes (100 MiB); for a document of a public-media type, at most 10485760 bytes (10 MiB), or less if the type sets a lower `maxBytes` (`400` `MEDIA_TOO_LARGE`).
+**size:** `int` — The exact length of the file in bytes, at least 1. Required: without it the request is refused (`400`, errorCode `SIZE_REQUIRED`), so an empty file cannot be uploaded. The upload is bound: the file's media type and this length become part of `uploadUrl`'s signature, so the storage service refuses a PUT whose `Content-Type` differs from the one in the response's `requiredHeaders` or whose length differs from `size` (`403 SignatureDoesNotMatch`), before anything is stored. Send the exact number of bytes you will upload (in a browser, `File.size`); your HTTP client sets `Content-Length` from the body. A file can be at most 104857600 bytes (100 MiB). Text is extracted only from a file of at most 51000000 bytes (51 MB): above that, the file's type must be one text is never extracted from, such as an image, audio, video or an archive, and the file is stored without its text being extracted. The type is `fileType`, or, when `fileType` is omitted or `application/octet-stream`, the type inferred from the extension of `fileName`. A document format, or a type still unrecognized after that inference, is refused (`400`). For a document of a public-media type, at most 10485760 bytes (10 MiB), or less if the type sets a lower `maxBytes` (`400` `MEDIA_TOO_LARGE`).
     
 </dd>
 </dl>
@@ -5958,7 +5958,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**file_type:** `typing.Optional[str]` — Media type of the file being uploaded, as `type/subtype`. Any valid media type is accepted. It is stored lower case and without parameters (`text/plain; charset=utf-8` is stored as `text/plain`), and when it is omitted or `application/octet-stream` it is inferred from the extension of `fileName`. `uploadUrl` is signed for this type in its stored form, and your PUT must send it as given in the response's `requiredHeaders`. For a document of a public-media type it must be a type that document type accepts. Whether text is extracted is decided from the file's content (see `detectedType` on the document).
+**file_type:** `typing.Optional[str]` — Media type of the file being uploaded, as `type/subtype`. Any valid media type is accepted. It is stored lower case and without parameters (`text/plain; charset=utf-8` is stored as `text/plain`), and when it is omitted or `application/octet-stream` it is inferred from the extension of `fileName`. `uploadUrl` is signed for this type in its stored form, and your PUT must send it as given in the response's `requiredHeaders`. For a document of a public-media type it must be a type that document type accepts. Whether text is extracted is decided from the file's content (see `detectedType` on the document). Over 51000000 bytes this type also decides whether the upload is accepted: see `size`.
     
 </dd>
 </dl>
@@ -6022,7 +6022,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**external_id:** `typing.Optional[str]` — Stable, caller-supplied identifier for this document. Optional. Immutable after create. Unique within your account and context: initiating an upload again with the same `externalId` returns the same document plus a fresh presigned URL (idempotent — no duplicate), and it is the key other records use to reference this one. Max 256 characters.
+**external_id:** `typing.Optional[str]` — Stable, caller-supplied identifier for this document. Optional. Immutable after create. Unique within your account and context: initiating an upload again with the same `externalId` returns the same document plus a fresh presigned URL (idempotent — no duplicate), and it is the key other records use to reference this one. Max 256 characters. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.
     
 </dd>
 </dl>
@@ -6699,7 +6699,7 @@ client.identity.lookup_entities(
 <dl>
 <dd>
 
-Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted in the history. Requires the `entities:r:<namespace>` scope.
+Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope.
 </dd>
 </dl>
 </dd>
@@ -7814,7 +7814,7 @@ client.identity.user_exists_by_email(
 <dl>
 <dd>
 
-Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted in every historical version. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
+Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
 </dd>
 </dl>
 </dd>
@@ -7935,7 +7935,7 @@ client.compliance.create_erasure_request(
 <dl>
 <dd>
 
-**subject_type:** `str` — The kind of end-subject to erase: `user` for a person, or an ownership namespace such as `org` or `client` — including a custom namespace you have defined.
+**subject_type:** `str` — The kind of end-subject to erase: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you registered with `entityBacked` set. A namespace without entities is a label on rows, never a subject: a request naming one is refused with 400.
     
 </dd>
 </dl>
@@ -7967,7 +7967,7 @@ client.compliance.create_erasure_request(
 <dl>
 <dd>
 
-**audit_disposition:** `typing.Optional[ErasureRequestAuditDisposition]` — How to handle the subject's audit and version-history trail. This governs only the audit data — the subject's records and documents are always erased regardless. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` is supported only for subject types `user`, `org` and `client` — a request for any other subject type is rejected with 400 — and it never removes the history of a row that was retained because another principal also owns it. `purge` finds history through the owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. Stored audit payloads are deleted asynchronously: the request completes once the audit records are removed, and the payloads follow shortly after; a payload delete that cannot complete is retried and raised to Vectros operations, so `completed` does not by itself prove every payload is already gone. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+**audit_disposition:** `typing.Optional[ErasureRequestAuditDisposition]` — How to handle the subject's audit and version-history trail. This governs only the audit data — the subject's records and documents are always erased regardless. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. Stored audit payloads are deleted asynchronously: the request completes once the audit records are removed, and the payloads follow shortly after; a payload delete that cannot complete is retried and raised to Vectros operations, so `completed` does not by itself prove every payload is already gone. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
     
 </dd>
 </dl>
@@ -8071,7 +8071,7 @@ client.compliance.get_erasure_request(
 <dl>
 <dd>
 
-Reserved: with a root API key this operation answers `501` and starts no job. The request and response shapes are published so that integrations can be written against them: a request names the contexts, or a single end-subject, to export, and the response carries an `exportJobId` that `GET /v1/admin/export/{id}` reports on. Requires a root API key — a scoped credential is rejected with 403.
+Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and their downloads as data-out when the first download links are issued. One export runs at a time in each environment, with a daily number of exports for each environment and a size limit set by your plan; an export still running 2 days after it was accepted fails. A single subject's export (`scope: subject`) is not available yet and will be supported in a later release; until then it answers 501. Requires a root API key; a scoped credential is rejected with 403.
 </dd>
 </dl>
 </dd>
@@ -8109,7 +8109,7 @@ client.compliance.create_export()
 <dl>
 <dd>
 
-**scope:** `typing.Optional[ExportRequestScope]` — What to export. `tenant` (the default) exports all of your account's data across the requested contexts; `subject` exports a single end-subject's data (for example, to satisfy a one-person data-portability request).
+**scope:** `typing.Optional[ExportRequestScope]` — What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` (a single end-subject's data, for example to answer a one-person access request) is not available yet and will be supported in a later release; until then it answers 501.
     
 </dd>
 </dl>
@@ -8117,7 +8117,7 @@ client.compliance.create_export()
 <dl>
 <dd>
 
-**subject_type:** `typing.Optional[str]` — The kind of subject to export: `user` for a person, or an ownership namespace such as `org` or `client` — including a custom namespace you have defined. Required only when `scope` is `subject`.
+**subject_type:** `typing.Optional[str]` — The kind of subject to export: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you have defined. A namespace with no entities (a plain label) cannot be a subject. Required only when `scope` is `subject`.
     
 </dd>
 </dl>
@@ -8141,7 +8141,7 @@ client.compliance.create_export()
 <dl>
 <dd>
 
-**context_scope:** `typing.Optional[typing.List[str]]` — The contexts to export. Omit or leave empty to export all of your contexts. Each listed context is exported and reported separately in the manifest.
+**context_scope:** `typing.Optional[typing.List[str]]` — The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400.
     
 </dd>
 </dl>
@@ -8157,7 +8157,15 @@ client.compliance.create_export()
 <dl>
 <dd>
 
-**include_audit_history:** `typing.Optional[bool]` — Whether to also include the audit and version-history trail of the exported data, not just the current live rows. Defaults to false (live data only). Set true to also export the retained version history. This governs only the audit data — the live records are always included.
+**include_audit_history:** `typing.Optional[bool]` — Whether to also include the audit and version-history trail of the exported data. Exporting version history is not supported: leave it unset or false. A request with `true` is refused with 400. The live rows are always included.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**reveal_sensitive:** `typing.Optional[bool]` — Whether to export the values of fields your schemas mark sensitive. Defaults to false: sensitive values are written as `[redacted]`, and the manifest lists the fields that were masked. Set true to export them in full; the export records that it revealed them. An export made without it cannot fully restore or migrate a schema with sensitive fields.
     
 </dd>
 </dl>
@@ -8189,7 +8197,7 @@ client.compliance.create_export()
 <dl>
 <dd>
 
-Reserved: with a root API key this operation answers `501`. Its response shape is the one the export operation above refers to: the job status, and a short-lived presigned download URL and a manifest (format version and per-context counts) for a completed job. Requires a root API key.
+Reports an export job. Once it has completed, and for 7 days after, the response carries short-lived download URLs (valid for up to 15 minutes) for `manifest.json` and for every volume, and a summary of the manifest; poll again for fresh URLs. `manifest.complete` is false, with `incompleteReasons`, when the export may be missing data; `manifest.completenessVerified` says whether an independent check confirmed it. A failed job carries `failureReason`. Requires a root API key.
 </dd>
 </dl>
 </dd>
@@ -9226,7 +9234,7 @@ client.inference.chat_inference(
 <dl>
 <dd>
 
-**messages:** `typing.List[ChatMessage]` — The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither.
+**messages:** `typing.List[ChatMessage]` — The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither.
     
 </dd>
 </dl>
@@ -9250,7 +9258,7 @@ client.inference.chat_inference(
 <dl>
 <dd>
 
-**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
     
 </dd>
 </dl>
@@ -9395,7 +9403,7 @@ client.inference.document_ask(
 <dl>
 <dd>
 
-**temperature:** `typing.Optional[float]` — Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+**temperature:** `typing.Optional[float]` — Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
     
 </dd>
 </dl>
@@ -9531,7 +9539,7 @@ client.inference.rag_inference(
 <dl>
 <dd>
 
-**temperature:** `typing.Optional[float]` — Sampling temperature. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+**temperature:** `typing.Optional[float]` — Sampling temperature. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
     
 </dd>
 </dl>
@@ -10222,7 +10230,7 @@ client.records.update_record(
 <dl>
 <dd>
 
-Permanently deletes a record. This is a hard delete: the record is removed and a tombstone plus an audit-trail entry are recorded (you can later retrieve the tombstone via `GET /v1/records/{id}/tombstone`). Requires the `records:d:<type>` scope.
+Permanently deletes a record. This is a hard delete: the record is removed and a tombstone is recorded (you can later retrieve it via `GET /v1/records/{id}/tombstone`), plus an audit-trail entry when the record's type keeps version history (`capabilities.auditHistory`, on by default). Requires the `records:d:<type>` scope.
 </dd>
 </dl>
 </dd>
@@ -10378,11 +10386,11 @@ client.records.patch_record(
 <dl>
 <dd>
 
-Finds records by the value of a lookup field declared on the type's schema. Provide exactly one lookup mode: `value` (exact match), `from`+`to` (inclusive range, ascending by value), or `prefix` (string fields only, ascending). Range and prefix lookups are not supported on a sensitive field, because its value is stored as a blind index and has no sortable order. An exact-`value` lookup on a sensitive field is also rejected on this GET endpoint — the value must not appear in the URL — so use the `POST /v1/records/lookup` body variant for sensitive fields.
+Finds records by the value of a lookup field declared on the type's schema. Provide exactly one lookup mode: `value` (exact match), `from`+`to` (inclusive range) or `prefix` (string fields only); range and prefix lookups need a field declared with `rangeEnabled`. Range and prefix results are ordered by the field's value, exact-match results by the lookup's sort key (on a `rangeEnabled` field, by record key instead), ascending unless `order=desc`. Range and prefix lookups are not supported on a sensitive field, because its value is stored as a blind index and has no sortable order. An exact-`value` lookup on a sensitive field is also rejected on this GET endpoint — the value must not appear in the URL — so use the `POST /v1/records/lookup` body variant for sensitive fields.
 
 A `value` lookup can additionally be narrowed to a window of the lookup field's **sort key** using `sortFrom` and/or `sortTo` (inclusive) — for example, one session's records created since a timestamp. The sort key is whatever the schema declares as that lookup's `sortBy` (`createdAt` by default, `lastUpdated`, or another field), and bounds are given in that field's own units — epoch milliseconds for the two timestamp options. **Records that have no value for the sorted field are never included in a bounded window** — they are ordered ahead of every record that does have one, and a `sortFrom`/`sortTo` window only ever selects from records carrying a value. The sorted field does not have to be `required`.
 
-Narrowing is available on any lookup field your schema declares for fast equality lookup, and on `externalId` — which is always ordered by creation time, so its bounds are epoch milliseconds whatever the schema says. It is rejected (`400`) for a field declared with `rangeEnabled`, for a field declared beyond the schema's fast-lookup budget, for a lookup whose `sortBy` names a sensitive field (a sensitive value is stored as a blind index and has no order), and for a window whose start is after its end. Ownership fields are not lookup fields on this endpoint at all — see the `field` parameter.
+Narrowing is available on any equality lookup your schema declares, including one beyond the fast-lookup budget, and on `externalId` — which is always ordered by creation time, so its bounds are epoch milliseconds whatever the schema says. It is rejected (`400`) for a field declared with `rangeEnabled`, for a lookup whose `sortBy` names a sensitive field (a sensitive value is stored as a blind index and has no order), and for a window whose start is after its end. Ownership fields are not lookup fields on this endpoint at all — see the `field` parameter.
 
 While paging a narrowed lookup, keep every other parameter identical. The cursor is valid only for the exact query that returned it — changing `order`, `sortFrom`, `sortTo`, or dropping them altogether, is rejected rather than silently resumed at a position that means something different in the new query.
 
@@ -10469,7 +10477,7 @@ You may supply fewer values than the lookup declares, as long as they are a lead
 <dl>
 <dd>
 
-**from:** `typing.Optional[str]` — Inclusive lower bound of a range lookup (requires `to`; non-sensitive fields only). Mutually exclusive with `value` and `prefix`.
+**from:** `typing.Optional[str]` — Inclusive lower bound of a range lookup (requires `to`; range-enabled, non-sensitive fields only). Mutually exclusive with `value` and `prefix`.
     
 </dd>
 </dl>
@@ -10485,7 +10493,7 @@ You may supply fewer values than the lookup declares, as long as they are a lead
 <dl>
 <dd>
 
-**prefix:** `typing.Optional[str]` — Prefix to match (string, non-sensitive fields only). Mutually exclusive with `value` and `from`/`to`.
+**prefix:** `typing.Optional[str]` — Prefix to match (range-enabled, non-sensitive string fields only). Mutually exclusive with `value` and `from`/`to`.
     
 </dd>
 </dl>
@@ -10533,7 +10541,7 @@ You may supply fewer values than the lookup declares, as long as they are a lead
 <dl>
 <dd>
 
-**order:** `typing.Optional[LookupRecordsRequestOrder]` — Sort direction by the field's value: `asc` (ascending, the default) or `desc` (descending).
+**order:** `typing.Optional[LookupRecordsRequestOrder]` — Sort direction: by the field's value for a range or prefix lookup, by the lookup's sort key for an exact-match lookup (by record key on a `rangeEnabled` field). `asc` (the default) or `desc`.
     
 </dd>
 </dl>
@@ -10622,7 +10630,7 @@ client.records.lookup_records_by_body(
 <dl>
 <dd>
 
-**value:** `typing.Optional[str]` — Exact value to match. Mutually exclusive with `from`/`to`, `prefix` and `values`. Sensitive fields can only be looked up by exact value, and only through this body variant. For a lookup over several fields, use `values` instead.
+**value:** `typing.Optional[str]` — Exact value to match, case included. Mutually exclusive with `from`/`to`, `prefix` and `values`. Sensitive fields can only be looked up by exact value, and only through this body variant. For a lookup over several fields, use `values` instead.
     
 </dd>
 </dl>
@@ -10642,7 +10650,7 @@ You may supply fewer values than the lookup declares, as long as they are a lead
 <dl>
 <dd>
 
-**from:** `typing.Optional[str]` — Inclusive lower bound for a range lookup (requires `to`; non-sensitive fields only). Mutually exclusive with `value` and `prefix`.
+**from:** `typing.Optional[str]` — Inclusive lower bound for a range lookup (requires `to`; range-enabled, non-sensitive fields only). Mutually exclusive with `value` and `prefix`.
     
 </dd>
 </dl>
@@ -10658,7 +10666,7 @@ You may supply fewer values than the lookup declares, as long as they are a lead
 <dl>
 <dd>
 
-**prefix:** `typing.Optional[str]` — Prefix to match (string, non-sensitive fields only). Mutually exclusive with `value` and `from`/`to`.
+**prefix:** `typing.Optional[str]` — Prefix to match (range-enabled, non-sensitive string fields only). Mutually exclusive with `value` and `from`/`to`.
     
 </dd>
 </dl>
@@ -12327,7 +12335,7 @@ client.scripts.delete_script(
 <dl>
 <dd>
 
-Runs a hybrid, semantic, or text search across the content you have indexed. By default it returns both documents and records in a single unified result set; pass `contentTypes` to narrow the results (for example `["documents"]`). Each result carries a `sourceType` discriminator (`PartnerDocument` or `GenericRecord`) so you can branch on the type. Requires the `search:r` scope.
+Runs a hybrid, semantic, or text search across the content you have indexed. By default it returns both documents and records in a single unified result set; pass `contentTypes` to narrow the results (for example `["documents"]`). Each result carries a `sourceType` discriminator (`Document` or `GenericRecord`) so you can branch on the type. Requires the `search:r` scope.
 </dd>
 </dl>
 </dd>
@@ -12405,7 +12413,7 @@ client.search.content()
 <dl>
 <dd>
 
-**scope:** `typing.Optional[str]` — Restrict results to content carrying this scope value, in `namespace:value` form (a value is 1-128 chars: a letter or digit first, then letters, digits, `_` or `-`) — for example `group:eng-team`, `org:<id>`, or `client:<id>`. Scope values are attached to records and documents at creation (the `scopes` field). Use `GET /v1/entities/{namespace}?externalId=` to look up an entity's ID from your own identifier. Mutually exclusive with `scopeFilters` — use this for a single dimension, `scopeFilters` when you need to narrow by more than one.
+**scope:** `typing.Optional[str]` — Restrict results to content carrying this scope value, in `namespace:value` form (a value is 1-128 chars: a letter or digit first, then letters, digits, `_` or `-`) — for example `group:eng-team`, `org:<id>`, or `client:<id>`. Scope values are attached to records and documents at creation (the `scopes` field). Use `GET /v1/entities/{namespace}?externalId=` to look up an entity's ID from your own identifier. Mutually exclusive with `scopeFilters` — use this for a single value, `scopeFilters` for more than one (several namespaces, or several values of one).
     
 </dd>
 </dl>
@@ -12413,7 +12421,7 @@ client.search.content()
 <dl>
 <dd>
 
-**scope_filters:** `typing.Optional[typing.List[str]]` — Restrict results to content matching ALL of these scope values (one per namespace), for a credential whose access spans more than one ownership dimension — for example `["org:<id>", "client:<id>"]` to narrow to one specific client within one specific org. Each entry uses the same `namespace:value` form as `scope`. Naming the same namespace twice is rejected. Mutually exclusive with `scope` — use `scope` for a single dimension.
+**scope_filters:** `typing.Optional[typing.List[str]]` — Restrict results to content matching ALL of these scope values — for example `["org:<id>", "client:<id>"]` to narrow to one specific client within one specific org. Each entry uses the same `namespace:value` form as `scope`. One namespace may be named more than once, meaning any of its values: `["org:a", "org:b", "org:c"]` searches content in any of those three orgs. A value named twice, or a second namespace named more than once, is rejected. A `filters.scope` beside a repeated namespace is rejected too. At most 50 entries. With a scoped credential, every value must be one it can read. A semantic or hybrid search sends only the named values of a namespace to the search index when that costs fewer conditions, so a credential with access to many scope values can stay within the index's 100 conditions by naming the ones to search. Mutually exclusive with `scope` — use `scope` for a single value.
     
 </dd>
 </dl>
@@ -12421,7 +12429,7 @@ client.search.content()
 <dl>
 <dd>
 
-**filters:** `typing.Optional[typing.Dict[str, FilterValue]]` — Field-level filters applied to your document and record metadata. Each key is a field name, and top-level keys are AND-combined. Each value is one of: a scalar (string, number, or boolean) for an exact match; an array of scalars to match any one of them; or an operator map for ranges, negation, and membership. The supported operators are a closed set: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte` (each takes a scalar) and `$in`, `$nin` (each takes an array of scalars). Operators within one map are AND-combined, so `{"price":{"$gte":100,"$lte":500}}` expresses a closed range; `$in` and `$nin` may not be combined with other operators. Numbers and booleans are matched by type, so the field must have been ingested under a typed schema; dates may be sent as ISO 8601 strings or epoch milliseconds. Unknown operators, non-scalar operands, and malformed field names are rejected with a 400. A field of type `geo` takes the `$near` operator: `{"location":{"$near":{"lat":47.6062,"lon":-122.3321,"radiusMeters":5000}}}` keeps only content whose location is within `radiusMeters` (1 to 2,000,000) of the point, measured as great-circle distance on a sphere, inclusive. `$near` must be the only operator in its map, and at most one `$near` is allowed per request. Each result then carries `distanceMeters`. With a query and no `sortBy`, results keep their relevance order. Without `typeName`, a `$near` on a field that is not of type `geo` matches nothing: the result is empty, not an error. With `typeName`, a `$near` on a field that no schema of that type declares as `geo` is a `400`. This check does not apply to a key that reaches every app context: that key gets an empty result.
+**filters:** `typing.Optional[typing.Dict[str, FilterValue]]` — Field-level filters applied to your document and record metadata. Each key is a field name, and top-level keys are AND-combined. Each value is one of: a scalar (string, number, or boolean) for an exact match; an array of scalars to match any one of them; or an operator map for ranges, negation, and membership. The supported operators are a closed set: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte` (each takes a scalar) and `$in`, `$nin` (each takes an array of scalars). Operators within one map are AND-combined, so `{"price":{"$gte":100,"$lte":500}}` expresses a closed range; `$in` and `$nin` may not be combined with other operators. Numbers and booleans are matched by type, so the field must have been ingested under a typed schema; dates may be sent as ISO 8601 strings or epoch milliseconds. Unknown operators, non-scalar operands, and malformed field names are rejected with a 400. A field of type `geo` takes the `$near` operator: `{"location":{"$near":{"lat":47.6062,"lon":-122.3321,"radiusMeters":5000}}}` keeps only content whose location is within `radiusMeters` (1 to 2,000,000) of the point, measured as great-circle distance on a sphere, inclusive. `$near` must be the only operator in its map, and at most one `$near` is allowed per request. Each result then carries `distanceMeters`. With a query and no `sortBy`, results keep their relevance order. Without `typeName`, a `$near` on a field that is not of type `geo` matches nothing: the result is empty, not an error. With `typeName`, a `$near` on a field that no schema of that type declares as `geo` is a `400`. This check does not apply to a key that reaches every app context: that key gets an empty result. In place of `lat` and `lon`, `$near` may name an `address` (a string of up to 200 characters): it is looked up to a point, the search runs from that point, and the response carries it as `resolvedNear`. An address needs a `typeName`, and the field must be a `geo` field of that type, for every key; otherwise the search is a `400`, and nothing is looked up. A lookup of an address this app context has not looked up recently costs 1 credit, whether or not a location is found. Searching near an address is not included on the Free plan, and needs the current version of the Geocoding waiver; until a tenant has signed it, the search is a `400` `GEOCODING_WAIVER_V2_REQUIRED`. A semantic or hybrid search can send at most 100 filter conditions to the search index (each value of a list or `$in` is one, and a range is up to two, or up to four when it can match a number, date or instant array); past that it is a `400` `SEARCH_FILTER_TOO_LARGE`.
     
 </dd>
 </dl>
@@ -12429,7 +12437,7 @@ client.search.content()
 <dl>
 <dd>
 
-**text_mode:** `typing.Optional[SearchRequestTextMode]` — How query terms are matched by the keyword engine when the mode is TEXT or HYBRID. OR matches content containing any query term (broadest recall). AND requires every term to be present (higher precision). PHRASE requires the terms to appear as a contiguous sequence. COMPLEX enables the full query syntax, including boolean operators, field-scoped queries, and range filters. When omitted, defaults to PHRASE (with a slop of 3) in HYBRID mode and OR in TEXT mode.
+**text_mode:** `typing.Optional[SearchRequestTextMode]` — How query terms are matched by the keyword engine when the mode is TEXT or HYBRID. OR matches content containing any query term (broadest recall). AND requires every term to be present (higher precision). In OR and AND, common English words are left out of the query by default (see `stopwords`). PHRASE requires the terms to appear as a contiguous sequence. COMPLEX enables the full query syntax, including boolean operators, field-scoped queries, and range filters. When omitted, defaults to PHRASE (with a slop of 3) in HYBRID mode and OR in TEXT mode.
     
 </dd>
 </dl>
@@ -12454,6 +12462,22 @@ client.search.content()
 <dd>
 
 **slop:** `typing.Optional[int]` — The phrase-match slop: the number of intervening positions allowed between query terms when `textMode` is PHRASE (0 means the terms must be exactly adjacent). Ignored for the other text modes.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**stopwords:** `typing.Optional[SearchRequestStopwords]` — Whether common English words (stopwords such as `and`, `the`, `of` and `to`) are dropped from the keyword query when `textMode` is OR or AND. `en`, the default, drops them, so a word like `and` neither widens an OR match nor is required by an AND match; a query made only of stopwords is searched as sent. `none` keeps every word. PHRASE and COMPLEX always keep every word, and the semantic leg always searches the whole query.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**stemming:** `typing.Optional[bool]` — Whether the keyword query also matches other forms of each word, through an English stemmed, accent-folded copy of the text (`invoice` finds `invoices`, `cafe` finds `café`); an exact match scores higher. `false` matches the words as written. Default: `true` in TEXT mode, `false` in HYBRID mode. Applies to OR, AND and PHRASE; COMPLEX is always exact.
     
 </dd>
 </dl>
@@ -12753,7 +12777,7 @@ client.public.list_public_records(
 <dl>
 <dd>
 
-Searches the public records of one type, anonymously. Send a publishable app key as the `k` query parameter; no other credential is accepted. The type must offer public search in the requested `mode`, and only published records are returned, with their public fields only. To filter by a field the type marks filterable, send it as `filter.<field>` (for example `filter.city=Lisbon`), once per field, with a value of at most 128 characters; on a `date` field the value is a calendar day `YYYY-MM-DD` in UTC and matches that whole day. On an `instant` field the value is a moment in UTC to the millisecond, `YYYY-MM-DDTHH:MM:SS.sssZ` (for example `2026-11-20T09:30:00.000Z`), and matches that exact moment. On an `array` field an exact filter matches a record when any element matches, an element of a `date` array as a calendar day; a set matches the same way on an array of `string`, `number` or `instant` elements; a range on an `array` field is refused. To filter a filterable `number`, `date` or `instant` field by a range, send `filter.<field>.from` and/or `filter.<field>.to` instead (both inclusive; either alone is open on the other side): a number as a plain decimal in its shortest form (no leading or trailing zero, no plus sign, no `-0`, no exponent), at most 15 digits before and after the point (for example `filter.price.from=10&filter.price.to=20.5`), a date as a calendar day `YYYY-MM-DD` in UTC (for example `filter.day.from=2026-01-01&filter.day.to=2026-01-31`, which includes the whole of January 31), an instant as a moment in that one spelling (for example `filter.startsAt.from=2026-11-20T00:00:00.000Z&filter.startsAt.to=2026-11-20T23:59:59.999Z`, which matches the whole of 20 November: both bounds are inclusive, and a moment cannot be finer than a millisecond). To match any of several values of a filterable string, enum, number or instant field, send `filter.<field>.in` with 1 to 10 comma-separated values, each at most 128 characters and without a comma, unique and in ascending order (by value when every value is a plain decimal in that shortest form, otherwise in character-code order: `9,010` is in character order, so it is sent `010,9`; for example `filter.city.in=Leeds,York` or `filter.zip.in=9,10`). At most three fields can have a range or a set, and not together with an exact `filter.<field>` or each other on the same field, nor on the field a `record`-mode public view publishes by (`publishWhen.field`). There is no total count: page with `offset` while `hasMore` is true. To list the records that match your filters without searching for text, leave out `q` and send at least one filter. While at most 2,000 index entries match, the results come in a fixed order, the same on every page. If more match, or a search limit stops it, the page carries `incompleteResults: true`. It is billed as one text search and uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. `mode` must be left out or be `text`, and the type must offer `text`. Search, with or without `q`, reaches at most the first 240 results of a request; to read every published record of a type, use its public list (by a lookup field; on a type that publishes by a field, by that field, once per published value), which pages with a cursor. To put the results in the order of a field, send `sortBy` with the id of a filterable `number`, `date` or `instant` field of the type, one of the fields its public view publishes, and optionally `order`: `asc` (the default) or `desc`. Records without a value for the field come last in either direction. With no `q`, records with the same value come in the same order on every page. With a `q`, they are ordered by relevance. For example, `filter.startsAt.from=2026-11-20T09:00:00.000Z&sortBy=startsAt` lists the records that start from that moment, soonest first. `q` is optional with `sortBy`. With `sortBy`, `mode` must be left out or be `text`, and the type must offer `text`. An ordered search is billed as one text search. It uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. It puts at most 2,000 matching index entries in order. With a `q`, these are the most relevant. If more match, or a search limit stops it, the page carries `incompleteResults: true`. Records that belong on the page may then be missing. `sortBy` cannot be sent with `near.lat`, `near.lon` and `near.radius`. In JavaScript, `new Date().toISOString()` gives a moment in this spelling, and `new Date('2026-11-20T00:00:00.000Z').toISOString()` is the first moment of 20 November UTC; the last is `2026-11-20T23:59:59.999Z`. If the type sets `publicView.cacheSeconds` above 0, the edge cache keeps the answer to an identical search for up to that long. A page flagged `incompleteResults` that has no results, or that a search limit cut short, is not cached. A bound that changes on every request, such as the current millisecond, makes every search different, so it never hits the cache. Round such a bound, for example to the start of the hour. To search near a place, send `near.lat`, `near.lon` and `near.radius` together, on a type that publishes one location field: with no `q`, the type's published records within the radius are returned nearest first. It is billed as one text search. A flagged page with no results is not billed. The type must offer `text`. With a `q`, the radius filters the results, which keep their usual order. Each result then carries `distanceMeters`. The centre is rounded to 3 decimal places (about 110 m) and the radius up to the next of 1, 2, 5, 10, 25, 50, 100 or 200 km. Location search needs the Geocoding waiver, signed for the tenant by an owner of the account in the developer portal.
+Searches the public records of one type, anonymously. Send a publishable app key as the `k` query parameter; no other credential is accepted. The type must offer public search in the requested `mode`, and only published records are returned, with their public fields only. A `q` matches any of its words by default; to match every word or the words as a phrase, send `textMode=and` or `textMode=phrase`. Common English words such as `and` and `the` are left out of an `or` or `and` match unless `stopwords=none`. In a `text` search the words also match other forms (`invoice` finds `invoices`, `cafe` finds `café`) unless the type indexes without stemming; a `hybrid` search matches them as written. To filter by a field the type marks filterable, send it as `filter.<field>` (for example `filter.city=Lisbon`), once per field, with a value of at most 128 characters; on a `date` field the value is a calendar day `YYYY-MM-DD` in UTC and matches that whole day. On an `instant` field the value is a moment in UTC to the millisecond, `YYYY-MM-DDTHH:MM:SS.sssZ` (for example `2026-11-20T09:30:00.000Z`), and matches that exact moment. On an `array` field an exact filter matches a record when any element matches, an element of a `date` array as a calendar day; a set matches the same way on an array of `string`, `number` or `instant` elements; a range on an `array` field is refused. To filter a filterable `number`, `date` or `instant` field by a range, send `filter.<field>.from` and/or `filter.<field>.to` instead (both inclusive; either alone is open on the other side): a number as a plain decimal in its shortest form (no leading or trailing zero, no plus sign, no `-0`, no exponent), at most 15 digits before and after the point (for example `filter.price.from=10&filter.price.to=20.5`), a date as a calendar day `YYYY-MM-DD` in UTC (for example `filter.day.from=2026-01-01&filter.day.to=2026-01-31`, which includes the whole of January 31), an instant as a moment in that one spelling (for example `filter.startsAt.from=2026-11-20T00:00:00.000Z&filter.startsAt.to=2026-11-20T23:59:59.999Z`, which matches the whole of 20 November: both bounds are inclusive, and a moment cannot be finer than a millisecond). To match any of several values of a filterable string, enum, number or instant field, send `filter.<field>.in` with 1 to 10 comma-separated values, each at most 128 characters and without a comma, unique and in ascending order (by value when every value is a plain decimal in that shortest form, otherwise in character-code order: `9,010` is in character order, so it is sent `010,9`; for example `filter.city.in=Leeds,York` or `filter.zip.in=9,10`). At most three fields can have a range or a set, and not together with an exact `filter.<field>` or each other on the same field, nor on the field a `record`-mode public view publishes by (`publishWhen.field`). There is no total count: page with `offset` while `hasMore` is true. To list the records that match your filters without searching for text, leave out `q` and send at least one filter or a `publishedAfter`/`publishedBefore` bound. While at most 2,000 index entries match, the results come in a fixed order, the same on every page. If more match, or a search limit stops it, the page carries `incompleteResults: true`. It is billed as one text search and uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. `mode` must be left out or be `text`, and the type must offer `text`. Search, with or without `q`, reaches at most the first 240 results of a request; to read every published record of a type, use its public list (by a lookup field; on a type that publishes by a field, by that field, once per published value), which pages with a cursor. To put the results in the order of a field, send `sortBy` with the id of a filterable `number`, `date` or `instant` field of the type, one of the fields its public view publishes, and optionally `order`: `asc` (the default) or `desc`. Records without a value for the field come last in either direction. With no `q`, records with the same value come in the same order on every page. With a `q`, they are ordered by relevance. For example, `filter.startsAt.from=2026-11-20T09:00:00.000Z&sortBy=startsAt` lists the records that start from that moment, soonest first. `q` is optional with `sortBy`. With `sortBy`, `mode` must be left out or be `text`, and the type must offer `text`. An ordered search is billed as one text search. It uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. It puts at most 2,000 matching index entries in order. With a `q`, these are the most relevant. If more match, or a search limit stops it, the page carries `incompleteResults: true`. Records that belong on the page may then be missing. `sortBy` cannot be sent with `near.lat`, `near.lon` and `near.radius`. In JavaScript, `new Date().toISOString()` gives a moment in this spelling, and `new Date('2026-11-20T00:00:00.000Z').toISOString()` is the first moment of 20 November UTC; the last is `2026-11-20T23:59:59.999Z`. If the type sets `publicView.cacheSeconds` above 0, the edge cache keeps the answer to an identical search for up to that long. A page flagged `incompleteResults` that has no results, or that a search limit cut short, is not cached. A bound that changes on every request, such as the current millisecond, makes every search different, so it never hits the cache. Round such a bound, for example to the start of the hour. To search near a place, send `near.lat`, `near.lon` and `near.radius` together, on a type that publishes one location field: with no `q`, the type's published records within the radius are returned nearest first. It is billed as one text search. A flagged page with no results is not billed. The type must offer `text`. With a `q`, the radius filters the results, which keep their usual order. Each result then carries `distanceMeters`. The centre is rounded to 3 decimal places (about 110 m) and the radius up to the next of 1, 2, 5, 10, 25, 50, 100 or 200 km. Location search is not available on the Free plan, and needs the Geocoding waiver, signed for the tenant by an owner of the account in the developer portal.
 </dd>
 </dl>
 </dd>
@@ -12778,6 +12802,9 @@ client = VectrosApi(
 client.public.search_public_records(
     k="k",
     type="type",
+    slop=2,
+    min_similarity="0.5",
+    min_text_relevance="0.5",
     near_lat="38.7223",
     near_lon="-9.1393",
     near_radius=5000,
@@ -12813,7 +12840,7 @@ client.public.search_public_records(
 <dl>
 <dd>
 
-**q:** `typing.Optional[str]` — The text to search for, at most 256 characters. Required, except with `near.*`, a filter or `sortBy`: with `near.*`, leave it out to list the records near a place, nearest first; with at least one `filter.<field>`, leave it out to list the records that match the filters; with `sortBy` and no filter, leave it out to list the type's records in that field's order.
+**q:** `typing.Optional[str]` — The text to search for, at most 256 characters. Required, except with `near.*`, a filter, `publishedAfter`/`publishedBefore` or `sortBy`: with `near.*`, leave it out to list the records near a place, nearest first; with at least one `filter.<field>` or publish-time bound, leave it out to list the records that match; with `sortBy` and neither, leave it out to list the type's records in that field's order.
     
 </dd>
 </dl>
@@ -12854,6 +12881,62 @@ client.public.search_public_records(
 <dd>
 
 **order:** `typing.Optional[str]` — `asc` (the default) or `desc`. Needs `sortBy`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**text_mode:** `typing.Optional[SearchPublicRecordsRequestTextMode]` — How the words of `q` match in a `text` or `hybrid` search: `or` (any word, the default), `and` (every word) or `phrase` (the words in order). Needs `q`; refused on a `semantic` search.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**slop:** `typing.Optional[int]` — With `textMode=phrase` only: how many positions apart the words may be, 0 (adjacent, the default) to 10.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**stopwords:** `typing.Optional[SearchPublicRecordsRequestStopwords]` — `en` (the default) leaves common English words, such as `and`, `the`, `of` and `to`, out of an `or` or `and` match, so they neither widen the match nor have to be present; a `q` made only of such words is searched as sent. `none` keeps every word. Needs `q`; refused with `textMode=phrase`, which always keeps every word, and on a `semantic` search.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**min_similarity:** `typing.Optional[str]` — On a `semantic` or `hybrid` search with a `q`: the lowest semantic similarity a result may have, from 0.15 (the default, the platform's floor) to 1, with at most 2 decimal places in its shortest form (for example `0.5`, not `0.50`). It can only raise the floor. In a `hybrid` search it removes only results found by meaning alone: a result the keyword match kept (see `minTextRelevance`) is not removed by it. Refused on a `text` search, and with `sortBy`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**min_text_relevance:** `typing.Optional[str]` — On a `hybrid` search with a `q`: how much of the keyword match is kept, as the lowest fraction of the best keyword match's relevance a keyword match may have, from 0 to 1 with at most 2 decimal places in its shortest form. The default is 0.3. A lower value keeps more keyword matches (`0` keeps every one) and a higher value fewer, and because the kept keyword matches are combined with the matches by meaning, it can also change the order of the results. Refused on a `text` or `semantic` search, and with `sortBy`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**published_after:** `typing.Optional[str]` — Only records published at or after this moment: an instant in UTC, `YYYY-MM-DDTHH:MM:SS.sssZ` (for example `2026-11-20T00:00:00.000Z`) or, on a whole second, `YYYY-MM-DDTHH:MM:SSZ` (for example `2026-11-20T00:00:00Z`, the spelling a result's `publishedAt` has on a whole second). A record's publish time is the `publishedAt` its result carries. Works with or without `q`. With no `q` it filters a listing of the type's records, which comes in no meaningful order (not by publish time) and of which at most the first 240 can be paged (`offset` up to 200, `limit` up to 40): narrow the window or add a filter to reach the rest. Until the type is prepared for it, a search with a publish-time bound answers `400` `PUBLIC_SEARCH_WINDOW_NOT_READY`. A bound that changes on every request never hits the edge cache: round it, for example to the start of the hour.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**published_before:** `typing.Optional[str]` — Only records published at or before this moment, in the same spelling as `publishedAfter` (for example `2026-11-20T23:59:59.999Z`). Must not be before `publishedAfter`.
     
 </dd>
 </dl>

@@ -12,12 +12,15 @@ from ..core.request_options import RequestOptions
 from ..core.serialization import convert_and_respect_annotation_metadata
 from ..errors.bad_request_error import BadRequestError
 from ..errors.forbidden_error import ForbiddenError
+from ..errors.payment_required_error import PaymentRequiredError
+from ..errors.service_unavailable_error import ServiceUnavailableError
 from ..errors.too_many_requests_error import TooManyRequestsError
 from ..types.filter_value import FilterValue
 from ..types.search_response import SearchResponse
 from .types.search_request_content_types_item import SearchRequestContentTypesItem
 from .types.search_request_mode import SearchRequestMode
 from .types.search_request_order import SearchRequestOrder
+from .types.search_request_stopwords import SearchRequestStopwords
 from .types.search_request_text_mode import SearchRequestTextMode
 from pydantic import ValidationError
 
@@ -44,6 +47,8 @@ class RawSearchClient:
         min_similarity: typing.Optional[float] = OMIT,
         min_text_relevance: typing.Optional[float] = OMIT,
         slop: typing.Optional[int] = OMIT,
+        stopwords: typing.Optional[SearchRequestStopwords] = OMIT,
+        stemming: typing.Optional[bool] = OMIT,
         unique_documents: typing.Optional[bool] = OMIT,
         content_types: typing.Optional[typing.Sequence[SearchRequestContentTypesItem]] = OMIT,
         folder_id: typing.Optional[str] = OMIT,
@@ -57,7 +62,7 @@ class RawSearchClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[SearchResponse]:
         """
-        Runs a hybrid, semantic, or text search across the content you have indexed. By default it returns both documents and records in a single unified result set; pass `contentTypes` to narrow the results (for example `["documents"]`). Each result carries a `sourceType` discriminator (`PartnerDocument` or `GenericRecord`) so you can branch on the type. Requires the `search:r` scope.
+        Runs a hybrid, semantic, or text search across the content you have indexed. By default it returns both documents and records in a single unified result set; pass `contentTypes` to narrow the results (for example `["documents"]`). Each result carries a `sourceType` discriminator (`Document` or `GenericRecord`) so you can branch on the type. Requires the `search:r` scope.
 
         Parameters
         ----------
@@ -77,16 +82,16 @@ class RawSearchClient:
             Restrict results to content owned by this user — the Vectros-assigned UUID of a user in your account. Use `GET /v1/users?externalId=` to look up a user's ID from your own identifier.
 
         scope : typing.Optional[str]
-            Restrict results to content carrying this scope value, in `namespace:value` form (a value is 1-128 chars: a letter or digit first, then letters, digits, `_` or `-`) — for example `group:eng-team`, `org:<id>`, or `client:<id>`. Scope values are attached to records and documents at creation (the `scopes` field). Use `GET /v1/entities/{namespace}?externalId=` to look up an entity's ID from your own identifier. Mutually exclusive with `scopeFilters` — use this for a single dimension, `scopeFilters` when you need to narrow by more than one.
+            Restrict results to content carrying this scope value, in `namespace:value` form (a value is 1-128 chars: a letter or digit first, then letters, digits, `_` or `-`) — for example `group:eng-team`, `org:<id>`, or `client:<id>`. Scope values are attached to records and documents at creation (the `scopes` field). Use `GET /v1/entities/{namespace}?externalId=` to look up an entity's ID from your own identifier. Mutually exclusive with `scopeFilters` — use this for a single value, `scopeFilters` for more than one (several namespaces, or several values of one).
 
         scope_filters : typing.Optional[typing.Sequence[str]]
-            Restrict results to content matching ALL of these scope values (one per namespace), for a credential whose access spans more than one ownership dimension — for example `["org:<id>", "client:<id>"]` to narrow to one specific client within one specific org. Each entry uses the same `namespace:value` form as `scope`. Naming the same namespace twice is rejected. Mutually exclusive with `scope` — use `scope` for a single dimension.
+            Restrict results to content matching ALL of these scope values — for example `["org:<id>", "client:<id>"]` to narrow to one specific client within one specific org. Each entry uses the same `namespace:value` form as `scope`. One namespace may be named more than once, meaning any of its values: `["org:a", "org:b", "org:c"]` searches content in any of those three orgs. A value named twice, or a second namespace named more than once, is rejected. A `filters.scope` beside a repeated namespace is rejected too. At most 50 entries. With a scoped credential, every value must be one it can read. A semantic or hybrid search sends only the named values of a namespace to the search index when that costs fewer conditions, so a credential with access to many scope values can stay within the index's 100 conditions by naming the ones to search. Mutually exclusive with `scope` — use `scope` for a single value.
 
         filters : typing.Optional[typing.Dict[str, FilterValue]]
-            Field-level filters applied to your document and record metadata. Each key is a field name, and top-level keys are AND-combined. Each value is one of: a scalar (string, number, or boolean) for an exact match; an array of scalars to match any one of them; or an operator map for ranges, negation, and membership. The supported operators are a closed set: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte` (each takes a scalar) and `$in`, `$nin` (each takes an array of scalars). Operators within one map are AND-combined, so `{"price":{"$gte":100,"$lte":500}}` expresses a closed range; `$in` and `$nin` may not be combined with other operators. Numbers and booleans are matched by type, so the field must have been ingested under a typed schema; dates may be sent as ISO 8601 strings or epoch milliseconds. Unknown operators, non-scalar operands, and malformed field names are rejected with a 400. A field of type `geo` takes the `$near` operator: `{"location":{"$near":{"lat":47.6062,"lon":-122.3321,"radiusMeters":5000}}}` keeps only content whose location is within `radiusMeters` (1 to 2,000,000) of the point, measured as great-circle distance on a sphere, inclusive. `$near` must be the only operator in its map, and at most one `$near` is allowed per request. Each result then carries `distanceMeters`. With a query and no `sortBy`, results keep their relevance order. Without `typeName`, a `$near` on a field that is not of type `geo` matches nothing: the result is empty, not an error. With `typeName`, a `$near` on a field that no schema of that type declares as `geo` is a `400`. This check does not apply to a key that reaches every app context: that key gets an empty result.
+            Field-level filters applied to your document and record metadata. Each key is a field name, and top-level keys are AND-combined. Each value is one of: a scalar (string, number, or boolean) for an exact match; an array of scalars to match any one of them; or an operator map for ranges, negation, and membership. The supported operators are a closed set: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte` (each takes a scalar) and `$in`, `$nin` (each takes an array of scalars). Operators within one map are AND-combined, so `{"price":{"$gte":100,"$lte":500}}` expresses a closed range; `$in` and `$nin` may not be combined with other operators. Numbers and booleans are matched by type, so the field must have been ingested under a typed schema; dates may be sent as ISO 8601 strings or epoch milliseconds. Unknown operators, non-scalar operands, and malformed field names are rejected with a 400. A field of type `geo` takes the `$near` operator: `{"location":{"$near":{"lat":47.6062,"lon":-122.3321,"radiusMeters":5000}}}` keeps only content whose location is within `radiusMeters` (1 to 2,000,000) of the point, measured as great-circle distance on a sphere, inclusive. `$near` must be the only operator in its map, and at most one `$near` is allowed per request. Each result then carries `distanceMeters`. With a query and no `sortBy`, results keep their relevance order. Without `typeName`, a `$near` on a field that is not of type `geo` matches nothing: the result is empty, not an error. With `typeName`, a `$near` on a field that no schema of that type declares as `geo` is a `400`. This check does not apply to a key that reaches every app context: that key gets an empty result. In place of `lat` and `lon`, `$near` may name an `address` (a string of up to 200 characters): it is looked up to a point, the search runs from that point, and the response carries it as `resolvedNear`. An address needs a `typeName`, and the field must be a `geo` field of that type, for every key; otherwise the search is a `400`, and nothing is looked up. A lookup of an address this app context has not looked up recently costs 1 credit, whether or not a location is found. Searching near an address is not included on the Free plan, and needs the current version of the Geocoding waiver; until a tenant has signed it, the search is a `400` `GEOCODING_WAIVER_V2_REQUIRED`. A semantic or hybrid search can send at most 100 filter conditions to the search index (each value of a list or `$in` is one, and a range is up to two, or up to four when it can match a number, date or instant array); past that it is a `400` `SEARCH_FILTER_TOO_LARGE`.
 
         text_mode : typing.Optional[SearchRequestTextMode]
-            How query terms are matched by the keyword engine when the mode is TEXT or HYBRID. OR matches content containing any query term (broadest recall). AND requires every term to be present (higher precision). PHRASE requires the terms to appear as a contiguous sequence. COMPLEX enables the full query syntax, including boolean operators, field-scoped queries, and range filters. When omitted, defaults to PHRASE (with a slop of 3) in HYBRID mode and OR in TEXT mode.
+            How query terms are matched by the keyword engine when the mode is TEXT or HYBRID. OR matches content containing any query term (broadest recall). AND requires every term to be present (higher precision). In OR and AND, common English words are left out of the query by default (see `stopwords`). PHRASE requires the terms to appear as a contiguous sequence. COMPLEX enables the full query syntax, including boolean operators, field-scoped queries, and range filters. When omitted, defaults to PHRASE (with a slop of 3) in HYBRID mode and OR in TEXT mode.
 
         min_similarity : typing.Optional[float]
             The minimum semantic similarity score a result must have to be included, on a scale of 0.0 to 1.0. Results scoring below this threshold are dropped. Applies when the mode is SEMANTIC or HYBRID. Defaults to 0.15 when omitted.
@@ -96,6 +101,12 @@ class RawSearchClient:
 
         slop : typing.Optional[int]
             The phrase-match slop: the number of intervening positions allowed between query terms when `textMode` is PHRASE (0 means the terms must be exactly adjacent). Ignored for the other text modes.
+
+        stopwords : typing.Optional[SearchRequestStopwords]
+            Whether common English words (stopwords such as `and`, `the`, `of` and `to`) are dropped from the keyword query when `textMode` is OR or AND. `en`, the default, drops them, so a word like `and` neither widens an OR match nor is required by an AND match; a query made only of stopwords is searched as sent. `none` keeps every word. PHRASE and COMPLEX always keep every word, and the semantic leg always searches the whole query.
+
+        stemming : typing.Optional[bool]
+            Whether the keyword query also matches other forms of each word, through an English stemmed, accent-folded copy of the text (`invoice` finds `invoices`, `cafe` finds `café`); an exact match scores higher. `false` matches the words as written. Default: `true` in TEXT mode, `false` in HYBRID mode. Applies to OR, AND and PHRASE; COMPLEX is always exact.
 
         unique_documents : typing.Optional[bool]
             When true, returns at most one chunk per source item, so a single document or record cannot appear more than once in the results. Defaults to true.
@@ -153,6 +164,8 @@ class RawSearchClient:
                 "minSimilarity": min_similarity,
                 "minTextRelevance": min_text_relevance,
                 "slop": slop,
+                "stopwords": stopwords,
+                "stemming": stemming,
                 "uniqueDocuments": unique_documents,
                 "contentTypes": content_types,
                 "folderId": folder_id,
@@ -191,6 +204,17 @@ class RawSearchClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -204,6 +228,17 @@ class RawSearchClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -242,6 +277,8 @@ class AsyncRawSearchClient:
         min_similarity: typing.Optional[float] = OMIT,
         min_text_relevance: typing.Optional[float] = OMIT,
         slop: typing.Optional[int] = OMIT,
+        stopwords: typing.Optional[SearchRequestStopwords] = OMIT,
+        stemming: typing.Optional[bool] = OMIT,
         unique_documents: typing.Optional[bool] = OMIT,
         content_types: typing.Optional[typing.Sequence[SearchRequestContentTypesItem]] = OMIT,
         folder_id: typing.Optional[str] = OMIT,
@@ -255,7 +292,7 @@ class AsyncRawSearchClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[SearchResponse]:
         """
-        Runs a hybrid, semantic, or text search across the content you have indexed. By default it returns both documents and records in a single unified result set; pass `contentTypes` to narrow the results (for example `["documents"]`). Each result carries a `sourceType` discriminator (`PartnerDocument` or `GenericRecord`) so you can branch on the type. Requires the `search:r` scope.
+        Runs a hybrid, semantic, or text search across the content you have indexed. By default it returns both documents and records in a single unified result set; pass `contentTypes` to narrow the results (for example `["documents"]`). Each result carries a `sourceType` discriminator (`Document` or `GenericRecord`) so you can branch on the type. Requires the `search:r` scope.
 
         Parameters
         ----------
@@ -275,16 +312,16 @@ class AsyncRawSearchClient:
             Restrict results to content owned by this user — the Vectros-assigned UUID of a user in your account. Use `GET /v1/users?externalId=` to look up a user's ID from your own identifier.
 
         scope : typing.Optional[str]
-            Restrict results to content carrying this scope value, in `namespace:value` form (a value is 1-128 chars: a letter or digit first, then letters, digits, `_` or `-`) — for example `group:eng-team`, `org:<id>`, or `client:<id>`. Scope values are attached to records and documents at creation (the `scopes` field). Use `GET /v1/entities/{namespace}?externalId=` to look up an entity's ID from your own identifier. Mutually exclusive with `scopeFilters` — use this for a single dimension, `scopeFilters` when you need to narrow by more than one.
+            Restrict results to content carrying this scope value, in `namespace:value` form (a value is 1-128 chars: a letter or digit first, then letters, digits, `_` or `-`) — for example `group:eng-team`, `org:<id>`, or `client:<id>`. Scope values are attached to records and documents at creation (the `scopes` field). Use `GET /v1/entities/{namespace}?externalId=` to look up an entity's ID from your own identifier. Mutually exclusive with `scopeFilters` — use this for a single value, `scopeFilters` for more than one (several namespaces, or several values of one).
 
         scope_filters : typing.Optional[typing.Sequence[str]]
-            Restrict results to content matching ALL of these scope values (one per namespace), for a credential whose access spans more than one ownership dimension — for example `["org:<id>", "client:<id>"]` to narrow to one specific client within one specific org. Each entry uses the same `namespace:value` form as `scope`. Naming the same namespace twice is rejected. Mutually exclusive with `scope` — use `scope` for a single dimension.
+            Restrict results to content matching ALL of these scope values — for example `["org:<id>", "client:<id>"]` to narrow to one specific client within one specific org. Each entry uses the same `namespace:value` form as `scope`. One namespace may be named more than once, meaning any of its values: `["org:a", "org:b", "org:c"]` searches content in any of those three orgs. A value named twice, or a second namespace named more than once, is rejected. A `filters.scope` beside a repeated namespace is rejected too. At most 50 entries. With a scoped credential, every value must be one it can read. A semantic or hybrid search sends only the named values of a namespace to the search index when that costs fewer conditions, so a credential with access to many scope values can stay within the index's 100 conditions by naming the ones to search. Mutually exclusive with `scope` — use `scope` for a single value.
 
         filters : typing.Optional[typing.Dict[str, FilterValue]]
-            Field-level filters applied to your document and record metadata. Each key is a field name, and top-level keys are AND-combined. Each value is one of: a scalar (string, number, or boolean) for an exact match; an array of scalars to match any one of them; or an operator map for ranges, negation, and membership. The supported operators are a closed set: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte` (each takes a scalar) and `$in`, `$nin` (each takes an array of scalars). Operators within one map are AND-combined, so `{"price":{"$gte":100,"$lte":500}}` expresses a closed range; `$in` and `$nin` may not be combined with other operators. Numbers and booleans are matched by type, so the field must have been ingested under a typed schema; dates may be sent as ISO 8601 strings or epoch milliseconds. Unknown operators, non-scalar operands, and malformed field names are rejected with a 400. A field of type `geo` takes the `$near` operator: `{"location":{"$near":{"lat":47.6062,"lon":-122.3321,"radiusMeters":5000}}}` keeps only content whose location is within `radiusMeters` (1 to 2,000,000) of the point, measured as great-circle distance on a sphere, inclusive. `$near` must be the only operator in its map, and at most one `$near` is allowed per request. Each result then carries `distanceMeters`. With a query and no `sortBy`, results keep their relevance order. Without `typeName`, a `$near` on a field that is not of type `geo` matches nothing: the result is empty, not an error. With `typeName`, a `$near` on a field that no schema of that type declares as `geo` is a `400`. This check does not apply to a key that reaches every app context: that key gets an empty result.
+            Field-level filters applied to your document and record metadata. Each key is a field name, and top-level keys are AND-combined. Each value is one of: a scalar (string, number, or boolean) for an exact match; an array of scalars to match any one of them; or an operator map for ranges, negation, and membership. The supported operators are a closed set: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte` (each takes a scalar) and `$in`, `$nin` (each takes an array of scalars). Operators within one map are AND-combined, so `{"price":{"$gte":100,"$lte":500}}` expresses a closed range; `$in` and `$nin` may not be combined with other operators. Numbers and booleans are matched by type, so the field must have been ingested under a typed schema; dates may be sent as ISO 8601 strings or epoch milliseconds. Unknown operators, non-scalar operands, and malformed field names are rejected with a 400. A field of type `geo` takes the `$near` operator: `{"location":{"$near":{"lat":47.6062,"lon":-122.3321,"radiusMeters":5000}}}` keeps only content whose location is within `radiusMeters` (1 to 2,000,000) of the point, measured as great-circle distance on a sphere, inclusive. `$near` must be the only operator in its map, and at most one `$near` is allowed per request. Each result then carries `distanceMeters`. With a query and no `sortBy`, results keep their relevance order. Without `typeName`, a `$near` on a field that is not of type `geo` matches nothing: the result is empty, not an error. With `typeName`, a `$near` on a field that no schema of that type declares as `geo` is a `400`. This check does not apply to a key that reaches every app context: that key gets an empty result. In place of `lat` and `lon`, `$near` may name an `address` (a string of up to 200 characters): it is looked up to a point, the search runs from that point, and the response carries it as `resolvedNear`. An address needs a `typeName`, and the field must be a `geo` field of that type, for every key; otherwise the search is a `400`, and nothing is looked up. A lookup of an address this app context has not looked up recently costs 1 credit, whether or not a location is found. Searching near an address is not included on the Free plan, and needs the current version of the Geocoding waiver; until a tenant has signed it, the search is a `400` `GEOCODING_WAIVER_V2_REQUIRED`. A semantic or hybrid search can send at most 100 filter conditions to the search index (each value of a list or `$in` is one, and a range is up to two, or up to four when it can match a number, date or instant array); past that it is a `400` `SEARCH_FILTER_TOO_LARGE`.
 
         text_mode : typing.Optional[SearchRequestTextMode]
-            How query terms are matched by the keyword engine when the mode is TEXT or HYBRID. OR matches content containing any query term (broadest recall). AND requires every term to be present (higher precision). PHRASE requires the terms to appear as a contiguous sequence. COMPLEX enables the full query syntax, including boolean operators, field-scoped queries, and range filters. When omitted, defaults to PHRASE (with a slop of 3) in HYBRID mode and OR in TEXT mode.
+            How query terms are matched by the keyword engine when the mode is TEXT or HYBRID. OR matches content containing any query term (broadest recall). AND requires every term to be present (higher precision). In OR and AND, common English words are left out of the query by default (see `stopwords`). PHRASE requires the terms to appear as a contiguous sequence. COMPLEX enables the full query syntax, including boolean operators, field-scoped queries, and range filters. When omitted, defaults to PHRASE (with a slop of 3) in HYBRID mode and OR in TEXT mode.
 
         min_similarity : typing.Optional[float]
             The minimum semantic similarity score a result must have to be included, on a scale of 0.0 to 1.0. Results scoring below this threshold are dropped. Applies when the mode is SEMANTIC or HYBRID. Defaults to 0.15 when omitted.
@@ -294,6 +331,12 @@ class AsyncRawSearchClient:
 
         slop : typing.Optional[int]
             The phrase-match slop: the number of intervening positions allowed between query terms when `textMode` is PHRASE (0 means the terms must be exactly adjacent). Ignored for the other text modes.
+
+        stopwords : typing.Optional[SearchRequestStopwords]
+            Whether common English words (stopwords such as `and`, `the`, `of` and `to`) are dropped from the keyword query when `textMode` is OR or AND. `en`, the default, drops them, so a word like `and` neither widens an OR match nor is required by an AND match; a query made only of stopwords is searched as sent. `none` keeps every word. PHRASE and COMPLEX always keep every word, and the semantic leg always searches the whole query.
+
+        stemming : typing.Optional[bool]
+            Whether the keyword query also matches other forms of each word, through an English stemmed, accent-folded copy of the text (`invoice` finds `invoices`, `cafe` finds `café`); an exact match scores higher. `false` matches the words as written. Default: `true` in TEXT mode, `false` in HYBRID mode. Applies to OR, AND and PHRASE; COMPLEX is always exact.
 
         unique_documents : typing.Optional[bool]
             When true, returns at most one chunk per source item, so a single document or record cannot appear more than once in the results. Defaults to true.
@@ -351,6 +394,8 @@ class AsyncRawSearchClient:
                 "minSimilarity": min_similarity,
                 "minTextRelevance": min_text_relevance,
                 "slop": slop,
+                "stopwords": stopwords,
+                "stemming": stemming,
                 "uniqueDocuments": unique_documents,
                 "contentTypes": content_types,
                 "folderId": folder_id,
@@ -389,6 +434,17 @@ class AsyncRawSearchClient:
                         ),
                     ),
                 )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 403:
                 raise ForbiddenError(
                     headers=dict(_response.headers),
@@ -402,6 +458,17 @@ class AsyncRawSearchClient:
                 )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,

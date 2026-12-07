@@ -2,4 +2,4 @@
 
 import typing
 
-SearchResultSourceType = typing.Union[typing.Literal["PartnerDocument", "GenericRecord"], typing.Any]
+SearchResultSourceType = typing.Union[typing.Literal["Document", "GenericRecord"], typing.Any]

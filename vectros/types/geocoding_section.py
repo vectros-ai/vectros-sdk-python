@@ -15,7 +15,7 @@ class GeocodingSection(UniversalBaseModel):
 
     geocodes: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Addresses the geocoding provider looked up this period whose result was written to the record, each charged 1 credit: those it located and those it found no match for. A reused lookup is not counted.
+    Addresses the geocoding provider looked up this period, each charged 1 credit: for a geo field filled from an address (charged when the result is written to the record) or for a search near an address; those it located and those it found no match for. A reused lookup is not counted.
     """
 
     credits: typing.Optional[int] = pydantic.Field(default=None)

@@ -9,11 +9,13 @@ if typing.TYPE_CHECKING:
     from .search_request_content_types_item import SearchRequestContentTypesItem
     from .search_request_mode import SearchRequestMode
     from .search_request_order import SearchRequestOrder
+    from .search_request_stopwords import SearchRequestStopwords
     from .search_request_text_mode import SearchRequestTextMode
 _dynamic_imports: typing.Dict[str, str] = {
     "SearchRequestContentTypesItem": ".search_request_content_types_item",
     "SearchRequestMode": ".search_request_mode",
     "SearchRequestOrder": ".search_request_order",
+    "SearchRequestStopwords": ".search_request_stopwords",
     "SearchRequestTextMode": ".search_request_text_mode",
 }
 
@@ -39,4 +41,10 @@ def __dir__():
     return sorted(lazy_attrs)
 
 
-__all__ = ["SearchRequestContentTypesItem", "SearchRequestMode", "SearchRequestOrder", "SearchRequestTextMode"]
+__all__ = [
+    "SearchRequestContentTypesItem",
+    "SearchRequestMode",
+    "SearchRequestOrder",
+    "SearchRequestStopwords",
+    "SearchRequestTextMode",
+]

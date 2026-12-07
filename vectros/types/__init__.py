@@ -105,6 +105,7 @@ if typing.TYPE_CHECKING:
     from .export_request_response import ExportRequestResponse
     from .export_request_response_scope import ExportRequestResponseScope
     from .export_request_response_status import ExportRequestResponseStatus
+    from .export_volume import ExportVolume
     from .field_def import FieldDef
     from .field_def_field_type import FieldDefFieldType
     from .field_def_item_type import FieldDefItemType
@@ -135,6 +136,9 @@ if typing.TYPE_CHECKING:
     from .issuer_response import IssuerResponse
     from .jwk import Jwk
     from .jwks_response import JwksResponse
+    from .limit_in_force import LimitInForce
+    from .limit_in_force_source import LimitInForceSource
+    from .limits_section import LimitsSection
     from .log_entry import LogEntry
     from .long_context_pricing import LongContextPricing
     from .lookup_def import LookupDef
@@ -166,6 +170,7 @@ if typing.TYPE_CHECKING:
     from .rag_search_content_types_item import RagSearchContentTypesItem
     from .rag_search_mode import RagSearchMode
     from .rag_search_result import RagSearchResult
+    from .rag_search_stopwords import RagSearchStopwords
     from .rag_stream_event import (
         RagStreamEvent,
         RagStreamEvent_ContentDelta,
@@ -197,10 +202,12 @@ if typing.TYPE_CHECKING:
     from .record_response_status import RecordResponseStatus
     from .record_writes import RecordWrites
     from .records_section import RecordsSection
+    from .refusals_section import RefusalsSection
     from .region_pricing import RegionPricing
     from .region_rates import RegionRates
     from .render_hint_def import RenderHintDef
     from .render_hint_def_widget import RenderHintDefWidget
+    from .resolved_near import ResolvedNear
     from .resolved_scope import ResolvedScope
     from .revoked_key import RevokedKey
     from .revoked_public_app_keys import RevokedPublicAppKeys
@@ -237,11 +244,13 @@ if typing.TYPE_CHECKING:
     from .schema_request_allowed_surfaces_item import SchemaRequestAllowedSurfacesItem
     from .schema_request_file_profile import SchemaRequestFileProfile
     from .schema_request_index_mode import SchemaRequestIndexMode
+    from .schema_request_stemming import SchemaRequestStemming
     from .schema_request_storage_profile import SchemaRequestStorageProfile
     from .schema_response import SchemaResponse
     from .schema_response_allowed_surfaces_item import SchemaResponseAllowedSurfacesItem
     from .schema_response_file_profile import SchemaResponseFileProfile
     from .schema_response_index_mode import SchemaResponseIndexMode
+    from .schema_response_stemming import SchemaResponseStemming
     from .schema_response_storage_profile import SchemaResponseStorageProfile
     from .scope_clause import ScopeClause
     from .scope_request import ScopeRequest
@@ -393,6 +402,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "ExportRequestResponse": ".export_request_response",
     "ExportRequestResponseScope": ".export_request_response_scope",
     "ExportRequestResponseStatus": ".export_request_response_status",
+    "ExportVolume": ".export_volume",
     "FieldDef": ".field_def",
     "FieldDefFieldType": ".field_def_field_type",
     "FieldDefItemType": ".field_def_item_type",
@@ -423,6 +433,9 @@ _dynamic_imports: typing.Dict[str, str] = {
     "IssuerResponse": ".issuer_response",
     "Jwk": ".jwk",
     "JwksResponse": ".jwks_response",
+    "LimitInForce": ".limit_in_force",
+    "LimitInForceSource": ".limit_in_force_source",
+    "LimitsSection": ".limits_section",
     "LogEntry": ".log_entry",
     "LongContextPricing": ".long_context_pricing",
     "LookupDef": ".lookup_def",
@@ -454,6 +467,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "RagSearchContentTypesItem": ".rag_search_content_types_item",
     "RagSearchMode": ".rag_search_mode",
     "RagSearchResult": ".rag_search_result",
+    "RagSearchStopwords": ".rag_search_stopwords",
     "RagStreamEvent": ".rag_stream_event",
     "RagStreamEvent_ContentDelta": ".rag_stream_event",
     "RagStreamEvent_Done": ".rag_stream_event",
@@ -483,10 +497,12 @@ _dynamic_imports: typing.Dict[str, str] = {
     "RecordResponseStatus": ".record_response_status",
     "RecordWrites": ".record_writes",
     "RecordsSection": ".records_section",
+    "RefusalsSection": ".refusals_section",
     "RegionPricing": ".region_pricing",
     "RegionRates": ".region_rates",
     "RenderHintDef": ".render_hint_def",
     "RenderHintDefWidget": ".render_hint_def_widget",
+    "ResolvedNear": ".resolved_near",
     "ResolvedScope": ".resolved_scope",
     "RevokedKey": ".revoked_key",
     "RevokedPublicAppKeys": ".revoked_public_app_keys",
@@ -521,11 +537,13 @@ _dynamic_imports: typing.Dict[str, str] = {
     "SchemaRequestAllowedSurfacesItem": ".schema_request_allowed_surfaces_item",
     "SchemaRequestFileProfile": ".schema_request_file_profile",
     "SchemaRequestIndexMode": ".schema_request_index_mode",
+    "SchemaRequestStemming": ".schema_request_stemming",
     "SchemaRequestStorageProfile": ".schema_request_storage_profile",
     "SchemaResponse": ".schema_response",
     "SchemaResponseAllowedSurfacesItem": ".schema_response_allowed_surfaces_item",
     "SchemaResponseFileProfile": ".schema_response_file_profile",
     "SchemaResponseIndexMode": ".schema_response_index_mode",
+    "SchemaResponseStemming": ".schema_response_stemming",
     "SchemaResponseStorageProfile": ".schema_response_storage_profile",
     "ScopeClause": ".scope_clause",
     "ScopeRequest": ".scope_request",
@@ -701,6 +719,7 @@ __all__ = [
     "ExportRequestResponse",
     "ExportRequestResponseScope",
     "ExportRequestResponseStatus",
+    "ExportVolume",
     "FieldDef",
     "FieldDefFieldType",
     "FieldDefItemType",
@@ -731,6 +750,9 @@ __all__ = [
     "IssuerResponse",
     "Jwk",
     "JwksResponse",
+    "LimitInForce",
+    "LimitInForceSource",
+    "LimitsSection",
     "LogEntry",
     "LongContextPricing",
     "LookupDef",
@@ -762,6 +784,7 @@ __all__ = [
     "RagSearchContentTypesItem",
     "RagSearchMode",
     "RagSearchResult",
+    "RagSearchStopwords",
     "RagStreamEvent",
     "RagStreamEvent_ContentDelta",
     "RagStreamEvent_Done",
@@ -791,10 +814,12 @@ __all__ = [
     "RecordResponseStatus",
     "RecordWrites",
     "RecordsSection",
+    "RefusalsSection",
     "RegionPricing",
     "RegionRates",
     "RenderHintDef",
     "RenderHintDefWidget",
+    "ResolvedNear",
     "ResolvedScope",
     "RevokedKey",
     "RevokedPublicAppKeys",
@@ -829,11 +854,13 @@ __all__ = [
     "SchemaRequestAllowedSurfacesItem",
     "SchemaRequestFileProfile",
     "SchemaRequestIndexMode",
+    "SchemaRequestStemming",
     "SchemaRequestStorageProfile",
     "SchemaResponse",
     "SchemaResponseAllowedSurfacesItem",
     "SchemaResponseFileProfile",
     "SchemaResponseIndexMode",
+    "SchemaResponseStemming",
     "SchemaResponseStorageProfile",
     "ScopeClause",
     "ScopeRequest",

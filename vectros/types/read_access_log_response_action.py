@@ -2,4 +2,6 @@
 
 import typing
 
-ReadAccessLogResponseAction = typing.Union[typing.Literal["read", "list", "lookup", "search", "rag"], typing.Any]
+ReadAccessLogResponseAction = typing.Union[
+    typing.Literal["read", "list", "lookup", "search", "rag", "export"], typing.Any
+]

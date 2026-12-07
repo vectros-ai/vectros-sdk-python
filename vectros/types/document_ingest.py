@@ -3,7 +3,9 @@
 import typing
 
 import pydantic
+import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
+from ..core.serialization import FieldMetadata
 from .count_and_credits import CountAndCredits
 
 
@@ -14,6 +16,20 @@ class DocumentIngest(UniversalBaseModel):
 
     text: typing.Optional[CountAndCredits] = None
     file: typing.Optional[CountAndCredits] = None
+    file_stored: typing_extensions.Annotated[
+        typing.Optional[CountAndCredits], FieldMetadata(alias="fileStored"), pydantic.Field(alias="fileStored")
+    ] = None
+    file_processed: typing_extensions.Annotated[
+        typing.Optional[CountAndCredits], FieldMetadata(alias="fileProcessed"), pydantic.Field(alias="fileProcessed")
+    ] = None
+    file_refused: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="fileRefused"),
+        pydantic.Field(
+            alias="fileRefused",
+            description="Uploads refused after the file arrived this period because their upload price did not fit within the account's remaining limit for the period. Nothing was charged for them.",
+        ),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

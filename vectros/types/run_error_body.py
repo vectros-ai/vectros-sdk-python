@@ -51,6 +51,41 @@ class RunErrorBody(UniversalBaseModel):
             description="With `AGENT_BUDGET_EXHAUSTED`: when that period resets (ISO-8601, at UTC-05:00).",
         ),
     ] = None
+    limit: typing.Optional[int] = pydantic.Field(default=None)
+    """
+    With `CONCURRENT_RUN_CAP`: the value of the cap that was reached. With `RATE_LIMITED` or `PRINCIPAL_BURST_EXCEEDED`: the per-minute limit. With `SUBSCRIPTION_LIMIT_EXCEEDED`: the limit that was reached.
+    """
+
+    meter_id: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="meterId"),
+        pydantic.Field(
+            alias="meterId", description="With `SUBSCRIPTION_LIMIT_EXCEEDED`: the meter whose limit was reached."
+        ),
+    ] = None
+    current_usage: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="currentUsage"),
+        pydantic.Field(
+            alias="currentUsage", description="With `SUBSCRIPTION_LIMIT_EXCEEDED`: the usage counted in the period."
+        ),
+    ] = None
+    limit_type: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="limitType"),
+        pydantic.Field(
+            alias="limitType",
+            description="`concurrency` with `CONCURRENT_RUN_CAP`; `rate` with `RATE_LIMITED` or `PRINCIPAL_BURST_EXCEEDED`.",
+        ),
+    ] = None
+    limit_name: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="limitName"),
+        pydantic.Field(
+            alias="limitName",
+            description="With `CONCURRENT_RUN_CAP`: which cap was reached, by its name in the usage report's `limits` section: `concurrentRuns` (the environment's) or `concurrentRunsPerUser` (one user's).",
+        ),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

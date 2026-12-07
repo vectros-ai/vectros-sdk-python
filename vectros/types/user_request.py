@@ -20,12 +20,12 @@ class UserRequest(UniversalBaseModel):
         FieldMetadata(alias="externalId"),
         pydantic.Field(
             alias="externalId",
-            description="Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value.",
+            description="Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.",
         ),
     ] = None
     email: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API.
+    The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API. Stored as you send it. Looking a user up by email (`GET /v1/users/exists-by-email`) and matching an invitation to a user ignore case.
     """
 
     status: typing.Optional[UserRequestStatus] = pydantic.Field(default=None)

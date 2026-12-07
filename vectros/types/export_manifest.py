@@ -11,7 +11,7 @@ from .export_manifest_format import ExportManifestFormat
 
 class ExportManifest(UniversalBaseModel):
     """
-    Describes a completed export: the payload's serialization format and version, plus a per-context summary of what it contains.
+    Describes a completed export: its format and version, the contexts and totals it holds, whether it is complete and whether that was independently verified.
     """
 
     format_version: typing_extensions.Annotated[
@@ -65,6 +65,81 @@ class ExportManifest(UniversalBaseModel):
             alias="totalIdentities",
             description="Total number of identity rows included (users and identity entities, in any namespace).",
         ),
+    ] = None
+    export_id: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="exportId"),
+        pydantic.Field(alias="exportId", description="The export's id, also written into `manifest.json`."),
+    ] = None
+    source_tenant_id: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="sourceTenantId"),
+        pydantic.Field(
+            alias="sourceTenantId", description="The id of the account (tenant) the data was exported from."
+        ),
+    ] = None
+    complete: typing.Optional[bool] = pydantic.Field(default=None)
+    """
+    True when nothing the export read was dropped and the completeness check found no row it left out. On its own it does not say that every row is in the export: that is `completenessVerified`. When false, `incompleteReasons` says why.
+    """
+
+    completeness_verified: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="completenessVerified"),
+        pydantic.Field(
+            alias="completenessVerified",
+            description="True when an independent check accounted for every row created before the export started: each was exported, or was deleted while the export ran. Rows created in the 10 seconds before it, or later, are not checked. False when some rows could not be checked.",
+        ),
+    ] = None
+    incomplete_reasons: typing_extensions.Annotated[
+        typing.Optional[typing.List[str]],
+        FieldMetadata(alias="incompleteReasons"),
+        pydantic.Field(
+            alias="incompleteReasons",
+            description="Why the export is not complete, when it is not: `rows_withheld` (a row whose schema, or an agent version whose agent, is unavailable), `payloads_not_hydrated`, `files_unreadable`, `walk_probe_found_missed_rows` or `walk_probe_found_unclassified_model`. `manifest.json` has the details.",
+        ),
+    ] = None
+    reveal_sensitive: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="revealSensitive"),
+        pydantic.Field(
+            alias="revealSensitive",
+            description="Whether sensitive field values were exported in full (true) or masked (false).",
+        ),
+    ] = None
+    read_started_at: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="readStartedAt"),
+        pydantic.Field(
+            alias="readStartedAt",
+            description="When the export started reading your data, as an ISO-8601 UTC timestamp. The export is not a point-in-time snapshot: rows changed between `readStartedAt` and `readFinishedAt` may or may not be included.",
+        ),
+    ] = None
+    read_finished_at: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="readFinishedAt"),
+        pydantic.Field(
+            alias="readFinishedAt",
+            description="When the export finished reading your data, as an ISO-8601 UTC timestamp.",
+        ),
+    ] = None
+    total_files: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="totalFiles"),
+        pydantic.Field(alias="totalFiles", description="Total number of uploaded files included."),
+    ] = None
+    externalized_payloads: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="externalizedPayloads"),
+        pydantic.Field(
+            alias="externalizedPayloads",
+            description="How many exported records and documents have a payload stored outside the table (storage profile `LARGE_PAYLOAD`, or a `STANDARD` payload of 4 KB or more). Each counts as at least 8,000 bytes in the export's charge.",
+        ),
+    ] = None
+    manifest_sha256: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="manifestSha256"),
+        pydantic.Field(alias="manifestSha256", description="The SHA-256 of `manifest.json`, hex."),
     ] = None
 
     if IS_PYDANTIC_V2:

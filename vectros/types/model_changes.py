@@ -9,7 +9,7 @@ from .changed_field import ChangedField
 
 class ModelChanges(UniversalBaseModel):
     """
-    Field-level diff for an audited change: a summary, the list of changed field names, a count, and per-field before/after detail.
+    Field-level diff for an audited change: a summary, the list of changed field names, a count, and per-field before/after detail. Limited to, and named like, the fields in the entry's `previousContent`; sensitive payload values are redacted as in `previousContent`.
     """
 
     summary: typing.Optional[str] = pydantic.Field(default=None)

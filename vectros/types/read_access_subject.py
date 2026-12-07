@@ -13,7 +13,7 @@ class ReadAccessSubject(UniversalBaseModel):
 
     type: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The kind of subject: `user` (the principal), or an ownership namespace such as the built-in `org` and `client`, or one you registered such as `team`. A subject kind is your data, not a fixed list.
+    The kind of subject: `user` (the principal), or an ownership namespace registered in the app context, such as `org`, `client` or `team`. A subject kind is your data, not a fixed list.
     """
 
     id: typing.Optional[str] = pydantic.Field(default=None)

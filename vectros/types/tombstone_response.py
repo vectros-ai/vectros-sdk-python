@@ -33,7 +33,7 @@ class TombstoneResponse(UniversalBaseModel):
         FieldMetadata(alias="deleteVersionId"),
         pydantic.Field(
             alias="deleteVersionId",
-            description="The id of the DELETE entry in the record's version history (GET /v1/records/{id}/versions), if that history is still reachable.",
+            description="The id of the DELETE entry in the record's version history (GET /v1/records/{id}/versions), if that history is still reachable. Absent when the record's type keeps no version history (`capabilities.auditHistory` false): its delete writes this tombstone only.",
         ),
     ] = None
     deletion_reason: typing_extensions.Annotated[

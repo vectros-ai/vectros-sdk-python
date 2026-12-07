@@ -9,6 +9,7 @@ from ..core.serialization import FieldMetadata
 from .filter_value import FilterValue
 from .rag_search_content_types_item import RagSearchContentTypesItem
 from .rag_search_mode import RagSearchMode
+from .rag_search_stopwords import RagSearchStopwords
 
 
 class RagSearch(UniversalBaseModel):
@@ -38,7 +39,7 @@ class RagSearch(UniversalBaseModel):
     ] = None
     scope: typing.Optional[str] = pydantic.Field(default=None)
     """
-    Restrict retrieval to content carrying this scope value, in `namespace:value` form — for example `group:eng-team`, `org:<id>`, or `client:<id>`. Resolve an entity's UUID from your own identifier via `GET /v1/entities/{namespace}?externalId=`. Mutually exclusive with `scopeFilters` — use this for a single dimension, `scopeFilters` when you need to narrow by more than one.
+    Restrict retrieval to content carrying this scope value, in `namespace:value` form — for example `group:eng-team`, `org:<id>`, or `client:<id>`. Resolve an entity's UUID from your own identifier via `GET /v1/entities/{namespace}?externalId=`. Mutually exclusive with `scopeFilters` — use this for a single value, `scopeFilters` for more than one (several namespaces, or several values of one).
     """
 
     scope_filters: typing_extensions.Annotated[
@@ -46,7 +47,7 @@ class RagSearch(UniversalBaseModel):
         FieldMetadata(alias="scopeFilters"),
         pydantic.Field(
             alias="scopeFilters",
-            description='Restrict retrieval to content matching ALL of these scope values (one per namespace), for a credential whose access spans more than one ownership dimension — for example `["org:<id>", "client:<id>"]` to narrow to one specific client within one specific org. Each entry uses the same `namespace:value` form as `scope`. Naming the same namespace twice is rejected. Mutually exclusive with `scope`.',
+            description='Restrict retrieval to content matching ALL of these scope values — for example `["org:<id>", "client:<id>"]` to narrow to one specific client within one specific org. Each entry uses the same `namespace:value` form as `scope`. One namespace may be named more than once, meaning any of its values: `["org:a", "org:b"]` retrieves from content in either org. A value named twice, or a second namespace named more than once, is rejected. A `search.filters` scope filter beside a repeated namespace is rejected too. At most 50 entries. With a scoped credential, every value must be one it can read. As on `POST /v1/search`, a semantic or hybrid retrieval sends only the named values to the search index when that costs fewer conditions, so a credential with access to many scope values can stay within the index\'s 100 conditions by naming the ones to search. Mutually exclusive with `scope`.',
         ),
     ] = None
     content_types: typing_extensions.Annotated[
@@ -105,6 +106,15 @@ class RagSearch(UniversalBaseModel):
             description="Require complete retrieval. When true, if a search backend is unavailable the request returns HTTP 503 before any answer is streamed, rather than grounding the answer on partial results. Defaults to false, in which case an outage degrades to the surviving search engine and the `search_results` event reports `degraded: true`. Set this to true when an answer grounded on incomplete retrieval is unacceptable.",
         ),
     ] = None
+    stopwords: typing.Optional[RagSearchStopwords] = pydantic.Field(default=None)
+    """
+    Whether common English words (stopwords such as `and`, `the`, `of` and `to`) are left out of the keyword query when it matches any or every word: `TEXT` mode retrieval does this. `en`, the default, leaves them out, so a word like `and` does not widen the match; a query made only of stopwords is searched as sent. `none` keeps every word. `HYBRID` retrieval matches the query as a phrase and always keeps every word, and the semantic leg always searches the whole question.
+    """
+
+    stemming: typing.Optional[bool] = pydantic.Field(default=None)
+    """
+    Whether the keyword query also matches other forms of each word, through an English stemmed, accent-folded copy of the text (`invoice` finds `invoices`, `cafe` finds `café`); an exact match scores higher. `false` matches the words as written. Default: `true` for `TEXT` retrieval, `false` for `HYBRID` retrieval.
+    """
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

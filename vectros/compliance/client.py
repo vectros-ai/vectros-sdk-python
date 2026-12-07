@@ -47,7 +47,7 @@ class ComplianceClient:
         Parameters
         ----------
         subject_type : str
-            The kind of end-subject to erase: `user` for a person, or an ownership namespace such as `org` or `client` — including a custom namespace you have defined.
+            The kind of end-subject to erase: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you registered with `entityBacked` set. A namespace without entities is a label on rows, never a subject: a request naming one is refused with 400.
 
         subject_id : typing.Optional[str]
             The platform id of the subject to erase (the Vectros-assigned id returned when the subject was created). Provide exactly one of `subjectId` or `externalId`.
@@ -59,7 +59,7 @@ class ComplianceClient:
             The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit or leave empty to erase in every context of your account: every context is swept, whether or not the subject holds data in it. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
 
         audit_disposition : typing.Optional[ErasureRequestAuditDisposition]
-            How to handle the subject's audit and version-history trail. This governs only the audit data — the subject's records and documents are always erased regardless. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` is supported only for subject types `user`, `org` and `client` — a request for any other subject type is rejected with 400 — and it never removes the history of a row that was retained because another principal also owns it. `purge` finds history through the owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. Stored audit payloads are deleted asynchronously: the request completes once the audit records are removed, and the payloads follow shortly after; a payload delete that cannot complete is retried and raised to Vectros operations, so `completed` does not by itself prove every payload is already gone. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+            How to handle the subject's audit and version-history trail. This governs only the audit data — the subject's records and documents are always erased regardless. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. Stored audit payloads are deleted asynchronously: the request completes once the audit records are removed, and the payloads follow shortly after; a payload delete that cannot complete is retried and raised to Vectros operations, so `completed` does not by itself prove every payload is already gone. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -135,18 +135,19 @@ class ComplianceClient:
         context_scope: typing.Optional[typing.Sequence[str]] = OMIT,
         format: typing.Optional[ExportRequestFormat] = OMIT,
         include_audit_history: typing.Optional[bool] = OMIT,
+        reveal_sensitive: typing.Optional[bool] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ExportRequestResponse:
         """
-        Reserved: with a root API key this operation answers `501` and starts no job. The request and response shapes are published so that integrations can be written against them: a request names the contexts, or a single end-subject, to export, and the response carries an `exportJobId` that `GET /v1/admin/export/{id}` reports on. Requires a root API key — a scoped credential is rejected with 403.
+        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and their downloads as data-out when the first download links are issued. One export runs at a time in each environment, with a daily number of exports for each environment and a size limit set by your plan; an export still running 2 days after it was accepted fails. A single subject's export (`scope: subject`) is not available yet and will be supported in a later release; until then it answers 501. Requires a root API key; a scoped credential is rejected with 403.
 
         Parameters
         ----------
         scope : typing.Optional[ExportRequestScope]
-            What to export. `tenant` (the default) exports all of your account's data across the requested contexts; `subject` exports a single end-subject's data (for example, to satisfy a one-person data-portability request).
+            What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` (a single end-subject's data, for example to answer a one-person access request) is not available yet and will be supported in a later release; until then it answers 501.
 
         subject_type : typing.Optional[str]
-            The kind of subject to export: `user` for a person, or an ownership namespace such as `org` or `client` — including a custom namespace you have defined. Required only when `scope` is `subject`.
+            The kind of subject to export: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you have defined. A namespace with no entities (a plain label) cannot be a subject. Required only when `scope` is `subject`.
 
         subject_id : typing.Optional[str]
             The platform id of the subject to export. Used only when `scope` is `subject`. Provide exactly one of `subjectId` or `externalId`.
@@ -155,13 +156,16 @@ class ComplianceClient:
             Your own externalId for the subject, as an alternative to `subjectId` (only when `scope` is `subject`). Provide exactly one of `subjectId` or `externalId`.
 
         context_scope : typing.Optional[typing.Sequence[str]]
-            The contexts to export. Omit or leave empty to export all of your contexts. Each listed context is exported and reported separately in the manifest.
+            The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400.
 
         format : typing.Optional[ExportRequestFormat]
             Serialization format of the export payload. NDJSON (newline-delimited JSON, one row per line) is the only supported format. The manifest carries a `formatVersion` so you can parse the payload in a forward-compatible way.
 
         include_audit_history : typing.Optional[bool]
-            Whether to also include the audit and version-history trail of the exported data, not just the current live rows. Defaults to false (live data only). Set true to also export the retained version history. This governs only the audit data — the live records are always included.
+            Whether to also include the audit and version-history trail of the exported data. Exporting version history is not supported: leave it unset or false. A request with `true` is refused with 400. The live rows are always included.
+
+        reveal_sensitive : typing.Optional[bool]
+            Whether to export the values of fields your schemas mark sensitive. Defaults to false: sensitive values are written as `[redacted]`, and the manifest lists the fields that were masked. Set true to export them in full; the export records that it revealed them. An export made without it cannot fully restore or migrate a schema with sensitive fields.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -169,7 +173,7 @@ class ComplianceClient:
         Returns
         -------
         ExportRequestResponse
-            Reserved response shape: the operation answers 501 and accepts no job. The body would carry the job id and initial status.
+            The export was accepted; the body carries its `exportJobId`.
 
         Examples
         --------
@@ -189,13 +193,14 @@ class ComplianceClient:
             context_scope=context_scope,
             format=format,
             include_audit_history=include_audit_history,
+            reveal_sensitive=reveal_sensitive,
             request_options=request_options,
         )
         return _response.data
 
     def get_export(self, id: str, *, request_options: typing.Optional[RequestOptions] = None) -> ExportRequestResponse:
         """
-        Reserved: with a root API key this operation answers `501`. Its response shape is the one the export operation above refers to: the job status, and a short-lived presigned download URL and a manifest (format version and per-context counts) for a completed job. Requires a root API key.
+        Reports an export job. Once it has completed, and for 7 days after, the response carries short-lived download URLs (valid for up to 15 minutes) for `manifest.json` and for every volume, and a summary of the manifest; poll again for fresh URLs. `manifest.complete` is false, with `incompleteReasons`, when the export may be missing data; `manifest.completenessVerified` says whether an independent check confirmed it. A failed job carries `failureReason`. Requires a root API key.
 
         Parameters
         ----------
@@ -208,7 +213,7 @@ class ComplianceClient:
         Returns
         -------
         ExportRequestResponse
-            Reserved response shape: the operation answers 501 instead. It would carry the current status of the export job, plus the download URL and manifest once it has completed.
+            The export job's status, and its download URLs and manifest summary once it has completed.
 
         Examples
         --------
@@ -392,7 +397,7 @@ class AsyncComplianceClient:
         Parameters
         ----------
         subject_type : str
-            The kind of end-subject to erase: `user` for a person, or an ownership namespace such as `org` or `client` — including a custom namespace you have defined.
+            The kind of end-subject to erase: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you registered with `entityBacked` set. A namespace without entities is a label on rows, never a subject: a request naming one is refused with 400.
 
         subject_id : typing.Optional[str]
             The platform id of the subject to erase (the Vectros-assigned id returned when the subject was created). Provide exactly one of `subjectId` or `externalId`.
@@ -404,7 +409,7 @@ class AsyncComplianceClient:
             The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit or leave empty to erase in every context of your account: every context is swept, whether or not the subject holds data in it. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
 
         audit_disposition : typing.Optional[ErasureRequestAuditDisposition]
-            How to handle the subject's audit and version-history trail. This governs only the audit data — the subject's records and documents are always erased regardless. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` is supported only for subject types `user`, `org` and `client` — a request for any other subject type is rejected with 400 — and it never removes the history of a row that was retained because another principal also owns it. `purge` finds history through the owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. Stored audit payloads are deleted asynchronously: the request completes once the audit records are removed, and the payloads follow shortly after; a payload delete that cannot complete is retried and raised to Vectros operations, so `completed` does not by itself prove every payload is already gone. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+            How to handle the subject's audit and version-history trail. This governs only the audit data — the subject's records and documents are always erased regardless. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. Stored audit payloads are deleted asynchronously: the request completes once the audit records are removed, and the payloads follow shortly after; a payload delete that cannot complete is retried and raised to Vectros operations, so `completed` does not by itself prove every payload is already gone. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -496,18 +501,19 @@ class AsyncComplianceClient:
         context_scope: typing.Optional[typing.Sequence[str]] = OMIT,
         format: typing.Optional[ExportRequestFormat] = OMIT,
         include_audit_history: typing.Optional[bool] = OMIT,
+        reveal_sensitive: typing.Optional[bool] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ExportRequestResponse:
         """
-        Reserved: with a root API key this operation answers `501` and starts no job. The request and response shapes are published so that integrations can be written against them: a request names the contexts, or a single end-subject, to export, and the response carries an `exportJobId` that `GET /v1/admin/export/{id}` reports on. Requires a root API key — a scoped credential is rejected with 403.
+        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and their downloads as data-out when the first download links are issued. One export runs at a time in each environment, with a daily number of exports for each environment and a size limit set by your plan; an export still running 2 days after it was accepted fails. A single subject's export (`scope: subject`) is not available yet and will be supported in a later release; until then it answers 501. Requires a root API key; a scoped credential is rejected with 403.
 
         Parameters
         ----------
         scope : typing.Optional[ExportRequestScope]
-            What to export. `tenant` (the default) exports all of your account's data across the requested contexts; `subject` exports a single end-subject's data (for example, to satisfy a one-person data-portability request).
+            What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` (a single end-subject's data, for example to answer a one-person access request) is not available yet and will be supported in a later release; until then it answers 501.
 
         subject_type : typing.Optional[str]
-            The kind of subject to export: `user` for a person, or an ownership namespace such as `org` or `client` — including a custom namespace you have defined. Required only when `scope` is `subject`.
+            The kind of subject to export: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you have defined. A namespace with no entities (a plain label) cannot be a subject. Required only when `scope` is `subject`.
 
         subject_id : typing.Optional[str]
             The platform id of the subject to export. Used only when `scope` is `subject`. Provide exactly one of `subjectId` or `externalId`.
@@ -516,13 +522,16 @@ class AsyncComplianceClient:
             Your own externalId for the subject, as an alternative to `subjectId` (only when `scope` is `subject`). Provide exactly one of `subjectId` or `externalId`.
 
         context_scope : typing.Optional[typing.Sequence[str]]
-            The contexts to export. Omit or leave empty to export all of your contexts. Each listed context is exported and reported separately in the manifest.
+            The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400.
 
         format : typing.Optional[ExportRequestFormat]
             Serialization format of the export payload. NDJSON (newline-delimited JSON, one row per line) is the only supported format. The manifest carries a `formatVersion` so you can parse the payload in a forward-compatible way.
 
         include_audit_history : typing.Optional[bool]
-            Whether to also include the audit and version-history trail of the exported data, not just the current live rows. Defaults to false (live data only). Set true to also export the retained version history. This governs only the audit data — the live records are always included.
+            Whether to also include the audit and version-history trail of the exported data. Exporting version history is not supported: leave it unset or false. A request with `true` is refused with 400. The live rows are always included.
+
+        reveal_sensitive : typing.Optional[bool]
+            Whether to export the values of fields your schemas mark sensitive. Defaults to false: sensitive values are written as `[redacted]`, and the manifest lists the fields that were masked. Set true to export them in full; the export records that it revealed them. An export made without it cannot fully restore or migrate a schema with sensitive fields.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -530,7 +539,7 @@ class AsyncComplianceClient:
         Returns
         -------
         ExportRequestResponse
-            Reserved response shape: the operation answers 501 and accepts no job. The body would carry the job id and initial status.
+            The export was accepted; the body carries its `exportJobId`.
 
         Examples
         --------
@@ -558,6 +567,7 @@ class AsyncComplianceClient:
             context_scope=context_scope,
             format=format,
             include_audit_history=include_audit_history,
+            reveal_sensitive=reveal_sensitive,
             request_options=request_options,
         )
         return _response.data
@@ -566,7 +576,7 @@ class AsyncComplianceClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> ExportRequestResponse:
         """
-        Reserved: with a root API key this operation answers `501`. Its response shape is the one the export operation above refers to: the job status, and a short-lived presigned download URL and a manifest (format version and per-context counts) for a completed job. Requires a root API key.
+        Reports an export job. Once it has completed, and for 7 days after, the response carries short-lived download URLs (valid for up to 15 minutes) for `manifest.json` and for every volume, and a summary of the manifest; poll again for fresh URLs. `manifest.complete` is false, with `incompleteReasons`, when the export may be missing data; `manifest.completenessVerified` says whether an independent check confirmed it. A failed job carries `failureReason`. Requires a root API key.
 
         Parameters
         ----------
@@ -579,7 +589,7 @@ class AsyncComplianceClient:
         Returns
         -------
         ExportRequestResponse
-            Reserved response shape: the operation answers 501 instead. It would carry the current status of the export job, plus the download URL and manifest once it has completed.
+            The export job's status, and its download URLs and manifest summary once it has completed.
 
         Examples
         --------

@@ -76,7 +76,7 @@ class RagSearchResult(UniversalBaseModel):
         FieldMetadata(alias="sourceType"),
         pydantic.Field(
             alias="sourceType",
-            description="Whether the result is a document (`PartnerDocument`) or a record (`GenericRecord`).",
+            description="Whether the result is a document (`Document`) or a record (`GenericRecord`).",
         ),
     ] = None
     type_name: typing_extensions.Annotated[

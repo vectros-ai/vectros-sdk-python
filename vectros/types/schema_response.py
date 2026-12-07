@@ -13,6 +13,7 @@ from .render_hint_def import RenderHintDef
 from .schema_response_allowed_surfaces_item import SchemaResponseAllowedSurfacesItem
 from .schema_response_file_profile import SchemaResponseFileProfile
 from .schema_response_index_mode import SchemaResponseIndexMode
+from .schema_response_stemming import SchemaResponseStemming
 from .schema_response_storage_profile import SchemaResponseStorageProfile
 from .write_policy import WritePolicy
 
@@ -64,7 +65,7 @@ class SchemaResponse(UniversalBaseModel):
     ] = None
     capabilities: typing.Optional[typing.Dict[str, bool]] = pydantic.Field(default=None)
     """
-    Feature flags for this schema. `auditHistory` (default true) controls whether a change-history (version) trail is kept for this type's data; it never affects the records themselves. `readAccessLog` (default false) controls accounting-of-disclosures logging for reads of this type's records. `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
+    Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false) controls accounting-of-disclosures logging for reads of this type's records. `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
     """
 
     storage_profile: typing_extensions.Annotated[
@@ -73,6 +74,19 @@ class SchemaResponse(UniversalBaseModel):
         pydantic.Field(
             alias="storageProfile",
             description="Payload storage profile: STANDARD (externalize large payloads to S3), LOW_LATENCY (always store inline), or LARGE_PAYLOAD (always externalize). Defaults to STANDARD.",
+        ),
+    ] = None
+    stemming: typing.Optional[SchemaResponseStemming] = pydantic.Field(default=None)
+    """
+    This type's own index-time stemming (`en` or `none`), or null when it inherits the account's setting (then `en`).
+    """
+
+    recovery_window_days: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="recoveryWindowDays"),
+        pydantic.Field(
+            alias="recoveryWindowDays",
+            description="This type's own recovery window for replaced and deleted copies, in days (0, 35, 90, 180 or 365; 0 keeps no copy). Absent when the type inherits its app context's setting.",
         ),
     ] = None
     file_profile: typing_extensions.Annotated[

@@ -13,9 +13,11 @@ from .execution_section import ExecutionSection
 from .geocoding_section import GeocodingSection
 from .identity_section import IdentitySection
 from .inference_section import InferenceSection
+from .limits_section import LimitsSection
 from .read_access_section import ReadAccessSection
 from .reads_section import ReadsSection
 from .records_section import RecordsSection
+from .refusals_section import RefusalsSection
 from .search_section import SearchSection
 from .tenants import Tenants
 
@@ -47,6 +49,9 @@ class UsageReportResponse(UniversalBaseModel):
     """
     Per-AppContext usage breakdown. One entry per context across your live and test environments — the finest granularity at which Vectros usage is attributed. Additive to the environment and account rollups: a context's metrics roll up into its environment, which rolls up into your account totals. Filtered to a single context when the `contextId` query param is supplied; otherwise lists every context with activity or provisioned rows.
     """
+
+    limits: typing.Optional[LimitsSection] = None
+    refusals: typing.Optional[RefusalsSection] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

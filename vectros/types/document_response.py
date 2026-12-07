@@ -99,7 +99,7 @@ class DocumentResponse(UniversalBaseModel):
         FieldMetadata(alias="payloadPartial"),
         pydantic.Field(
             alias="payloadPartial",
-            description="True when THIS response returned only a PARTIAL structured payload — a large document's bulk fields are omitted from `payload` because you did not request them (a list or lookup without `includePayload=true`). Unlike `payloadExternalized` (also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete: fetch the full payload with a by-id GET or `includePayload=true`. To UPDATE such a document, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear them unless you pass `?allowClear=true`. Null when the payload is complete. (The document's text/body is always preserved on a `PUT` that omits `text`.)",
+            description="True when THIS response returned only a PARTIAL structured payload — a large document's bulk fields are omitted from `payload` because you did not request them (a list or lookup without `includePayload=true`). Unlike `payloadExternalized` (also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete: fetch the full payload with a by-id GET or `includePayload=true`. To UPDATE such a document, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear them unless you pass `?allowClear=true`. Null when the payload is complete. It is also true when the full payload could not be read for this response (a by-id read, or a create that returns an existing document); read the document by id again to get it. (The document's text/body is always preserved on a `PUT` that omits `text`.)",
         ),
     ] = None
     schema_id: typing_extensions.Annotated[
@@ -135,7 +135,7 @@ class DocumentResponse(UniversalBaseModel):
     ] = None
     scopes: typing.Optional[typing.List[str]] = pydantic.Field(default=None)
     """
-    The document's scope ownership as canonical `namespace:value` entries (at most 2). `org` and `client` are reserved namespace names; any other is one you registered yourself. Set at creation, either explicitly or automatically from the calling token's identity. Empty for a document owned by a user alone (or unowned). Filter lists by these values with `?scope=`.
+    The document's scope ownership as canonical `namespace:value` entries (at most 2). `org` and `client` are reserved namespace names, registered like any other; others are namespaces you registered yourself. Set at creation, either explicitly or automatically from the calling token's identity. Empty for a document owned by a user alone (or unowned). Filter lists by these values with `?scope=`.
     """
 
     file_type: typing_extensions.Annotated[

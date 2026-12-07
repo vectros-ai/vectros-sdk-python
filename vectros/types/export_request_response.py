@@ -9,11 +9,12 @@ from ..core.serialization import FieldMetadata
 from .export_manifest import ExportManifest
 from .export_request_response_scope import ExportRequestResponseScope
 from .export_request_response_status import ExportRequestResponseStatus
+from .export_volume import ExportVolume
 
 
 class ExportRequestResponse(UniversalBaseModel):
     """
-    Reserved shape; the operation answers 501. Job handle and result for an asynchronous data-export request. While the job runs this carries its status; once it completes it also carries a short-lived presigned download URL and a manifest describing the exported payload.
+    Job handle and result for an asynchronous data-export request. While the job runs this carries its status; once it completes it also carries short-lived presigned download URLs (the manifest and every volume) and a summary of the manifest.
     """
 
     export_job_id: typing_extensions.Annotated[
@@ -39,7 +40,7 @@ class ExportRequestResponse(UniversalBaseModel):
         FieldMetadata(alias="subjectType"),
         pydantic.Field(
             alias="subjectType",
-            description="For a `subject`-scoped export, the kind of subject that was exported — `user`, or an ownership namespace such as `org` or `client` (echoed back). Null for a `tenant`-scoped export.",
+            description="For a `subject`-scoped export, the kind of subject that was exported — `user`, or an entity-backed namespace such as `org` or `client` (echoed back). Null for a `tenant`-scoped export.",
         ),
     ] = None
     subject_id: typing_extensions.Annotated[
@@ -68,7 +69,7 @@ class ExportRequestResponse(UniversalBaseModel):
         FieldMetadata(alias="downloadUrl"),
         pydantic.Field(
             alias="downloadUrl",
-            description="Short-lived presigned URL for downloading the serialized export payload. Present once `status` is `completed`; null while the job is accepted or processing. Treat it as a secret — anyone with the URL can download the data until it expires.",
+            description="Short-lived presigned URL for the export's `manifest.json`, which lists every volume and every file in it with its size and SHA-256. Present once `status` is `completed` and while the export is kept (7 days); null otherwise. Treat it as a secret — anyone with the URL can download it until it expires.",
         ),
     ] = None
     expires_at: typing_extensions.Annotated[
@@ -76,7 +77,7 @@ class ExportRequestResponse(UniversalBaseModel):
         FieldMetadata(alias="expiresAt"),
         pydantic.Field(
             alias="expiresAt",
-            description="When the presigned download URL expires, as an ISO-8601 UTC timestamp. Poll the job again after this time to obtain a fresh URL. Null until `status` is `completed`.",
+            description="The latest time the download URLs can be used, as an ISO-8601 UTC timestamp; a URL can stop working before it. Poll the job again for fresh URLs. Null until `status` is `completed`.",
         ),
     ] = None
     failure_reason: typing_extensions.Annotated[
@@ -84,10 +85,14 @@ class ExportRequestResponse(UniversalBaseModel):
         FieldMetadata(alias="failureReason"),
         pydantic.Field(
             alias="failureReason",
-            description="Reason the export failed, suitable for display or programmatic handling. Present only when `status` is `failed`; null otherwise.",
+            description="Reason the export failed, when `status` is `failed`: `size_limit_exceeded` (past the plan's export size), `time_limit_exceeded` (still running 2 days after it was accepted), `account_not_active` (the account was suspended or closed while it ran) or `internal_error` (a platform failure: not counted toward the daily number of exports). A failed export is never charged. Null otherwise.",
         ),
     ] = None
     manifest: typing.Optional[ExportManifest] = None
+    volumes: typing.Optional[typing.List[ExportVolume]] = pydantic.Field(default=None)
+    """
+    The export's volumes, each with its own short-lived download URL. Present once `status` is `completed` and while the export is kept (7 days).
+    """
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

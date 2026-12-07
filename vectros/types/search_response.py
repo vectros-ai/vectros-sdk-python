@@ -6,6 +6,7 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
+from .resolved_near import ResolvedNear
 from .search_result import SearchResult
 
 
@@ -60,6 +61,9 @@ class SearchResponse(UniversalBaseModel):
             alias="incompleteResults",
             description="Present and true only on a search ordered by distance (`sortBy` `distance`, or a `$near` with no query), by a field (`sortBy` naming a field), or a search with filters and no query, that reached its fixed per-request limits before it could confirm the page. The results are still in exact order, but matches that belong earlier may exist that were not returned: add filters (or narrow the radius). For such a search, `totalResults` is a lower bound.",
         ),
+    ] = None
+    resolved_near: typing_extensions.Annotated[
+        typing.Optional[ResolvedNear], FieldMetadata(alias="resolvedNear"), pydantic.Field(alias="resolvedNear")
     ] = None
 
     if IS_PYDANTIC_V2:
