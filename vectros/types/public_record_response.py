@@ -52,7 +52,7 @@ class PublicRecordResponse(UniversalBaseModel):
         FieldMetadata(alias="distanceMeters"),
         pydantic.Field(
             alias="distanceMeters",
-            description="Search results only, when the search was sent with `near.lat`, `near.lon` and `near.radius`: the great-circle distance in metres, to 0.1 m, from the search centre (rounded to 3 decimal places) to the record's public location. Where `geoPrecision` gives that location a cell size, the distance is to the public cell centre, not to the real location, and the radius is applied to the cell centre too.",
+            description="Search results only, when the search was sent with `near.lat`, `near.lon` and `near.radius`: the great-circle distance in metres, to 0.1 m, from the search centre (rounded to 3 decimal places) to the record's public location. Where `geoPrecision` gives that location a cell size, the distance is to the public cell centre, not to the real location, and the radius is applied to the cell centre too. Absent on a record with no location, which a search with `unlocated=include` keeps.",
         ),
     ] = None
 

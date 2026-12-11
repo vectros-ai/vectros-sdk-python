@@ -6,6 +6,7 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
+from .deletion_certificate import DeletionCertificate
 from .erasure_certificate import ErasureCertificate
 from .erasure_request_response_failure_code import ErasureRequestResponseFailureCode
 from .erasure_request_response_status import ErasureRequestResponseStatus
@@ -13,7 +14,7 @@ from .erasure_request_response_status import ErasureRequestResponseStatus
 
 class ErasureRequestResponse(UniversalBaseModel):
     """
-    Job handle and result for an asynchronous erasure request. While the job runs this carries its status; once it completes it also carries a certificate recording what the request swept and deleted.
+    Job handle and result for an asynchronous erasure request. While the job runs this carries its status; once it completes it also carries a result summary (`certificate`) of what the request swept and deleted, and its deletion certificate (`deletionCertificate`).
     """
 
     request_id: typing_extensions.Annotated[
@@ -21,12 +22,12 @@ class ErasureRequestResponse(UniversalBaseModel):
         FieldMetadata(alias="requestId"),
         pydantic.Field(
             alias="requestId",
-            description="Opaque identifier for the erasure request. Pass this to `GET /v1/erasure-requests/{id}` to poll for status and, once complete, the certificate.",
+            description="Opaque identifier for the erasure request. Pass this to `GET /v1/erasure-requests/{id}` to poll for status and, once complete, the result.",
         ),
     ] = None
     status: typing.Optional[ErasureRequestResponseStatus] = pydantic.Field(default=None)
     """
-    Current status of the job. `accepted` immediately after submission, then `processing` while the erasure runs, then either `completed` (the certificate is populated) or `failed` (see `failureReason`).
+    Current status of the job. `accepted` immediately after submission, then `processing` while the erasure runs, then either `completed` (`certificate` and `deletionCertificate` are populated) or `failed` (see `failureReason`).
     """
 
     subject_type: typing_extensions.Annotated[
@@ -75,6 +76,14 @@ class ErasureRequestResponse(UniversalBaseModel):
         ),
     ] = None
     certificate: typing.Optional[ErasureCertificate] = None
+    deletion_certificate: typing_extensions.Annotated[
+        typing.Optional[DeletionCertificate],
+        FieldMetadata(alias="deletionCertificate"),
+        pydantic.Field(
+            alias="deletionCertificate",
+            description="The deletion certificate of this erasure. Present once the request has completed; absent on requests that completed before deletion certificates existed. It lists identifiers, times and counts only, never the erased content. Keep a copy as your evidence of the deletion; its `fingerprint` lets you check that your copy is unchanged.",
+        ),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

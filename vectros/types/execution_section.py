@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class ExecutionSection(UniversalBaseModel):
     """
-    Script execution time this period — trigger rules, synchronous `POST /v1/scripts/execute` calls and agent script tools together — and the surcharge it incurred. The millisecond figures are SUPPORTING detail so you can verify the charge — the billing unit is credits, never milliseconds. To check it yourself: billableMillis is totalMillis, plus 200 ms per execution, less includedMillis; the charge is then 1 credit per 100 seconds of billableMillis, with sub-credit remainders carried forward within the period rather than rounded away. Because remainders carry, compare creditsMilli against your period-to-date total rather than against a single execution.
+    Script execution time this period — trigger rules, synchronous `POST /v1/scripts/execute` calls and agent script tools together — and the surcharge it incurred. The millisecond figures are SUPPORTING detail so you can verify the charge — the billing unit is credits, never milliseconds. To check it yourself: billableMillis is totalMillis less includedMillis; the charge is then 1 credit per 100 seconds of billableMillis, with sub-credit remainders carried forward within the period rather than rounded away. Because remainders carry, compare creditsMilli against your period-to-date total rather than against a single execution. Each charged execution also pays a fee of 10 milli-credits, reported separately as feeCreditsMilli.
     """
 
     executions: typing.Optional[int] = pydantic.Field(default=None)
@@ -30,7 +30,7 @@ class ExecutionSection(UniversalBaseModel):
         FieldMetadata(alias="includedMillis"),
         pydantic.Field(
             alias="includedMillis",
-            description="Execution time included at no charge and actually applied against your execution time this period. A simple record write earns 350 ms; a document ingest 1000 ms; a read charged as overage 150 ms (a read inside your plan's allowance earns nothing). An indexed, oversized or foldered write earns a different amount because it is priced differently — this figure is the exact total applied, so you do not have to reconstruct it. Note it reports the allowance CONSUMED, not the allowance earned: an execution that finished well inside its included time contributes only what it used. It also absorbs the full duration of any execution we do not charge for at all — an internal platform error, for instance — so this figure can exceed what your own operations earned. Both are what keep the arithmetic above exact.",
+            description="Execution time included at no charge and actually applied against your execution time this period. A record or identity write or delete, or a document update or delete, earns 350 ms; a document ingest 1000 ms; a read charged as overage 150 ms (a read inside your plan's allowance earns nothing). This figure is the exact total applied, so you do not have to reconstruct it. Note it reports the allowance CONSUMED, not the allowance earned: an execution that finished well inside its included time contributes only what it used. It also absorbs the full duration of any execution we do not charge for at all — an internal platform error, for instance — so this figure can exceed what your own operations earned. Both are what keep the arithmetic above exact.",
         ),
     ] = None
     billable_millis: typing_extensions.Annotated[
@@ -38,7 +38,7 @@ class ExecutionSection(UniversalBaseModel):
         FieldMetadata(alias="billableMillis"),
         pydantic.Field(
             alias="billableMillis",
-            description="The portion of that time actually charged, after the 200 ms per-execution baseline and the included time above",
+            description="The portion of that time actually charged: the total time less the included time above",
         ),
     ] = None
     credits: typing.Optional[int] = pydantic.Field(default=None)
@@ -52,6 +52,30 @@ class ExecutionSection(UniversalBaseModel):
         pydantic.Field(
             alias="creditsMilli",
             description="credits in milli-credit precision (exact). 1 credit = 1000 milli-credits, so 1500 billable milliseconds is 15 milli-credits.",
+        ),
+    ] = None
+    charged_executions: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="chargedExecutions"),
+        pydantic.Field(
+            alias="chargedExecutions",
+            description="Executions charged the per-execution fee of 10 milli-credits this period. An execution that ended in an internal platform error is not charged.",
+        ),
+    ] = None
+    fee_credits: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="feeCredits"),
+        pydantic.Field(
+            alias="feeCredits",
+            description="Credits charged as the per-execution fee (rounded down; see feeCreditsMilli)",
+        ),
+    ] = None
+    fee_credits_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="feeCreditsMilli"),
+        pydantic.Field(
+            alias="feeCreditsMilli",
+            description="feeCredits in milli-credit precision (exact): 10 milli-credits for each charged execution",
         ),
     ] = None
 

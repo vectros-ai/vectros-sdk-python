@@ -8,9 +8,11 @@ from importlib import import_module
 if typing.TYPE_CHECKING:
     from .search_public_records_request_stopwords import SearchPublicRecordsRequestStopwords
     from .search_public_records_request_text_mode import SearchPublicRecordsRequestTextMode
+    from .search_public_records_request_unlocated import SearchPublicRecordsRequestUnlocated
 _dynamic_imports: typing.Dict[str, str] = {
     "SearchPublicRecordsRequestStopwords": ".search_public_records_request_stopwords",
     "SearchPublicRecordsRequestTextMode": ".search_public_records_request_text_mode",
+    "SearchPublicRecordsRequestUnlocated": ".search_public_records_request_unlocated",
 }
 
 
@@ -35,4 +37,8 @@ def __dir__():
     return sorted(lazy_attrs)
 
 
-__all__ = ["SearchPublicRecordsRequestStopwords", "SearchPublicRecordsRequestTextMode"]
+__all__ = [
+    "SearchPublicRecordsRequestStopwords",
+    "SearchPublicRecordsRequestTextMode",
+    "SearchPublicRecordsRequestUnlocated",
+]

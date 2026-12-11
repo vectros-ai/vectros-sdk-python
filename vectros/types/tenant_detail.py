@@ -5,6 +5,7 @@ import typing
 import pydantic
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from .documents_section import DocumentsSection
+from .history_section import HistorySection
 from .records_section import RecordsSection
 from .search_section import SearchSection
 from .tenant_credits import TenantCredits
@@ -25,6 +26,7 @@ class TenantDetail(UniversalBaseModel):
     search: typing.Optional[SearchSection] = None
     documents: typing.Optional[DocumentsSection] = None
     records: typing.Optional[RecordsSection] = None
+    history: typing.Optional[HistorySection] = None
     inference: typing.Optional[TenantInferenceSection] = None
 
     if IS_PYDANTIC_V2:

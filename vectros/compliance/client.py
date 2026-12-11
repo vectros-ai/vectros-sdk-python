@@ -42,7 +42,7 @@ class ComplianceClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ErasureRequestResponse:
         """
-        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. Rows co-owned with another owner scope or principal are kept; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the completion certificate. Requires a root API key — a scoped credential is rejected with 403.
+        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. Rows co-owned with another owner scope or principal are kept; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
 
         Parameters
         ----------
@@ -67,7 +67,7 @@ class ComplianceClient:
         Returns
         -------
         ErasureRequestResponse
-            Erasure request accepted. The body carries the request id and initial status; poll the GET endpoint for the certificate.
+            Erasure request accepted. The body carries the request id and initial status; poll the GET endpoint for the result summary.
 
         Examples
         --------
@@ -95,7 +95,7 @@ class ComplianceClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> ErasureRequestResponse:
         """
-        Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the completion certificate (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and shared rows left intact). Requires a root API key.
+        Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and shared rows left intact). Requires a root API key.
 
         Parameters
         ----------
@@ -108,7 +108,7 @@ class ComplianceClient:
         Returns
         -------
         ErasureRequestResponse
-            The current status of the erasure request, plus the completion certificate once it has finished.
+            The current status of the erasure request, plus the result summary once it has finished.
 
         Examples
         --------
@@ -139,12 +139,12 @@ class ComplianceClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ExportRequestResponse:
         """
-        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and their downloads as data-out when the first download links are issued. One export runs at a time in each environment, with a daily number of exports for each environment and a size limit set by your plan; an export still running 2 days after it was accepted fails. A single subject's export (`scope: subject`) is not available yet and will be supported in a later release; until then it answers 501. Requires a root API key; a scoped credential is rejected with 403.
+        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Requires a root API key; a scoped credential is rejected with 403.
 
         Parameters
         ----------
         scope : typing.Optional[ExportRequestScope]
-            What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` (a single end-subject's data, for example to answer a one-person access request) is not available yet and will be supported in a later release; until then it answers 501.
+            What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` exports one person's data, for example to answer an access request: the person named by `subjectType` and `subjectId` or `externalId`.
 
         subject_type : typing.Optional[str]
             The kind of subject to export: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you have defined. A namespace with no entities (a plain label) cannot be a subject. Required only when `scope` is `subject`.
@@ -156,7 +156,7 @@ class ComplianceClient:
             Your own externalId for the subject, as an alternative to `subjectId` (only when `scope` is `subject`). Provide exactly one of `subjectId` or `externalId`.
 
         context_scope : typing.Optional[typing.Sequence[str]]
-            The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400.
+            The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export, or for `scope: subject`, the person's data in those contexts). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400.
 
         format : typing.Optional[ExportRequestFormat]
             Serialization format of the export payload. NDJSON (newline-delimited JSON, one row per line) is the only supported format. The manifest carries a `formatVersion` so you can parse the payload in a forward-compatible way.
@@ -392,7 +392,7 @@ class AsyncComplianceClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ErasureRequestResponse:
         """
-        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. Rows co-owned with another owner scope or principal are kept; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the completion certificate. Requires a root API key — a scoped credential is rejected with 403.
+        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. Rows co-owned with another owner scope or principal are kept; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
 
         Parameters
         ----------
@@ -417,7 +417,7 @@ class AsyncComplianceClient:
         Returns
         -------
         ErasureRequestResponse
-            Erasure request accepted. The body carries the request id and initial status; poll the GET endpoint for the certificate.
+            Erasure request accepted. The body carries the request id and initial status; poll the GET endpoint for the result summary.
 
         Examples
         --------
@@ -453,7 +453,7 @@ class AsyncComplianceClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> ErasureRequestResponse:
         """
-        Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the completion certificate (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and shared rows left intact). Requires a root API key.
+        Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and shared rows left intact). Requires a root API key.
 
         Parameters
         ----------
@@ -466,7 +466,7 @@ class AsyncComplianceClient:
         Returns
         -------
         ErasureRequestResponse
-            The current status of the erasure request, plus the completion certificate once it has finished.
+            The current status of the erasure request, plus the result summary once it has finished.
 
         Examples
         --------
@@ -505,12 +505,12 @@ class AsyncComplianceClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> ExportRequestResponse:
         """
-        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and their downloads as data-out when the first download links are issued. One export runs at a time in each environment, with a daily number of exports for each environment and a size limit set by your plan; an export still running 2 days after it was accepted fails. A single subject's export (`scope: subject`) is not available yet and will be supported in a later release; until then it answers 501. Requires a root API key; a scoped credential is rejected with 403.
+        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Requires a root API key; a scoped credential is rejected with 403.
 
         Parameters
         ----------
         scope : typing.Optional[ExportRequestScope]
-            What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` (a single end-subject's data, for example to answer a one-person access request) is not available yet and will be supported in a later release; until then it answers 501.
+            What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` exports one person's data, for example to answer an access request: the person named by `subjectType` and `subjectId` or `externalId`.
 
         subject_type : typing.Optional[str]
             The kind of subject to export: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you have defined. A namespace with no entities (a plain label) cannot be a subject. Required only when `scope` is `subject`.
@@ -522,7 +522,7 @@ class AsyncComplianceClient:
             Your own externalId for the subject, as an alternative to `subjectId` (only when `scope` is `subject`). Provide exactly one of `subjectId` or `externalId`.
 
         context_scope : typing.Optional[typing.Sequence[str]]
-            The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400.
+            The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export, or for `scope: subject`, the person's data in those contexts). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400.
 
         format : typing.Optional[ExportRequestFormat]
             Serialization format of the export payload. NDJSON (newline-delimited JSON, one row per line) is the only supported format. The manifest carries a `formatVersion` so you can parse the payload in a forward-compatible way.

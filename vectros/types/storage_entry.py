@@ -23,7 +23,7 @@ class StorageEntry(UniversalBaseModel):
         FieldMetadata(alias="estimatedCredits"),
         pydantic.Field(
             alias="estimatedCredits",
-            description="Estimated credits this period for this storage (final billing at cycle end)",
+            description="The month's charge for the bytes stored now, held for the whole month, in whole credits (rounded down from `estimatedCreditsMilli`). Storage is billed each week, for the bytes held over that week.",
         ),
     ] = None
     estimated_credits_milli: typing_extensions.Annotated[
@@ -31,7 +31,7 @@ class StorageEntry(UniversalBaseModel):
         FieldMetadata(alias="estimatedCreditsMilli"),
         pydantic.Field(
             alias="estimatedCreditsMilli",
-            description="estimatedCredits in milli-credit precision (1 credit = 1000 milli-credits). Storage is priced in whole credits per 100 MB, so this equals estimatedCredits * 1000.",
+            description="estimatedCredits in milli-credit precision (1 credit = 1000 milli-credits). The month's charge for the bytes stored now, held for the whole month; the charge itself follows the bytes held over time, per 100 MB (100,000,000 bytes). estimatedCredits is this rounded down.",
         ),
     ] = None
 

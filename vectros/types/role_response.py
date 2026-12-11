@@ -7,6 +7,7 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .scope_clause import ScopeClause
+from .scope_size_response import ScopeSizeResponse
 
 
 class RoleResponse(UniversalBaseModel):
@@ -54,6 +55,9 @@ class RoleResponse(UniversalBaseModel):
     Which values, per `scope:<namespace>`, a holder of this role may assume via `POST /v1/auth/token/assume`. Absent when the role grants no assumption of anything (the common case).
     """
 
+    scope_size: typing_extensions.Annotated[
+        typing.Optional[ScopeSizeResponse], FieldMetadata(alias="scopeSize"), pydantic.Field(alias="scopeSize")
+    ] = None
     created_at: typing_extensions.Annotated[
         typing.Optional[str],
         FieldMetadata(alias="createdAt"),

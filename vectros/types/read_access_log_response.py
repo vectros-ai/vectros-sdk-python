@@ -43,7 +43,7 @@ class ReadAccessLogResponse(UniversalBaseModel):
     ] = None
     action: typing.Optional[ReadAccessLogResponseAction] = pydantic.Field(default=None)
     """
-    What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, and a create that returned one that already existed), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, with no subject, `resourceType` `export` and the export job id as `resourceId`).
+    What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, and a create that returned one that already existed), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject).
     """
 
     resource_type: typing_extensions.Annotated[

@@ -11,7 +11,7 @@ from .storage_entry import StorageEntry
 
 class ReadAccessSection(UniversalBaseModel):
     """
-    PHI read-access logging metering. `storageBytes` is the retained read-access-log storage, billed at the audit rate. `rows` counts logged reads and is reported for information; logged-read writes are not currently charged.
+    PHI read-access logging metering. `storageBytes` is the retained read-access-log storage, billed at the primary rate. `rows` counts logged reads and `rowCredits` is what they were charged.
     """
 
     storage_bytes: typing_extensions.Annotated[
@@ -19,13 +19,16 @@ class ReadAccessSection(UniversalBaseModel):
     ] = None
     rows: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Number of logged reads (one per emitted access record) this period. Not currently charged.
+    Number of logged reads (one per emitted access record) this period.
     """
 
     row_credits: typing_extensions.Annotated[
         typing.Optional[int],
         FieldMetadata(alias="rowCredits"),
-        pydantic.Field(alias="rowCredits", description="Currently 0: logged-read writes are not charged."),
+        pydantic.Field(
+            alias="rowCredits",
+            description="Milli-credits charged for logged reads this period: 4 for each logged read, also on the `credits.breakdown.readAccessLog` line. A data export's log entry is not charged.",
+        ),
     ] = None
 
     if IS_PYDANTIC_V2:

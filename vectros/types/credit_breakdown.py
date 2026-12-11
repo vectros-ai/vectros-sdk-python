@@ -28,7 +28,7 @@ class CreditBreakdown(UniversalBaseModel):
         FieldMetadata(alias="searchIngest"),
         pydantic.Field(
             alias="searchIngest",
-            description="Credits consumed by ingesting documents and records into search indices, including the document ingest fee and the price of each file upload",
+            description="Credits consumed by indexing documents and records for search (each item indexed, and each write that changed what the index holds), removing items from the index, the document ingest fee and the price of each file upload",
         ),
     ] = None
     search_ingest_milli: typing_extensions.Annotated[
@@ -71,7 +71,7 @@ class CreditBreakdown(UniversalBaseModel):
         FieldMetadata(alias="storageEstimate"),
         pydantic.Field(
             alias="storageEstimate",
-            description="Estimated storage credits this period (final billing runs at cycle end)",
+            description="Estimated storage credits this period. Storage is billed each week, for the bytes held over that week.",
         ),
     ] = None
     storage_estimate_milli: typing_extensions.Annotated[
@@ -106,7 +106,7 @@ class CreditBreakdown(UniversalBaseModel):
         FieldMetadata(alias="scriptExecution"),
         pydantic.Field(
             alias="scriptExecution",
-            description="Credits consumed by script execution time (trigger rules, synchronous `POST /v1/scripts/execute` calls and agent script tools) beyond the allowance your billable operations earned. See the `execution` section for the millisecond figures behind this charge.",
+            description="Credits consumed by script executions (trigger rules, synchronous `POST /v1/scripts/execute` calls and agent script tools): the per-execution fee, plus execution time beyond the allowance your billable operations earned. See the `execution` section for the figures behind this charge.",
         ),
     ] = None
     script_execution_milli: typing_extensions.Annotated[
@@ -152,6 +152,73 @@ class CreditBreakdown(UniversalBaseModel):
         typing.Optional[int],
         FieldMetadata(alias="dataExportMilli"),
         pydantic.Field(alias="dataExportMilli", description="dataExport in milli-credit precision (exact)"),
+    ] = None
+    read_access_log: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="readAccessLog"),
+        pydantic.Field(
+            alias="readAccessLog",
+            description="Credits consumed by read-access log entries: 4 milli-credits for each logged read, inside the read allowance too. A data export's log entry is not charged here.",
+        ),
+    ] = None
+    read_access_log_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="readAccessLogMilli"),
+        pydantic.Field(alias="readAccessLogMilli", description="readAccessLog in milli-credit precision (exact)"),
+    ] = None
+    setup_operations: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="setupOperations"),
+        pydantic.Field(
+            alias="setupOperations",
+            description="Credits consumed by setup operations: 40 milli-credits for each API call that creates or changes a folder, schema, role, scoped or publishable key, sign-in issuer, app context, access profile, trigger rule, agent, script or namespace, or deletes a folder, schema, role, script or namespace. A repeated call that changes nothing is not charged, except a new script version or a new agent version, which is charged each time.",
+        ),
+    ] = None
+    setup_operations_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="setupOperationsMilli"),
+        pydantic.Field(alias="setupOperationsMilli", description="setupOperations in milli-credit precision (exact)"),
+    ] = None
+    token_mints: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="tokenMints"),
+        pydantic.Field(
+            alias="tokenMints",
+            description="Credits consumed by scoped-token mints: 12 milli-credits for each token issued by `POST /v1/auth/token`. Token exchange and assume are not charged.",
+        ),
+    ] = None
+    token_mints_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="tokenMintsMilli"),
+        pydantic.Field(alias="tokenMintsMilli", description="tokenMints in milli-credit precision (exact)"),
+    ] = None
+    webhook_attempts: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="webhookAttempts"),
+        pydantic.Field(
+            alias="webhookAttempts",
+            description="Credits consumed by webhook deliveries: 25 milli-credits for each delivery attempt that sent a request to your endpoint, whatever the outcome; each retry is its own attempt. Attempts that send nothing, `limit.reached` deliveries, and attempts sent while your account is at its credit limit are not charged.",
+        ),
+    ] = None
+    webhook_attempts_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="webhookAttemptsMilli"),
+        pydantic.Field(alias="webhookAttemptsMilli", description="webhookAttempts in milli-credit precision (exact)"),
+    ] = None
+    public_search_reindex: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="publicSearchReindex"),
+        pydantic.Field(
+            alias="publicSearchReindex",
+            description="Credits consumed by re-indexing for public search: when a type that already has records starts offering public search, or its public view changes between record and projection mode, each record (or public copy) re-indexed so a search can filter it by publish time is charged once as an indexed write, the record write plus its indexing.",
+        ),
+    ] = None
+    public_search_reindex_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="publicSearchReindexMilli"),
+        pydantic.Field(
+            alias="publicSearchReindexMilli", description="publicSearchReindex in milli-credit precision (exact)"
+        ),
     ] = None
 
     if IS_PYDANTIC_V2:

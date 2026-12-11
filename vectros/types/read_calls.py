@@ -88,7 +88,7 @@ class ReadCalls(UniversalBaseModel):
         FieldMetadata(alias="edgeHitsOverageCreditsMilli"),
         pydantic.Field(
             alias="edgeHitsOverageCreditsMilli",
-            description="edgeHitsOverageCredits in milli-credit precision (exact): 2 milli-credits per 3 hits",
+            description="edgeHitsOverageCredits in milli-credit precision (exact): 10 milli-credits per 3 hits",
         ),
     ] = None
 

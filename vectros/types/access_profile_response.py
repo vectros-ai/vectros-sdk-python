@@ -7,6 +7,7 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .scope_clause import ScopeClause
+from .scope_size_response import ScopeSizeResponse
 
 
 class AccessProfileResponse(UniversalBaseModel):
@@ -96,8 +97,11 @@ class AccessProfileResponse(UniversalBaseModel):
         FieldMetadata(alias="identityProjection"),
         pydantic.Field(
             alias="identityProjection",
-            description="Read-only IdP-asserted identity fields projected onto this profile, for the subset of golden identity claim names your app context declares via `identityProjectionClaims`. Updated each time this principal signs in to this app context through its identity provider, to the declared names the provider asserts at that sign-in: a changed value is updated, and a name no longer declared or no longer asserted is removed. A principal who never signs in to this app context keeps the values the profile was given; an invited member has none until they accept and sign in. It cannot be modified via PUT/PATCH on this endpoint (platform-write-only). Absent when your context declares no projection, when none of the declared names have a captured value for this principal, or before this principal's first successful sign-in. **Returned to any caller who can read this profile at all (the same `profiles:r` grant this whole response is already gated behind) — it is NOT additionally gated the way `email` on this same response is.** Declaring `identityProjectionClaims` is itself the opt-in control (requires your platform provisioning credential to set), so declare only names you intend every `profiles:r` holder in this context to see.",
+            description="Read-only IdP-asserted identity fields projected onto this profile, for the subset of golden identity claim names your app context declares via `identityProjectionClaims`. Updated each time this principal signs in to this app context through its identity provider, to the declared names the provider asserts at that sign-in: a changed value is updated, and a name no longer asserted is removed. A name your context stops declaring is left out of every read of the profile at once, for every principal, whether or not they sign in again (its version history, which records past states with every value redacted, is not narrowed). A declared name's value changes only at a sign-in: a principal who never signs in to this app context again keeps the values the profile was given for the names still declared. An invited member has none until they accept and sign in. It cannot be modified via PUT/PATCH on this endpoint (platform-write-only). Absent when your context declares no projection, when none of the declared names have a captured value for this principal, or before this principal's first successful sign-in. **Returned to any caller who can read this profile at all (the same `profiles:r` grant this whole response is already gated behind) — it is NOT additionally gated the way `email` on this same response is.** Declaring `identityProjectionClaims` is itself the opt-in control (requires your platform provisioning credential to set), so declare only names you intend every `profiles:r` holder in this context to see.",
         ),
+    ] = None
+    scope_size: typing_extensions.Annotated[
+        typing.Optional[ScopeSizeResponse], FieldMetadata(alias="scopeSize"), pydantic.Field(alias="scopeSize")
     ] = None
 
     if IS_PYDANTIC_V2:

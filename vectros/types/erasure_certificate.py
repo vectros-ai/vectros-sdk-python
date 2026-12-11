@@ -12,7 +12,7 @@ from .erasure_context_result import ErasureContextResult
 
 class ErasureCertificate(UniversalBaseModel):
     """
-    Completion certificate for an erasure request: which contexts were swept, the per-context deletion counts, whether the identity was kept, and reports of references and shared rows that were detected but not cascaded.
+    Result summary for an erasure request: which contexts were swept, the per-context deletion counts, whether the identity was kept, and reports of references and shared rows that were detected but not cascaded. The deletion certificate to keep as evidence is the separate `deletionCertificate` member of the response.
     """
 
     contexts_swept: typing_extensions.Annotated[
@@ -36,7 +36,7 @@ class ErasureCertificate(UniversalBaseModel):
         FieldMetadata(alias="danglingReferences"),
         pydantic.Field(
             alias="danglingReferences",
-            description="Number of rows that referenced the erased subject through a reverse-indexed `reference` field, counted before the erasure ran (including any such rows that the same request then deleted). Reverse indexing is a schema setting the public API does not offer, so this is 0 for schemas created through it; a plain `reference` field, or an id copied into a text field, is not counted. This is a report for your own diagnosis: erasure does not change records it does not solely own, so nothing is repaired for you.",
+            description="Number of rows that referenced the erased subject through a reverse-indexed `reference` field, counted before the erasure ran (including any such rows that the same request then deleted); it can include a row that references another subject of a different type holding the same value. Reverse indexing is a schema setting the public API does not offer, so this is 0 for schemas created through it; a plain `reference` field, or an id copied into a text field, is not counted. This is a report for your own diagnosis: erasure does not change records it does not solely own, so nothing is repaired for you.",
         ),
     ] = None
     shared_rows_skipped: typing_extensions.Annotated[

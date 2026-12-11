@@ -6,6 +6,7 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
+from .public_view_window_state_def import PublicViewWindowStateDef
 from .publish_when_def import PublishWhenDef
 
 
@@ -31,6 +32,11 @@ class PublicViewDef(UniversalBaseModel):
             alias="publicViewVersion",
             description="Read-only, `projection` mode: changes whenever the public view changes. Ignored on requests.",
         ),
+    ] = None
+    window_state: typing_extensions.Annotated[
+        typing.Optional[PublicViewWindowStateDef],
+        FieldMetadata(alias="windowState"),
+        pydantic.Field(alias="windowState"),
     ] = None
     owned_by: typing_extensions.Annotated[
         typing.Optional[typing.List[str]],

@@ -26,11 +26,6 @@ class RecordsSection(UniversalBaseModel):
         FieldMetadata(alias="secondaryStorageBytes"),
         pydantic.Field(alias="secondaryStorageBytes"),
     ] = None
-    audit_storage_bytes: typing_extensions.Annotated[
-        typing.Optional[StorageEntry],
-        FieldMetadata(alias="auditStorageBytes"),
-        pydantic.Field(alias="auditStorageBytes"),
-    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

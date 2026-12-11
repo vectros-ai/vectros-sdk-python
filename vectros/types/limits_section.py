@@ -41,6 +41,11 @@ class LimitsSection(UniversalBaseModel):
         FieldMetadata(alias="exportSizeLimitBytes"),
         pydantic.Field(alias="exportSizeLimitBytes"),
     ] = None
+    subject_exports_per_day: typing_extensions.Annotated[
+        typing.Optional[LimitInForce],
+        FieldMetadata(alias="subjectExportsPerDay"),
+        pydantic.Field(alias="subjectExportsPerDay"),
+    ] = None
     requests_per_minute: typing_extensions.Annotated[
         typing.Optional[LimitInForce],
         FieldMetadata(alias="requestsPerMinute"),

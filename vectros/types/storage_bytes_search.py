@@ -17,6 +17,7 @@ class StorageBytesSearch(UniversalBaseModel):
     text: typing.Optional[StorageEntry] = None
     semantic: typing.Optional[StorageEntry] = None
     hybrid: typing.Optional[StorageEntry] = None
+    vectors: typing.Optional[StorageEntry] = None
     parent_chunks: typing_extensions.Annotated[
         typing.Optional[StorageEntry], FieldMetadata(alias="parentChunks"), pydantic.Field(alias="parentChunks")
     ] = None

@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class DocumentDownloadResponse(UniversalBaseModel):
     """
-    Presigned download URL for a file-backed document.
+    Signed download link for a file-backed document.
     """
 
     id: typing.Optional[str] = pydantic.Field(default=None)
@@ -23,12 +23,12 @@ class DocumentDownloadResponse(UniversalBaseModel):
         FieldMetadata(alias="downloadUrl"),
         pydantic.Field(
             alias="downloadUrl",
-            description="Presigned download URL for the file (for an image, a copy of the processed image). Short-lived — fetch the file before the time given in `expires`.",
+            description="Signed download link for the file (for a document of a `PUBLIC_MEDIA` type, a copy of the processed image). Short-lived: fetch the file before the time given in `expires`.",
         ),
     ] = None
     expires: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Epoch-millis (Unix milliseconds) timestamp at which the presigned URL expires.
+    Epoch-millis (Unix milliseconds) timestamp at which the link expires.
     """
 
     file_type: typing_extensions.Annotated[

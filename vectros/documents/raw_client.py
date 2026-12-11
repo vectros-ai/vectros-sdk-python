@@ -1163,7 +1163,7 @@ class RawDocumentsClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[DocumentDownloadResponse]:
         """
-        Returns a short-lived presigned S3 GET URL for the original uploaded file. Only available for file-backed documents (created via POST /v1/documents/upload); text-only documents return 400. For a document of a type with `fileProfile: PUBLIC_MEDIA`, the link is to a private copy of the processed image, whether or not the image is public. For an image, the uploaded file is deleted once the image is processed, and the processed image carries no location data. A private copy of the processed image is kept with the document and deleted with it. A rejected image has no download. An image still being processed has no download yet. A taken-down image has no download. Each of these answers `409` with `errorCode` `NO_DOWNLOAD_FOR_MEDIA`. Requires the `documents:r` scope.
+        Returns a short-lived signed link to the original uploaded file. Each fetch of the link counts the bytes it serves toward your data-out usage. Only available for file-backed documents (created via POST /v1/documents/upload); text-only documents return 400. For a document of a type with `fileProfile: PUBLIC_MEDIA`, the link is to a private copy of the processed image, whether or not the image is public. For an image, the uploaded file is deleted once the image is processed, and the processed image carries no location data. A private copy of the processed image is kept with the document and deleted with it. A rejected image has no download. An image still being processed has no download yet. A taken-down image has no download. Each of these answers `409` with `errorCode` `NO_DOWNLOAD_FOR_MEDIA`. Requires the `documents:r` scope.
 
         Parameters
         ----------
@@ -1175,7 +1175,7 @@ class RawDocumentsClient:
         Returns
         -------
         HttpResponse[DocumentDownloadResponse]
-            A presigned download URL for the file.
+            Signed download link for a file-backed document.
         """
         _response = self._client_wrapper.httpx_client.request(
             f"v1/documents/{encode_path_param(id)}/download",
@@ -2763,7 +2763,7 @@ class AsyncRawDocumentsClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[DocumentDownloadResponse]:
         """
-        Returns a short-lived presigned S3 GET URL for the original uploaded file. Only available for file-backed documents (created via POST /v1/documents/upload); text-only documents return 400. For a document of a type with `fileProfile: PUBLIC_MEDIA`, the link is to a private copy of the processed image, whether or not the image is public. For an image, the uploaded file is deleted once the image is processed, and the processed image carries no location data. A private copy of the processed image is kept with the document and deleted with it. A rejected image has no download. An image still being processed has no download yet. A taken-down image has no download. Each of these answers `409` with `errorCode` `NO_DOWNLOAD_FOR_MEDIA`. Requires the `documents:r` scope.
+        Returns a short-lived signed link to the original uploaded file. Each fetch of the link counts the bytes it serves toward your data-out usage. Only available for file-backed documents (created via POST /v1/documents/upload); text-only documents return 400. For a document of a type with `fileProfile: PUBLIC_MEDIA`, the link is to a private copy of the processed image, whether or not the image is public. For an image, the uploaded file is deleted once the image is processed, and the processed image carries no location data. A private copy of the processed image is kept with the document and deleted with it. A rejected image has no download. An image still being processed has no download yet. A taken-down image has no download. Each of these answers `409` with `errorCode` `NO_DOWNLOAD_FOR_MEDIA`. Requires the `documents:r` scope.
 
         Parameters
         ----------
@@ -2775,7 +2775,7 @@ class AsyncRawDocumentsClient:
         Returns
         -------
         AsyncHttpResponse[DocumentDownloadResponse]
-            A presigned download URL for the file.
+            Signed download link for a file-backed document.
         """
         _response = await self._client_wrapper.httpx_client.request(
             f"v1/documents/{encode_path_param(id)}/download",

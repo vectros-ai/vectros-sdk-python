@@ -56,6 +56,15 @@ if typing.TYPE_CHECKING:
     from .credits import Credits
     from .data_out import DataOut
     from .data_scope import DataScope
+    from .deletion_certificate import DeletionCertificate
+    from .deletion_certificate_initiator import DeletionCertificateInitiator
+    from .deletion_certificate_initiator_type import DeletionCertificateInitiatorType
+    from .deletion_certificate_kind import DeletionCertificateKind
+    from .deletion_certificate_pending import DeletionCertificatePending
+    from .deletion_certificate_pending_store import DeletionCertificatePendingStore
+    from .deletion_certificate_residual import DeletionCertificateResidual
+    from .deletion_certificate_residual_store import DeletionCertificateResidualStore
+    from .deletion_certificate_tenant import DeletionCertificateTenant
     from .document_ask_stream_event import (
         DocumentAskStreamEvent,
         DocumentAskStreamEvent_ContentDelta,
@@ -121,6 +130,7 @@ if typing.TYPE_CHECKING:
     from .geocode_status_view import GeocodeStatusView
     from .geocode_status_view_status import GeocodeStatusViewStatus
     from .geocoding_section import GeocodingSection
+    from .history_section import HistorySection
     from .identity_lookup_request import IdentityLookupRequest
     from .identity_lookup_request_order import IdentityLookupRequestOrder
     from .identity_section import IdentitySection
@@ -163,6 +173,8 @@ if typing.TYPE_CHECKING:
     from .public_view_copy_response import PublicViewCopyResponse
     from .public_view_def import PublicViewDef
     from .public_view_republish_response import PublicViewRepublishResponse
+    from .public_view_window_state_def import PublicViewWindowStateDef
+    from .public_view_window_state_def_status import PublicViewWindowStateDefStatus
     from .publish_when_def import PublishWhenDef
     from .publish_when_def_in_item import PublishWhenDefInItem
     from .query_counts import QueryCounts
@@ -254,6 +266,7 @@ if typing.TYPE_CHECKING:
     from .schema_response_storage_profile import SchemaResponseStorageProfile
     from .scope_clause import ScopeClause
     from .scope_request import ScopeRequest
+    from .scope_size_response import ScopeSizeResponse
     from .scoped_key_page import ScopedKeyPage
     from .scoped_key_response import ScopedKeyResponse
     from .scoped_key_response_key_type import ScopedKeyResponseKeyType
@@ -355,6 +368,15 @@ _dynamic_imports: typing.Dict[str, str] = {
     "Credits": ".credits",
     "DataOut": ".data_out",
     "DataScope": ".data_scope",
+    "DeletionCertificate": ".deletion_certificate",
+    "DeletionCertificateInitiator": ".deletion_certificate_initiator",
+    "DeletionCertificateInitiatorType": ".deletion_certificate_initiator_type",
+    "DeletionCertificateKind": ".deletion_certificate_kind",
+    "DeletionCertificatePending": ".deletion_certificate_pending",
+    "DeletionCertificatePendingStore": ".deletion_certificate_pending_store",
+    "DeletionCertificateResidual": ".deletion_certificate_residual",
+    "DeletionCertificateResidualStore": ".deletion_certificate_residual_store",
+    "DeletionCertificateTenant": ".deletion_certificate_tenant",
     "DocumentAskStreamEvent": ".document_ask_stream_event",
     "DocumentAskStreamEvent_ContentDelta": ".document_ask_stream_event",
     "DocumentAskStreamEvent_DocumentContext": ".document_ask_stream_event",
@@ -418,6 +440,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "GeocodeStatusView": ".geocode_status_view",
     "GeocodeStatusViewStatus": ".geocode_status_view_status",
     "GeocodingSection": ".geocoding_section",
+    "HistorySection": ".history_section",
     "IdentityLookupRequest": ".identity_lookup_request",
     "IdentityLookupRequestOrder": ".identity_lookup_request_order",
     "IdentitySection": ".identity_section",
@@ -460,6 +483,8 @@ _dynamic_imports: typing.Dict[str, str] = {
     "PublicViewCopyResponse": ".public_view_copy_response",
     "PublicViewDef": ".public_view_def",
     "PublicViewRepublishResponse": ".public_view_republish_response",
+    "PublicViewWindowStateDef": ".public_view_window_state_def",
+    "PublicViewWindowStateDefStatus": ".public_view_window_state_def_status",
     "PublishWhenDef": ".publish_when_def",
     "PublishWhenDefInItem": ".publish_when_def_in_item",
     "QueryCounts": ".query_counts",
@@ -547,6 +572,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "SchemaResponseStorageProfile": ".schema_response_storage_profile",
     "ScopeClause": ".scope_clause",
     "ScopeRequest": ".scope_request",
+    "ScopeSizeResponse": ".scope_size_response",
     "ScopedKeyPage": ".scoped_key_page",
     "ScopedKeyResponse": ".scoped_key_response",
     "ScopedKeyResponseKeyType": ".scoped_key_response_key_type",
@@ -672,6 +698,15 @@ __all__ = [
     "Credits",
     "DataOut",
     "DataScope",
+    "DeletionCertificate",
+    "DeletionCertificateInitiator",
+    "DeletionCertificateInitiatorType",
+    "DeletionCertificateKind",
+    "DeletionCertificatePending",
+    "DeletionCertificatePendingStore",
+    "DeletionCertificateResidual",
+    "DeletionCertificateResidualStore",
+    "DeletionCertificateTenant",
     "DocumentAskStreamEvent",
     "DocumentAskStreamEvent_ContentDelta",
     "DocumentAskStreamEvent_DocumentContext",
@@ -735,6 +770,7 @@ __all__ = [
     "GeocodeStatusView",
     "GeocodeStatusViewStatus",
     "GeocodingSection",
+    "HistorySection",
     "IdentityLookupRequest",
     "IdentityLookupRequestOrder",
     "IdentitySection",
@@ -777,6 +813,8 @@ __all__ = [
     "PublicViewCopyResponse",
     "PublicViewDef",
     "PublicViewRepublishResponse",
+    "PublicViewWindowStateDef",
+    "PublicViewWindowStateDefStatus",
     "PublishWhenDef",
     "PublishWhenDefInItem",
     "QueryCounts",
@@ -864,6 +902,7 @@ __all__ = [
     "SchemaResponseStorageProfile",
     "ScopeClause",
     "ScopeRequest",
+    "ScopeSizeResponse",
     "ScopedKeyPage",
     "ScopedKeyResponse",
     "ScopedKeyResponseKeyType",
