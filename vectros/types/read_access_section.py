@@ -11,7 +11,7 @@ from .storage_entry import StorageEntry
 
 class ReadAccessSection(UniversalBaseModel):
     """
-    PHI read-access logging metering. `storageBytes` is the retained read-access-log storage, billed at the primary rate. `rows` counts logged reads and `rowCredits` is what they were charged.
+    PHI read-access logging metering. `storageBytes` is the retained read-access-log storage, billed at the primary rate. `rows` counts logged reads and `rowCredits` is what they were charged, in milli-credits.
     """
 
     storage_bytes: typing_extensions.Annotated[

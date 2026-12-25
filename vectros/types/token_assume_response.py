@@ -16,7 +16,7 @@ class TokenAssumeResponse(UniversalBaseModel):
 
     access_token: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The re-minted Vectros scoped token — every claim identical to the presented token except `identity.<namespace>`, including `exp` (see `expires_in`).
+    The re-minted Vectros scoped token. It carries the values you named and expires when the presented token does (see `expires_in`). Its scope clauses can be narrower than the presented token's; see the operation description.
     """
 
     token_type: typing.Optional[str] = pydantic.Field(default=None)

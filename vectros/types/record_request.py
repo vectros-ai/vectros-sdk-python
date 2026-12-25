@@ -28,12 +28,12 @@ class RecordRequest(UniversalBaseModel):
         FieldMetadata(alias="schemaId"),
         pydantic.Field(
             alias="schemaId",
-            description="Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName` (record types are unique within your account and context); supply it (and omit `typeName`) to pin a schema and resolve the type from it. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.",
+            description="Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName`: the `basedOn` variant that applies to the record's owner, if there is one, otherwise the type's shared schema. Supply it (and omit `typeName`) to resolve the type from it. With a scoped credential, a new record's `schemaId` must be the schema that applies to its owner, or the create is refused with a `400`; a root API key can pin any schema of the type. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.",
         ),
     ] = None
     payload: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)
     """
-    The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged.
+    The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
     """
 
     status: typing.Optional[RecordRequestStatus] = pydantic.Field(default=None)
@@ -83,7 +83,7 @@ class RecordRequest(UniversalBaseModel):
         FieldMetadata(alias="expiresAt"),
         pydantic.Field(
             alias="expiresAt",
-            description="Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted at (or shortly after) this time — removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.",
+            description="Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted some time after that moment, so do not use the removal as a timer. It is removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.",
         ),
     ] = None
     expected_version: typing_extensions.Annotated[

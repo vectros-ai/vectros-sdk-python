@@ -12,7 +12,7 @@ from .document_request_status import DocumentRequestStatus
 
 class DocumentRequest(UniversalBaseModel):
     """
-    Request body for creating or updating a text-ingested document. Update semantics (PUT): omitted fields are preserved — sending null does not clear a field; `payload` is replaced in full when supplied (not deep-merged); `indexMode` is fixed at creation and ignored on update; `text` is used only on the POST ingest path. Text-ingested documents always retain their body (retrievable via `GET /{id}/text`); the `storeText` retention flag applies only to file uploads (`POST /v1/documents/upload`).
+    Request body for creating or updating a text-ingested document. Update semantics (PUT): omitted fields are preserved — sending null does not clear a field; `payload` is replaced in full when supplied (not deep-merged); `indexMode` is fixed at creation and ignored on update; `text`, when supplied, replaces the stored text and re-indexes it (refused with `400` on a document created by file upload). Text-ingested documents always retain their body (retrievable via `GET /{id}/text`); the `storeText` retention flag applies only to file uploads (`POST /v1/documents/upload`).
     """
 
     title: typing.Optional[str] = pydantic.Field(default=None)
@@ -22,7 +22,7 @@ class DocumentRequest(UniversalBaseModel):
 
     text: typing.Optional[str] = pydantic.Field(default=None)
     """
-    Raw text content to ingest. Required when creating a document via the text-ingest path. On update, supply it to replace the stored text; omit it to leave the existing text unchanged.
+    Raw text content to ingest. Required when creating a document via the text-ingest path. On update, supply it to replace the stored text; omit it to leave the existing text unchanged. Refused with `400` on a document created by file upload.
     """
 
     index_mode: typing_extensions.Annotated[
@@ -38,12 +38,12 @@ class DocumentRequest(UniversalBaseModel):
         FieldMetadata(alias="folderId"),
         pydantic.Field(
             alias="folderId",
-            description="ID of the folder to place this document in. On create, omit to use your account's default root folder. On update, omit to leave unchanged — this field cannot be cleared once set.",
+            description="ID of the folder to place this document in. On create, omit to use your context's default root folder. On update, omit to leave unchanged — this field cannot be cleared once set.",
         ),
     ] = None
     payload: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)
     """
-    The document's structured data, as a flat key/value object. When `schemaId` is set, declared fields are validated against the schema and its lookup fields become directly queryable via `GET /v1/documents?type=&field=&value=` (sensitive fields are blind-indexed); undeclared keys pass through as free-form and are searchable via the `filters` parameter on `POST /v1/search`. A strict schema rejects undeclared keys. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit to leave it unchanged.
+    The document's structured data, as a flat key/value object. When `schemaId` is set, declared fields are validated against the schema and its lookup fields become directly queryable via `GET /v1/documents/lookup?type=&field=&value=` (sensitive fields are blind-indexed); undeclared keys pass through as free-form and are searchable via the `filters` parameter on `POST /v1/search`. A strict schema rejects undeclared keys. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit to leave it unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
     """
 
     schema_id: typing_extensions.Annotated[
@@ -51,7 +51,7 @@ class DocumentRequest(UniversalBaseModel):
         FieldMetadata(alias="schemaId"),
         pydantic.Field(
             alias="schemaId",
-            description="Optional ID of a record schema to bind this document to. When set, the document's `payload` is validated against the schema's fields on save, and the schema's lookup fields become directly queryable (the same behavior as records). On update, omit to leave unchanged.",
+            description="Optional ID of a record schema to bind this document to. When set, the document's `payload` is validated against the schema's fields on save, and the schema's lookup fields become directly queryable (the same behavior as records). On update, omit to leave unchanged. It can only change to a schema that marks as sensitive every field the current schema marks as sensitive; otherwise the update is refused with a `400`.",
         ),
     ] = None
     user_id: typing_extensions.Annotated[
@@ -72,7 +72,7 @@ class DocumentRequest(UniversalBaseModel):
         FieldMetadata(alias="externalId"),
         pydantic.Field(
             alias="externalId",
-            description="Stable, caller-supplied identifier for this document. Optional. Immutable after create. Unique within your account and context: posting again with the same `externalId` returns the existing document (idempotent ingest), and it is the key other records use to reference this one. Max 256 characters. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.",
+            description="Stable, caller-supplied identifier for this document. Optional. Immutable after create. Unique within your context among documents of the same type (untyped documents share one set of their own): posting again with the same `externalId` and type returns the existing document (idempotent ingest), and it is the key other records use to reference this one. Max 256 characters. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.",
         ),
     ] = None
     expected_version: typing_extensions.Annotated[

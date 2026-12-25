@@ -87,6 +87,46 @@ class AppContextRequest(UniversalBaseModel):
             description="How many days a self-requested account deletion waits before it runs, so the user can cancel it: 0 to 30, default 7 when unset. 0 starts the deletion at once. Applied like `allowSelfErasure`.",
         ),
     ] = None
+    exclude_untyped_from_person_export: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="excludeUntypedFromPersonExport"),
+        pydantic.Field(
+            alias="excludeUntypedFromPersonExport",
+            description="When true, this context's untyped documents and its folders are left out of person-level exports (a typed document follows its schema's `excludeFromPersonExport`). A subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.",
+        ),
+    ] = None
+    allow_self_export: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="allowSelfExport"),
+        pydantic.Field(
+            alias="allowSelfExport",
+            description="Whether the signed-in end users of this context's app can export their own data (`POST /v1/me/export`). Off by default. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.",
+        ),
+    ] = None
+    self_export_masks_sensitive: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="selfExportMasksSensitive"),
+        pydantic.Field(
+            alias="selfExportMasksSensitive",
+            description="When true, an end user's own export (`POST /v1/me/export`) masks their sensitive fields. Off by default: the export shows the person their own data in full. Applied like `allowSelfExport`.",
+        ),
+    ] = None
+    self_export_ready_email: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="selfExportReadyEmail"),
+        pydantic.Field(
+            alias="selfExportReadyEmail",
+            description="Whether Vectros emails an end user when their own export (`POST /v1/me/export`) is ready. On by default. Set it to false if your app tells its users itself: no export from this app is then emailed, and a request cannot turn the email back on. Set like `allowSelfExport`.",
+        ),
+    ] = None
+    self_export_ready_email_optional: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="selfExportReadyEmailOptional"),
+        pydantic.Field(
+            alias="selfExportReadyEmailOptional",
+            description="Whether a request to `POST /v1/me/export` may turn off the ready email for that one export (`readyEmail: false`). Off by default: such a request still starts the export, and the email is sent. Set like `allowSelfExport`.",
+        ),
+    ] = None
     recovery_window_days: typing_extensions.Annotated[
         typing.Optional[int],
         FieldMetadata(alias="recoveryWindowDays"),
@@ -100,7 +140,7 @@ class AppContextRequest(UniversalBaseModel):
         FieldMetadata(alias="identityProjectionClaims"),
         pydantic.Field(
             alias="identityProjectionClaims",
-            description="Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.",
+            description="Declares which identity claim names asserted by your identity provider (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting identity data from the provider. Sending this field without that capability is refused even when the context already exists and nothing would be applied.",
         ),
     ] = None
 

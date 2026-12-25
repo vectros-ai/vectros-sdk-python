@@ -52,7 +52,7 @@ class TriggerRuleResponse(UniversalBaseModel):
 
     fields: typing.Optional[typing.List[str]] = pydantic.Field(default=None)
     """
-    The record fields this rule projects into its script's `input.record` (and `input.previous` on UPDATE), in declared order. An empty list projects the record's identity only. Null only on a rule declared before this field existed, which projects nothing.
+    The record fields this rule projects into its script's `input.record` (and `input.previous` on UPDATE), in declared order. An empty list projects the record's identity only. Null when the rule declares no list; it then projects nothing.
     """
 
     principal_id: typing_extensions.Annotated[
@@ -60,7 +60,7 @@ class TriggerRuleResponse(UniversalBaseModel):
         FieldMetadata(alias="principalId"),
         pydantic.Field(
             alias="principalId",
-            description="The TYPE_SERVICE principal id minted for this trigger, or null if not yet set.",
+            description="The id of the service principal minted for this trigger, or null if not yet set.",
         ),
     ] = None
     provisioned_by: typing_extensions.Annotated[

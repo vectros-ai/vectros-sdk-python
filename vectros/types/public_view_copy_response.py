@@ -41,7 +41,7 @@ class PublicViewCopyResponse(UniversalBaseModel):
         FieldMetadata(alias="publishedAt"),
         pydantic.Field(alias="publishedAt", description="When the copy was last written (epoch milliseconds)."),
     ] = None
-    fields: typing.Optional[typing.Dict[str, typing.Dict[str, typing.Any]]] = pydantic.Field(default=None)
+    fields: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)
     """
     The public fields and their values as served: only the fields the type's `publicView.fields` lists now.
     """

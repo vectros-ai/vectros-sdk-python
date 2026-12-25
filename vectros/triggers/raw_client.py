@@ -220,14 +220,14 @@ class RawTriggersClient:
     def create_trigger(
         self,
         *,
+        name: str,
+        script_ref: ScriptRefRequest,
+        fields: typing.Sequence[str],
         upsert: typing.Optional[bool] = None,
-        name: typing.Optional[str] = OMIT,
         firing_source: typing.Optional[FiringSourceRequest] = OMIT,
-        script_ref: typing.Optional[ScriptRefRequest] = OMIT,
         role_ids: typing.Optional[typing.Sequence[str]] = OMIT,
         scopes: typing.Optional[typing.Sequence[ScopeClause]] = OMIT,
         manifest: typing.Optional[typing.Sequence[str]] = OMIT,
-        fields: typing.Optional[typing.Sequence[str]] = OMIT,
         principal_id: typing.Optional[str] = OMIT,
         provisioned_by: typing.Optional[str] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
@@ -237,15 +237,18 @@ class RawTriggersClient:
 
         Parameters
         ----------
+        name : str
+            Your own identifier for the trigger rule, unique within your app context. Must be 1-64 characters of letters, digits, underscores ('_'), and hyphens ('-'). Required when declaring a rule. Immutable once created; ignored on update.
+
+        script_ref : ScriptRefRequest
+
+        fields : typing.Sequence[str]
+            REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
+
         upsert : typing.Optional[bool]
             When `true`, if a trigger rule with the same `name` already exists it is reconciled to the submitted shape instead of being returned unchanged. Defaults to `false`. Requires the `triggers:u` scope in addition to `triggers:c`.
 
-        name : typing.Optional[str]
-            Your own identifier for the trigger rule, unique within your app context. Must be 1-64 characters of letters, digits, underscores ('_'), and hyphens ('-'). Required when declaring a rule. Immutable once created; ignored on update.
-
         firing_source : typing.Optional[FiringSourceRequest]
-
-        script_ref : typing.Optional[ScriptRefRequest]
 
         role_ids : typing.Optional[typing.Sequence[str]]
             Role composition — the trigger's principal is granted each named role's clauses, concatenated in the order listed. Mutually exclusive with 'scopes'; provide exactly one.
@@ -254,13 +257,10 @@ class RawTriggersClient:
             Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
 
         manifest : typing.Optional[typing.Sequence[str]]
-            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
-
-        fields : typing.Optional[typing.Sequence[str]]
-            REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
+            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
 
         principal_id : typing.Optional[str]
-            The TYPE_SERVICE principal id minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+            The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
 
         provisioned_by : typing.Optional[str]
             The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.
@@ -509,13 +509,13 @@ class RawTriggersClient:
             Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
 
         manifest : typing.Optional[typing.Sequence[str]]
-            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
 
         fields : typing.Optional[typing.Sequence[str]]
             REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
 
         principal_id : typing.Optional[str]
-            The TYPE_SERVICE principal id minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+            The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
 
         provisioned_by : typing.Optional[str]
             The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.
@@ -928,14 +928,14 @@ class AsyncRawTriggersClient:
     async def create_trigger(
         self,
         *,
+        name: str,
+        script_ref: ScriptRefRequest,
+        fields: typing.Sequence[str],
         upsert: typing.Optional[bool] = None,
-        name: typing.Optional[str] = OMIT,
         firing_source: typing.Optional[FiringSourceRequest] = OMIT,
-        script_ref: typing.Optional[ScriptRefRequest] = OMIT,
         role_ids: typing.Optional[typing.Sequence[str]] = OMIT,
         scopes: typing.Optional[typing.Sequence[ScopeClause]] = OMIT,
         manifest: typing.Optional[typing.Sequence[str]] = OMIT,
-        fields: typing.Optional[typing.Sequence[str]] = OMIT,
         principal_id: typing.Optional[str] = OMIT,
         provisioned_by: typing.Optional[str] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
@@ -945,15 +945,18 @@ class AsyncRawTriggersClient:
 
         Parameters
         ----------
+        name : str
+            Your own identifier for the trigger rule, unique within your app context. Must be 1-64 characters of letters, digits, underscores ('_'), and hyphens ('-'). Required when declaring a rule. Immutable once created; ignored on update.
+
+        script_ref : ScriptRefRequest
+
+        fields : typing.Sequence[str]
+            REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
+
         upsert : typing.Optional[bool]
             When `true`, if a trigger rule with the same `name` already exists it is reconciled to the submitted shape instead of being returned unchanged. Defaults to `false`. Requires the `triggers:u` scope in addition to `triggers:c`.
 
-        name : typing.Optional[str]
-            Your own identifier for the trigger rule, unique within your app context. Must be 1-64 characters of letters, digits, underscores ('_'), and hyphens ('-'). Required when declaring a rule. Immutable once created; ignored on update.
-
         firing_source : typing.Optional[FiringSourceRequest]
-
-        script_ref : typing.Optional[ScriptRefRequest]
 
         role_ids : typing.Optional[typing.Sequence[str]]
             Role composition — the trigger's principal is granted each named role's clauses, concatenated in the order listed. Mutually exclusive with 'scopes'; provide exactly one.
@@ -962,13 +965,10 @@ class AsyncRawTriggersClient:
             Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
 
         manifest : typing.Optional[typing.Sequence[str]]
-            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
-
-        fields : typing.Optional[typing.Sequence[str]]
-            REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
+            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
 
         principal_id : typing.Optional[str]
-            The TYPE_SERVICE principal id minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+            The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
 
         provisioned_by : typing.Optional[str]
             The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.
@@ -1217,13 +1217,13 @@ class AsyncRawTriggersClient:
             Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
 
         manifest : typing.Optional[typing.Sequence[str]]
-            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
 
         fields : typing.Optional[typing.Sequence[str]]
             REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
 
         principal_id : typing.Optional[str]
-            The TYPE_SERVICE principal id minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+            The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
 
         provisioned_by : typing.Optional[str]
             The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.

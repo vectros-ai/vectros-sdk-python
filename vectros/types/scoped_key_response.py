@@ -6,9 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .scoped_key_response_key_type import ScopedKeyResponseKeyType
-from .scoped_key_response_status import ScopedKeyResponseStatus
-from .scoped_key_response_user_type import ScopedKeyResponseUserType
 
 
 class ScopedKeyResponse(UniversalBaseModel):
@@ -63,20 +60,20 @@ class ScopedKeyResponse(UniversalBaseModel):
         ),
     ] = None
     user_type: typing_extensions.Annotated[
-        typing.Optional[ScopedKeyResponseUserType],
+        typing.Optional[str],
         FieldMetadata(alias="userType"),
         pydantic.Field(
             alias="userType",
             description="The bound user's type: `HUMAN` or `SERVICE`. Included as a convenience for filtering in admin interfaces.",
         ),
     ] = None
-    status: typing.Optional[ScopedKeyResponseStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     The key's lifecycle status: `active` or `revoked`.
     """
 
     key_type: typing_extensions.Annotated[
-        typing.Optional[ScopedKeyResponseKeyType],
+        typing.Optional[str],
         FieldMetadata(alias="keyType"),
         pydantic.Field(
             alias="keyType",

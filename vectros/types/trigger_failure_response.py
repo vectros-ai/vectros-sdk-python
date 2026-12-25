@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .trigger_failure_response_event import TriggerFailureResponseEvent
 
 
 class TriggerFailureResponse(UniversalBaseModel):
@@ -31,7 +30,7 @@ class TriggerFailureResponse(UniversalBaseModel):
     ] = None
     category: typing.Optional[str] = pydantic.Field(default=None)
     """
-    Why the execution failed, from a fixed set of categories. `RULE_DELETED`, `RULE_RETARGETED` and `TRIGGERS_DISABLED` never appear here — those are the correct outcome of your own edit, not a failure. The categories you can see are: `INPUT_TOO_LARGE` (the rule's projected `fields` exceeded the 224 KB input limit — narrow the declaration), `PRINCIPAL_UNRESOLVED`, `GRANT_UNRESOLVED`, `SCRIPT_NOT_FOUND`, `WRITE_FROZEN`, `RATE_LIMITED`, `CREDIT_LIMIT_EXCEEDED`, `PRINCIPAL_QUOTA_EXCEEDED`, `TENANT_CONCURRENCY_LIMIT`, `TIMEOUT`, `RESOURCE_LIMIT_EXCEEDED`, `WRITE_BUFFER_CAP_EXCEEDED`, `MANIFEST_VIOLATION`, `AUTHORIZATION_DENIED`, `CONCURRENT_MODIFICATION`, `INCREMENT_CONDITION_NOT_MET` (a `records.increment` limit did not hold when the script's writes were saved; nothing was written), `SCRIPT_ERROR` and `INTERNAL_ERROR`. `CASCADE_DEPTH_EXCEEDED` is a fixed-set member you will NOT normally see: the platform now suppresses dispatch for a write past the cascade cap at its source, before any failure record is created, rather than dispatching it for you to refuse. The category is retained only as a defense-in-depth path and should be treated as effectively retired.
+    Why the execution failed, from a fixed set of categories. `RULE_DELETED`, `RULE_RETARGETED` and `TRIGGERS_DISABLED` never appear here — those are the correct outcome of your own edit, not a failure. The categories you can see are: `INPUT_TOO_LARGE` (the rule's projected `fields` exceeded the 224 KB input limit — narrow the declaration), `PRINCIPAL_UNRESOLVED`, `GRANT_UNRESOLVED`, `SCRIPT_NOT_FOUND`, `WRITE_FROZEN`, `RATE_LIMITED`, `CREDIT_LIMIT_EXCEEDED`, `PRINCIPAL_QUOTA_EXCEEDED`, `TENANT_CONCURRENCY_LIMIT`, `TIMEOUT`, `RESOURCE_LIMIT_EXCEEDED`, `WRITE_BUFFER_CAP_EXCEEDED`, `MANIFEST_VIOLATION`, `AUTHORIZATION_DENIED`, `CONCURRENT_MODIFICATION`, `INCREMENT_CONDITION_NOT_MET` (a `records.increment` limit did not hold when the script's writes were saved; nothing was written), `SCRIPT_ERROR` and `INTERNAL_ERROR`. `CASCADE_DEPTH_EXCEEDED` is not normally seen: a write past the limit on how deep triggers can chain fires no rule and leaves no failure record.
     """
 
     retryable: typing.Optional[bool] = pydantic.Field(default=None)
@@ -62,18 +61,15 @@ class TriggerFailureResponse(UniversalBaseModel):
         FieldMetadata(alias="schemaId"),
         pydantic.Field(alias="schemaId", description="The schema whose record change fired the rule."),
     ] = None
-    event: typing.Optional[TriggerFailureResponseEvent] = pydantic.Field(default=None)
+    event: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The record event that fired the rule.
+    The record event that fired the rule: CREATE, UPDATE or DELETE.
     """
 
     record_id: typing_extensions.Annotated[
         typing.Optional[str],
         FieldMetadata(alias="recordId"),
-        pydantic.Field(
-            alias="recordId",
-            description="The record whose change fired the rule. The endpoint's own description promises to tell you which of your records were involved; this is that field.",
-        ),
+        pydantic.Field(alias="recordId", description="The record whose change fired the rule."),
     ] = None
     execution_depth: typing_extensions.Annotated[
         typing.Optional[int],
@@ -88,7 +84,7 @@ class TriggerFailureResponse(UniversalBaseModel):
         FieldMetadata(alias="durationMs"),
         pydantic.Field(
             alias="durationMs",
-            description="How long this attempt ran, in milliseconds, before it failed. Absent when nothing ran (for example `SCRIPT_NOT_FOUND`, which is refused before the script starts). Despite sounding pre-flight, `MANIFEST_VIOLATION` and `AUTHORIZATION_DENIED` are NOT in this absent-duration set — both are chargeable execution outcomes, so durationMs is PRESENT for them, not absent. Covers only the most recent attempt — see `attempts` for how many there were.",
+            description="How long this attempt ran, in milliseconds, before it failed. Absent when nothing ran (for example `SCRIPT_NOT_FOUND`, which is refused before the script starts). `MANIFEST_VIOLATION` and `AUTHORIZATION_DENIED` are NOT in this absent-duration set — both are chargeable execution outcomes, so durationMs is PRESENT for them, not absent. Covers only the most recent attempt — see `attempts` for how many there were.",
         ),
     ] = None
     created_at: typing_extensions.Annotated[

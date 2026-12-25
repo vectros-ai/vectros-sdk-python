@@ -34,7 +34,7 @@ class EntityRequest(UniversalBaseModel):
 
     payload: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)
     """
-    Free-form key-value attributes to store with the entity. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the stored payload unchanged.
+    Free-form key-value attributes to store with the entity. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the stored payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
     """
 
     schema_id: typing_extensions.Annotated[
@@ -42,7 +42,7 @@ class EntityRequest(UniversalBaseModel):
         FieldMetadata(alias="schemaId"),
         pydantic.Field(
             alias="schemaId",
-            description="Optional ID of a record schema (created via `POST /v1/schemas`) that governs payload validation and lookup indexing for this entity, and must belong to your account.",
+            description="Optional ID of a record schema (created via `POST /v1/schemas`) that governs payload validation and lookup indexing for this entity, and must belong to your account. It can only change to a schema that marks as sensitive every field the current schema marks as sensitive; otherwise the update is refused with a `400`.",
         ),
     ] = None
     scopes: typing.Optional[typing.List[str]] = pydantic.Field(default=None)

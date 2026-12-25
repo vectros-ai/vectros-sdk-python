@@ -104,6 +104,7 @@ client.auth.get_access_log(
     caller_key_id="key_abc123",
     resource_type="intake_form",
     resource_id="rec_456",
+    acting_via_kind="mcp-connector",
 )
 
 ```
@@ -160,7 +161,7 @@ client.auth.get_access_log(
 <dl>
 <dd>
 
-**action:** `typing.Optional[str]` — Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, or `export`.
+**action:** `typing.Optional[str]` — Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, `export`, or `aggregate`.
     
 </dd>
 </dl>
@@ -193,6 +194,14 @@ client.auth.get_access_log(
 <dd>
 
 **revealed_sensitive:** `typing.Optional[bool]` — If true, return only reads that actually revealed a sensitive value in plaintext.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**acting_via_kind:** `typing.Optional[str]` — Return only reads made through this kind of execution: `agent-run`, `script` or `mcp-connector` (a session of one of your hosted MCP connectors). Like the other filters, it can make a page shorter than `limit`; keep paging until `nextCursor` is null.
     
 </dd>
 </dl>
@@ -240,7 +249,7 @@ client.auth.get_access_log(
 <dl>
 <dd>
 
-Lists your scoped API keys (`ssk_*`) in your credential's own environment — a live key lists live keys, a test key lists test keys. Revoked keys are excluded. Requires the `keys:r` scope.
+Lists your scoped API keys (`ssk_*`) in your credential's own environment — a live key lists live keys, a test key lists test keys. A credential confined to one app context sees only that context's keys. Revoked keys are excluded. Requires the `keys:r` scope.
 </dd>
 </dl>
 </dd>
@@ -345,7 +354,7 @@ client.auth.create_scoped_key(
 <dl>
 <dd>
 
-**key_name:** `str` — A human-readable name for the key, used to identify and disambiguate multiple keys for the same user. Maximum 100 characters.
+**key_name:** `str` — A human-readable name for the key, used to identify and disambiguate multiple keys for the same user. Maximum 100 characters; it must not have leading or trailing whitespace.
     
 </dd>
 </dl>
@@ -613,7 +622,7 @@ client.auth.get_admin_logs(
 <dl>
 <dd>
 
-**resource:** `typing.Optional[str]` — Filter by resource type. One of `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `issuers`, `rag`, `chat`, `ask`, `erasure-requests`, `export`, `scripts`, `triggers`, `agents`, or `runs`. `clients` and `orgs` are not accepted — `/v1/orgs` and `/v1/clients` were retired onto `/v1/entities/{namespace}` and no log row was ever written under those resource names. `trigger-failures` is also not accepted: `GET /v1/trigger-failures` rows are logged under `triggers`, not a separate resource name.
+**resource:** `typing.Optional[str]` — Filter by resource type. One of `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `issuers`, `rag`, `chat`, `ask`, `erasure-requests`, `export`, `scripts`, `triggers`, `agents`, `runs`, or `connectors`. `trigger-failures` is not accepted: `GET /v1/trigger-failures` rows are logged under `triggers`, not a separate resource name.
     
 </dd>
 </dl>
@@ -621,7 +630,7 @@ client.auth.get_admin_logs(
 <dl>
 <dd>
 
-**method:** `typing.Optional[str]` — Filter by HTTP method (`GET`, `POST`, `PUT`, or `DELETE`).
+**method:** `typing.Optional[str]` — Filter by HTTP method (`GET`, `POST`, `PUT`, `PATCH`, or `DELETE`).
     
 </dd>
 </dl>
@@ -773,7 +782,7 @@ client.auth.list_access_profiles(
 <dl>
 <dd>
 
-Creates a new access profile under the given app context. This call is idempotent by `principalId`: if a profile with the same `principalId` already exists, the existing profile is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing profile was returned) tells the two apart. To overwrite an existing profile's `scopes`/`roleId`, `identityOverrides`, and `status` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope, and applies the same `identityOverrides` bounds the update endpoint documents — a scoped credential may not repoint or clear an identity value it does not itself hold). The `principalId` must name a principal that already exists: a `usr_` principal must be a live user in your tenant, so create the user before granting it a profile. A `usr_` id that names no such user is rejected, and no profile is created. `key_` principals are not checked this way. You must provide exactly one of `scopes` (an inline list of scopes) or `roleId` (a reference to a role); supplying both, or neither, is rejected. `identityOverrides` is keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered — and may name at most two; any other key (including the account identifier or `userId`) is rejected. If you use a scoped credential, the profile's effective scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
+Creates a new access profile under the given app context. This call is idempotent by `principalId`: if a profile with the same `principalId` already exists, the existing profile is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing profile was returned) tells the two apart. To overwrite an existing profile's `scopes`/`roleIds`, `identityOverrides`, `assumable`, and `status` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope, and applies the same `identityOverrides` bounds the update endpoint documents — a scoped credential may not repoint or clear an identity value it does not itself hold). The `principalId` must name a principal that already exists: a `usr_` principal must be a live user in your tenant, so create the user before granting it a profile. A `usr_` id that names no such user is rejected, and no profile is created. `key_` principals are not checked this way. You must provide exactly one of `scopes` (an inline list of scopes) or `roleIds` (references to one or more roles); supplying both, or neither, is rejected. `identityOverrides` is keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered — and may name at most two; any other key (including the account identifier or `userId`) is rejected. If you use a scoped credential, the profile's effective scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
 </dd>
 </dl>
 </dd>
@@ -829,7 +838,7 @@ client.auth.create_access_profile(
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true`, if a profile with the same `principalId` already exists its grant source (`scopes` or `roleId`), `identityOverrides`, and `status` are updated to the submitted values instead of being returned unchanged. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
+**upsert:** `typing.Optional[bool]` — When `true`, if a profile with the same `principalId` already exists its grant source (`scopes` or `roleIds`), `identityOverrides`, `assumable`, and `status` are updated to the submitted values instead of being returned unchanged. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
     
 </dd>
 </dl>
@@ -939,7 +948,7 @@ client.auth.list_app_contexts()
 <dl>
 <dd>
 
-Creates a new app context. This call is idempotent by `contextId`: if an app context with the same `contextId` already exists, the existing app context is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing context was returned) tells the two apart. Fields applied when the context is created: `name` (required), `description`, `companyName`; `readAccessLogDefault` (the PHI read-access-logging context default); the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap`, which only take effect for an account with the corresponding feature enabled); `identityProjectionClaims` (requires the platform provisioning capability; see its own field description); and `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; they also require the provisioning capability). An omitted (or null) field is left unset (for `readAccessLogDefault`, no context default: read-access logging is then off unless a schema turns it on). When an existing context is returned, none of the submitted fields are applied and a value that differs from the stored one is not an error: the response shows the stored values. (Sending `identityProjectionClaims`, `allowSelfErasure` or `selfErasureGraceDays` without the provisioning capability is refused either way.) To apply the submitted fields to an existing context instead, set `?upsert=true`, which then also requires the `app-contexts:u` scope. The reserved `contextId` value `vectros-admin` cannot be created through this endpoint; it is provisioned automatically for your account. Requires the `app-contexts:c` scope.
+Creates a new app context. This call is idempotent by `contextId`: if an app context with the same `contextId` already exists, the existing app context is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing context was returned) tells the two apart. Fields applied when the context is created: `name` (required), `description`, `companyName`; `readAccessLogDefault` (the PHI read-access-logging context default); the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap`, which only take effect for an account with the corresponding feature enabled); `identityProjectionClaims` (requires the platform provisioning capability; see its own field description); `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; they also require the provisioning capability); `excludeUntypedFromPersonExport` (person-level exports; the same provisioning requirement); `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, and `selfExportReadyEmailOptional` (exports people run of their own data; the same provisioning requirement); and `recoveryWindowDays` (how long replaced and deleted copies are kept). An omitted (or null) field is left unset (for `readAccessLogDefault`, no context default: read-access logging is then off unless a schema turns it on). When an existing context is returned, none of the submitted fields are applied and a value that differs from the stored one is not an error: the response shows the stored values. (Sending `identityProjectionClaims` without the provisioning capability is refused either way.) To apply the submitted fields to an existing context instead, set `?upsert=true`, which then also requires the `app-contexts:u` scope. The reserved `contextId` value `vectros-admin` cannot be created through this endpoint; it is provisioned automatically for your account. Requires the `app-contexts:c` scope.
 </dd>
 </dl>
 </dd>
@@ -985,7 +994,7 @@ client.auth.create_app_context()
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, and `selfErasureGraceDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`, and a credential confined to one app context may apply it only to that context.
+**upsert:** `typing.Optional[bool]` — When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, `selfErasureGraceDays`, `excludeUntypedFromPersonExport`, `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, `selfExportReadyEmailOptional`, and `recoveryWindowDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`, and a credential confined to one app context may apply it only to that context.
     
 </dd>
 </dl>
@@ -1105,7 +1114,7 @@ client.auth.list_roles(
 <dl>
 <dd>
 
-Creates a new role under the given app context. This call is idempotent by `roleId`: if a role with the same `roleId` already exists, the existing role is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing role was returned) tells the two apart. To overwrite an existing role's `name`/`description`/`scopes` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope). If you use a scoped credential, the role's scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
+Creates a new role under the given app context. This call is idempotent by `roleId`: if a role with the same `roleId` already exists, the existing role is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing role was returned) tells the two apart. To overwrite an existing role's `name`/`description`/`scopes`/`assumable` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope). If you use a scoped credential, the role's scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
 </dd>
 </dl>
 </dd>
@@ -1161,7 +1170,7 @@ client.auth.create_role(
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true`, if a role with the same `roleId` already exists its `name`, `description`, and `scopes` are updated to the submitted values instead of being returned unchanged. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
+**upsert:** `typing.Optional[bool]` — When `true`, if a role with the same `roleId` already exists its `name`, `description`, `scopes`, and `assumable` are updated to the submitted values instead of being returned unchanged; an omitted field keeps its existing value. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
     
 </dd>
 </dl>
@@ -1274,7 +1283,7 @@ client.auth.get_access_profile(
 <dl>
 <dd>
 
-Updates an access profile. This is a partial update: any field you omit (or send as null) keeps its existing value. A profile must reference either inline `scopes` or a `roleId`, never both — so setting `scopes` clears any `roleId`, and setting `roleId` clears any inline `scopes`. The `contextId` and `principalId` are immutable. Status changes (for example active to suspended) take effect within about five minutes. If you use a scoped credential, the profile's effective scopes may not exceed your own, and its `identityOverrides` are bounded twice: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well. Repointing or clearing another principal's established identity therefore returns 403. A root API key (`sk_`) is exempt. If you set `roleId`, it must reference a role that already exists in this context. Requires the `profiles:u` scope.
+Updates an access profile. This is a partial update: any field you omit (or send as null) keeps its existing value. A profile must reference either inline `scopes` or `roleIds`, never both — so setting `scopes` clears any `roleIds`, and setting `roleIds` clears any inline `scopes`. The `contextId` and `principalId` are immutable. Status changes (for example active to suspended) take effect within about five minutes for scoped API keys; a scoped token already issued keeps working until it expires. If you use a scoped credential, the profile's effective scopes may not exceed your own, and its `identityOverrides` are bounded twice: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well. Repointing or clearing another principal's established identity therefore returns 403. A root API key (`sk_`) is exempt. If you set `roleIds`, each must name a role that already exists in this context. Requires the `profiles:u` scope.
 </dd>
 </dl>
 </dd>
@@ -1516,7 +1525,7 @@ client.auth.get_app_context(
 <dl>
 <dd>
 
-Updates an app context. This is a partial update: any field you omit (or send as null) keeps its existing value. The `contextId` is immutable and is taken from the URL path, so any `contextId` in the request body is ignored. Patchable fields: `name`, `description`, `companyName`; the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap` — only takes effect for an account with the corresponding feature enabled); `readAccessLogDefault` (the PHI read-access-logging context default); `identityProjectionClaims` (requires the platform provisioning capability on top of the ordinary scope below — see its own field description); and `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; the same provisioning requirement). Requires the `app-contexts:u` scope.
+Updates an app context. This is a partial update: any field you omit (or send as null) keeps its existing value. The `contextId` is immutable and is taken from the URL path, so any `contextId` in the request body is ignored. Patchable fields: `name`, `description`, `companyName`; the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap` — only takes effect for an account with the corresponding feature enabled); `readAccessLogDefault` (the PHI read-access-logging context default); `identityProjectionClaims` (requires the platform provisioning capability on top of the ordinary scope below — see its own field description); `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; the same provisioning requirement); `excludeUntypedFromPersonExport` (person-level exports; the same provisioning requirement when the value changes); `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, and `selfExportReadyEmailOptional` (exports people run of their own data; the same provisioning requirement when a value changes); and `recoveryWindowDays` (how long replaced and deleted copies are kept). Requires the `app-contexts:u` scope.
 </dd>
 </dl>
 </dd>
@@ -1620,6 +1629,7 @@ client = VectrosApi(
 
 client.auth.delete_app_context(
     context_id="contextId",
+    confirm="confirm",
 )
 
 ```
@@ -1644,7 +1654,7 @@ client.auth.delete_app_context(
 <dl>
 <dd>
 
-**confirm:** `typing.Optional[str]` — Confirmation token. Must exactly equal the contextId being deleted; the request is rejected with 400 otherwise. This guards against accidental, irreversible deletion.
+**confirm:** `str` — Confirmation token. Must exactly equal the contextId being deleted; the request is rejected with 400 otherwise. This guards against accidental, irreversible deletion.
     
 </dd>
 </dl>
@@ -1846,7 +1856,7 @@ client.auth.update_role(
 <dl>
 <dd>
 
-Deletes a role. A role that is still referenced by one or more access profiles cannot be deleted: the request is rejected with 409. Reassign or delete those profiles first, then retry. Requires the `profiles:d` scope.
+Deletes a role. A role that is still referenced by an access profile, a trigger rule, or an issuer's `selfSignupPolicies` in this app context cannot be deleted: the request is rejected with 409. Reassign or delete those references first, then retry. Requires the `profiles:d` scope.
 </dd>
 </dl>
 </dd>
@@ -2337,7 +2347,7 @@ client.auth.get_issuer(
 <dl>
 <dd>
 
-Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
+Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `emailVerifiedCheck`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
 </dd>
 </dl>
 </dd>
@@ -2425,7 +2435,7 @@ client.auth.update_issuer(
 <dl>
 <dd>
 
-**email_claim:** `typing.Optional[str]` — Safe field — updatable. Omit to leave unchanged.
+**email_claim:** `typing.Optional[str]` — Updatable. Omit to leave unchanged.
     
 </dd>
 </dl>
@@ -2433,7 +2443,7 @@ client.auth.update_issuer(
 <dl>
 <dd>
 
-**userinfo_uri:** `typing.Optional[str]` — Safe field — updatable. The IdP's OIDC userinfo endpoint, used as a fallback email-resolution source when `emailClaim` misses on the presented access token. Omit to leave unchanged. See `IssuerRequest.userinfoUri` for the full semantics.
+**userinfo_uri:** `typing.Optional[str]` — Updatable. The IdP's OIDC userinfo endpoint, used as a fallback email-resolution source when `emailClaim` misses on the presented access token. Omit to leave unchanged. See `IssuerRequest.userinfoUri` for the full semantics.
     
 </dd>
 </dl>
@@ -2441,7 +2451,7 @@ client.auth.update_issuer(
 <dl>
 <dd>
 
-**status:** `typing.Optional[str]` — Safe field — updatable. `active` or `suspended`. Setting `suspended` causes this issuer's tokens to be rejected at exchange time identically to an unregistered issuer — existing bound users are unaffected until they next need a fresh exchange. A registration in `pending_verification` accepts no status change at all (only its own current status echoed back is tolerated) — prove control of the issuer with `POST /v1/auth/issuers/{issuerId}/verify` first — and `pending_verification` itself can never be set. Setting status to active on a domain-restricted registration is refused with 400 in the same cases as `restrictedToDomain`, and when its domain is not VERIFIED for your account. Omit to leave unchanged.
+**email_verified_check:** `typing.Optional[IssuerUpdateRequestEmailVerifiedCheck]` — Updatable. Omit to leave unchanged. See `IssuerRequest.emailVerifiedCheck` for the full semantics.
     
 </dd>
 </dl>
@@ -2449,7 +2459,7 @@ client.auth.update_issuer(
 <dl>
 <dd>
 
-**self_signup_policies:** `typing.Optional[typing.List[SelfSignupPolicy]]` — Safe field — updatable. Omit to leave unchanged; pass an empty list to disable self-signup entirely. See `IssuerRequest.selfSignupPolicies` for the full semantics — the same elevated-role restriction applies here. The list replaces the stored one as a whole: send every field of each entry you keep, including additional_role_ids.
+**status:** `typing.Optional[str]` — Updatable. `active` or `suspended`. Setting `suspended` causes this issuer's tokens to be rejected at exchange time identically to an unregistered issuer — existing bound users are unaffected until they next need a fresh exchange. A registration in `pending_verification` accepts no status change at all (only its own current status echoed back is tolerated) — prove control of the issuer with `POST /v1/auth/issuers/{issuerId}/verify` first — and `pending_verification` itself can never be set. Setting status to active on a domain-restricted registration is refused with 400 in the same cases as `restrictedToDomain`, and when its domain is not VERIFIED for your account. Omit to leave unchanged.
     
 </dd>
 </dl>
@@ -2457,7 +2467,7 @@ client.auth.update_issuer(
 <dl>
 <dd>
 
-**captured_claims:** `typing.Optional[typing.List[str]]` — Safe field — updatable. Omit to leave unchanged; pass an empty list to stop capturing any claim beyond email. See `IssuerRequest.capturedClaims` for the full semantics.
+**self_signup_policies:** `typing.Optional[typing.List[SelfSignupPolicy]]` — Updatable. Omit to leave unchanged; pass an empty list to disable self-signup entirely. See `IssuerRequest.selfSignupPolicies` for the full semantics — the same elevated-role restriction applies here. The list replaces the stored one as a whole: send every field of each entry you keep, including additional_role_ids.
     
 </dd>
 </dl>
@@ -2465,7 +2475,7 @@ client.auth.update_issuer(
 <dl>
 <dd>
 
-**accepted_id_token_client_ids:** `typing.Optional[typing.List[str]]` — Safe field — updatable. Omit to leave unchanged; pass an empty list to accept only the registration's `audience`. See `IssuerRequest.acceptedIdTokenClientIds` for the full semantics.
+**captured_claims:** `typing.Optional[typing.List[str]]` — Updatable. Omit to leave unchanged; pass an empty list to stop capturing any claim beyond email. See `IssuerRequest.capturedClaims` for the full semantics.
     
 </dd>
 </dl>
@@ -2473,7 +2483,15 @@ client.auth.update_issuer(
 <dl>
 <dd>
 
-**restricted_to_domain:** `typing.Optional[str]` — Safe field — updatable. A NEW non-blank value must already be a VERIFIED domain for your account (same requirement as at registration), and is refused with 400 while another account's active registration of the same (issuer, audience) without `restrictedToDomain` was approved, or verified on 0.53.0 or later; an empty string clears this issuer to domain-less (unrestricted), and is refused with 400 unless this registration holds the unrestricted (issuer, audience) pair. A registration holds it if it was registered without a domain and then verified (it keeps it if later scoped to a domain); a registration created scoped to a domain never holds it, and neither does an older registration that predates pair claims. To get an unrestricted issuer in that case, delete the scoped registration, register a new issuer without `restrictedToDomain`, and verify it. An app context holds one issuer registration at a time, of any status, so a replacement in the same context is possible only after the delete succeeds. A registration that any user was created or matched through cannot be deleted (409): register the replacement under a different app context, which does not carry over the old context's users, roles or access profiles. A registration awaiting verification cannot be re-scoped. Omit to leave unchanged. See `IssuerRequest.restrictedToDomain` for the full semantics, including why this field is updatable while issuer/jwksUri/audience/contextId are not.
+**accepted_id_token_client_ids:** `typing.Optional[typing.List[str]]` — Updatable. Omit to leave unchanged; pass an empty list to accept only the registration's `audience`. See `IssuerRequest.acceptedIdTokenClientIds` for the full semantics.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**restricted_to_domain:** `typing.Optional[str]` — Updatable. A NEW non-blank value must already be a VERIFIED domain for your account (same requirement as at registration), and is refused with 400 while another account's active registration of the same (issuer, audience) without `restrictedToDomain` was approved, or verified on 0.53.0 or later; an empty string clears this issuer to domain-less (unrestricted), and is refused with 400 unless this registration holds the unrestricted (issuer, audience) pair. A registration holds it if it was registered without a domain and then verified (it keeps it if later scoped to a domain); a registration created scoped to a domain never holds it, and neither does a registration made before Vectros recorded which one holds a pair. To get an unrestricted issuer in that case, delete the scoped registration, register a new issuer without `restrictedToDomain`, and verify it. An app context holds one issuer registration at a time, of any status, so a replacement in the same context is possible only after the delete succeeds. A registration that any user was created or matched through cannot be deleted (409): register the replacement under a different app context, which does not carry over the old context's users, roles or access profiles. A registration awaiting verification cannot be re-scoped. Omit to leave unchanged. See `IssuerRequest.restrictedToDomain` for the full semantics, including why this field is updatable while issuer/jwksUri/audience/contextId are not.
     
 </dd>
 </dl>
@@ -2655,7 +2673,7 @@ client.auth.list_issuers()
 <dl>
 <dd>
 
-Registers a trusted third-party IdP issuer that BYO-IdP token exchange (`POST /v1/auth/token/exchange`) may accept a `subject_token` from. Requires a root API key or the CLI bootstrap's provisioning capability — never an ordinary grantable scope. A credential authorized only via the provisioning capability may register only against the app context it is bound to; naming a different one returns 403. A root API key is unaffected and may register against any of its contexts. A registration without `restrictedToDomain` is created `pending_verification` with a one-time challenge (`verificationClaim`, `verificationNonce`, `verificationExpiresAt`) and accepts no token until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify` or, when it cannot be verified with a claim challenge, until an operator approves it (`POST /v1/auth/issuers/{issuerId}/request-approval`); it claims no `(issuer, audience)` pair until then, so registering never reveals whether another tenant holds one. A registration scoped to an already-verified domain with `restrictedToDomain` is `active` at once. Idempotent by `issuerId` within your tenant. If `issuerId` collides with a registration owned by a different app context than the one you're confined to, the request fails with 400 rather than returning that context's configuration. An app context may have at most one active issuer — deregister the existing one first if you need to replace it. One issuer MAY serve several contexts, each via its own registration row with a distinct `audience`. Optionally name `restrictedToDomain` to scope this registration's (issuer, audience) uniqueness to a specific VERIFIED domain rather than the bare pair — see that field's own description. A domain-scoped registration proves control of the DOMAIN, not of the issuer itself: it routes only tokens carrying that domain's `hd` claim.
+Registers a trusted third-party IdP issuer that BYO-IdP token exchange (`POST /v1/auth/token/exchange`) may accept a `subject_token` from. Requires a root API key or the CLI bootstrap's provisioning capability — never an ordinary grantable scope. A credential authorized only via the provisioning capability may register only against the app context it is bound to; naming a different one returns 403. A root API key is unaffected and may register against any of its contexts. A registration without `restrictedToDomain` is created `pending_verification` with a one-time challenge (`verificationClaim`, `verificationNonce`, `verificationExpiresAt`) and accepts no token until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify` or, when it cannot be verified with a claim challenge, until Vectros approves it (`POST /v1/auth/issuers/{issuerId}/request-approval`); it claims no `(issuer, audience)` pair until then, so registering never reveals whether another tenant holds one. A registration scoped to an already-verified domain with `restrictedToDomain` is `active` at once. Idempotent by `issuerId` within your tenant. If `issuerId` collides with a registration owned by a different app context than the one you're confined to, the request fails with 400 rather than returning that context's configuration. An app context may have one issuer registration at a time, including one still awaiting verification — delete the existing one first if you need to replace it. One issuer MAY serve several contexts, each via its own registration row with a distinct `audience`. Optionally name `restrictedToDomain` to scope this registration's (issuer, audience) uniqueness to a specific VERIFIED domain rather than the bare pair — see that field's own description. A domain-scoped registration proves control of the DOMAIN, not of the issuer itself: it routes only tokens carrying that domain's `hd` claim.
 </dd>
 </dl>
 </dd>
@@ -2723,7 +2741,7 @@ client.auth.register_issuer(
 <dl>
 <dd>
 
-**audience:** `str` — The `aud` claim value this contract requires a presented subject_token to carry. Must be globally unique in combination with `issuer` — use a distinct audience per environment/context sharing one IdP account (most OIDC providers support this as an ordinary per-API/application default).
+**audience:** `str` — The `aud` claim value a presented `subject_token` must carry. Must be globally unique in combination with `issuer` — use a distinct audience per environment/context sharing one IdP account (most OIDC providers support this as an ordinary per-API/application default).
     
 </dd>
 </dl>
@@ -2763,6 +2781,14 @@ client.auth.register_issuer(
 <dl>
 <dd>
 
+**email_verified_check:** `typing.Optional[IssuerRequestEmailVerifiedCheck]` — How the token exchange treats the IdP's `email_verified` claim where it relies on the email: matching a first sign-in to a pending invitation, and the email stored on a self-signup. `refuse_explicit_false` (the default) refuses an email the IdP marks `email_verified: false` and accepts one with no flag; `require_true` accepts an email only when the IdP marks it `email_verified: true`; `off` does not read the claim. The flag is read from the same place as the email: the presented token, or the userinfo response when the email came from there. It is read only when `emailClaim` is `email`, the claim `email_verified` describes: with any other `emailClaim` there is no flag, so `require_true` refuses every email. Use `require_true` when your IdP lets an account set an email it has not verified.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
 **self_signup_policies:** `typing.Optional[typing.List[SelfSignupPolicy]]` — Opt-in self-service signup: a list of entries, each a signup_type and a role_id, optionally with additional_role_ids. When a first-time exchange caller presents no invite token but names a signup_type matching one of these (or omits signup_type and exactly one entry exists), a brand-new user is created and bound to that entry's role, with any additional roles composed after it — no invite required. Every entry must, by construction, be something you're willing to grant to ANY caller who can present a token from this issuer: no entry may target a role, or a combination of roles, carrying elevated (provisioning or wildcard) scope — rejected. Omit entirely to leave self-signup disabled (the default).
     
 </dd>
@@ -2771,7 +2797,7 @@ client.auth.register_issuer(
 <dl>
 <dd>
 
-**captured_claims:** `typing.Optional[typing.List[str]]` — Opt-in additional identity-claim capture. A list of OIDC claim names — beyond `emailClaim`, which keeps its own dedicated field — to capture from this issuer's tokens on every successful token exchange and store as your tenant's golden IdP-asserted identity copy. Not a fixed set: name whatever claims this IdP actually asserts (standard, e.g. `name`/`phone_number`/`address`, or your IdP's own custom claims). Each claim is read from the verified token first, falling back to `userinfoUri` (if configured) only for names still missing after that. Omit entirely to capture nothing beyond email (the default).
+**captured_claims:** `typing.Optional[typing.List[str]]` — Opt-in additional identity-claim capture. A list of OIDC claim names — beyond `emailClaim`, which keeps its own dedicated field — to capture from this issuer's tokens on every successful token exchange and store as your tenant's copy of what the identity provider asserts. Not a fixed set: name whatever claims this IdP actually asserts (standard, e.g. `name`/`phone_number`/`address`, or your IdP's own custom claims). Each claim is read from the verified token first, falling back to `userinfoUri` (if configured) only for names still missing after that. Omit entirely to capture nothing beyond email (the default).
     
 </dd>
 </dl>
@@ -2819,7 +2845,7 @@ client.auth.register_issuer(
 <dl>
 <dd>
 
-Asks a platform operator to approve a `pending_verification` registration that cannot be verified with a claim challenge: its users sign in through an identity provider you have no admin console for (for example Google sign-in for personal accounts), or the issuer publishes no OpenID Connect discovery document. Until the operator approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
+Asks Vectros to approve a `pending_verification` registration that cannot be verified with a claim challenge: you cannot add a claim at the identity provider, or the issuer publishes no OpenID Connect discovery document. An issuer that many organizations share, for example that of Google (`https://accounts.google.com`), GitHub Actions, gitlab.com or personal Microsoft accounts, is not approved: register it with `restrictedToDomain`, or register an identity provider of your own. Until Vectros approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
 </dd>
 </dl>
 </dd>
@@ -2900,7 +2926,7 @@ client.auth.request_issuer_approval(
 <dl>
 <dd>
 
-Proves you administer the IdP application a `pending_verification` registration names, activating it. A registration created without `restrictedToDomain` accepts no tokens until this succeeds. Configure your IdP, with an admin-controlled rule (an Auth0 Action, an Okta inline hook, an Entra claims-mapping policy, a Keycloak protocol mapper), to add the registration's `verificationClaim` to the tokens it issues, set to its `verificationNonce`; sign in once; and send that token here. The `jwksUri` you registered must be exactly the `jwks_uri` your issuer's OpenID Connect discovery document (`<issuer>/.well-known/openid-configuration`) publishes, and the token must verify against that key set — an issuer that publishes no discovery document cannot be verified this way; ask an operator to approve it instead with `POST /v1/auth/issuers/{issuerId}/request-approval`. The token is checked and discarded; it is never stored. The `(issuer, audience)` pair is claimed at this moment, so a pair another registration already holds is refused with 400. A challenge expires 7 days after registration, or 30 days after a request for operator approval; an expired registration cannot be verified — delete it and register again. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only verify an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId.
+Proves you administer the IdP application a `pending_verification` registration names, activating it. A registration created without `restrictedToDomain` accepts no tokens until this succeeds. Configure your IdP, with an admin-controlled rule (an Auth0 Action, an Okta inline hook, an Entra claims-mapping policy, a Keycloak protocol mapper), to add the registration's `verificationClaim` to the tokens it issues, set to its `verificationNonce`; sign in once; and send that token here. The `jwksUri` you registered must be exactly the `jwks_uri` your issuer's OpenID Connect discovery document (`<issuer>/.well-known/openid-configuration`) publishes, and the token must verify against that key set — an issuer that publishes no discovery document cannot be verified this way; ask Vectros to approve it instead with `POST /v1/auth/issuers/{issuerId}/request-approval`. The token is checked and discarded; it is never stored. The `(issuer, audience)` pair is claimed at this moment, so a pair another registration already holds is refused with 400. A challenge expires 7 days after registration, or 30 days after a request for approval; an expired registration cannot be verified — delete it and register again. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only verify an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId.
 </dd>
 </dl>
 </dd>
@@ -3209,7 +3235,7 @@ client.auth.list_public_app_keys()
 <dl>
 <dd>
 
-Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 3,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
+Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 9,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
 </dd>
 </dl>
 </dd>
@@ -3263,7 +3289,7 @@ client.auth.create_public_app_key()
 <dl>
 <dd>
 
-**key_class:** `typing.Optional[CreatePublicAppKeyRequestKeyClass]` — `pub` (the default) for a browser key that ships in web pages, or `pubs` for a server key whose server secret is returned in this response.
+**key_class:** `typing.Optional[CreatePublicAppKeyRequestKeyClass]` — `pub` (the default) for a browser key that ships in web pages, or `pubs` for a server key whose server secret is returned in the create response.
     
 </dd>
 </dl>
@@ -3446,7 +3472,7 @@ client.auth.mint_token(
 <dl>
 <dd>
 
-**expires_in_seconds:** `typing.Optional[int]` — How long the token remains valid, in seconds. Maximum 3600 (1 hour), which is also the default.
+**expires_in_seconds:** `typing.Optional[int]` — How long the token remains valid, in seconds. From 1 to 3600 (1 hour), which is also the default. A value outside that range is refused with 400.
     
 </dd>
 </dl>
@@ -3478,7 +3504,7 @@ client.auth.mint_token(
 <dl>
 <dd>
 
-Invite a new member to one of your app contexts by email, OR grant an existing member access to an additional app context by inviting their same email again. Idempotent on the combination of context and email: re-inviting the same email into the SAME context rotates the token and resends the invitation rather than creating a duplicate — this requires the `users:r` and `users:u` scopes in addition to `users:c`, because resending rotates a credential on an existing invitation and invalidates any link already sent. Without them the collision returns 409 instead, with no invitation details and no change to the outstanding invitation. Inviting the SAME email into a DIFFERENT app context in this tenant, where that email already resolves to an existing member: if that member is active AND already has (or, once accepted, will have) a credential that works for the new context's own identity provider, this immediately grants them access to the new context (no email is sent — there is nothing to accept, `emailSent` is false) — this additionally requires the `users:r` scope (no `users:u`, since nothing is mutated), because the response names the existing member's userId, a fact about them your credential could not otherwise learn through this endpoint. If that active member's ONLY existing credential is for a DIFFERENT identity provider than the one the new context uses, a normal, independent invitation is created instead (its own new member id, a real token/accept link) — attaching them silently would leave no way for them to ever actually sign in to that context. If the existing member's original invitation is still pending, this attaches the new context's access to that same outstanding invitation and rotates its token (`users:r`+`users:u`, same as an ordinary resend — both the disclosure and the credential rotation apply here). A SUSPENDED member's email does not get new-context access this way — reactivate them explicitly first. Returns HTTP 201 in every one of those cases. Returns 409 if that email already belongs to an active or suspended member of THIS specific app context, already has a PENDING invitation for THIS specific app context, or resolves to an existing member elsewhere in the tenant and your token lacks the additional scope the grant/attach requires (`users:r`, or `users:r`+`users:u` for the still-pending case). An email that already has an identity in your OTHER tenant (test vs. live) is not a collision either — it creates an additional, independent membership in this tenant for that same identity. When `sendEmail` is false, the response includes the raw token and a ready-to-use accept link so you can deliver the invitation through your own email provider. Requires the `users:c` scope — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context, as an equally sufficient alternative to every `users:c`/`users:r`/`users:u` requirement in this description.
+Invite a new member to one of your app contexts by email, OR grant an existing member access to an additional app context by inviting their same email again. Idempotent on the combination of context and email: re-inviting the same email into the SAME context rotates the token and resends the invitation rather than creating a duplicate — this requires the `users:r` and `users:u` scopes in addition to `users:c`, because resending rotates a credential on an existing invitation and invalidates any link already sent. Without them the collision returns 409 instead, with no invitation details and no change to the outstanding invitation. Inviting the SAME email into a DIFFERENT app context in this tenant, where that email already resolves to an existing member: if that member is active AND already has (or, once accepted, will have) a credential that works for the new context's own identity provider, this immediately grants them access to the new context (no email is sent — there is nothing to accept, `emailSent` is false) — this additionally requires the `users:r` scope (no `users:u`, since nothing is mutated), because the response names the existing member's userId, a fact about them your credential could not otherwise learn through this endpoint. If that active member's ONLY existing credential is for a DIFFERENT identity provider than the one the new context uses, a normal, independent invitation is created instead (its own new member id, a real token/accept link) — attaching them silently would leave no way for them to ever actually sign in to that context. If the existing member's original invitation is still pending, this attaches the new context's access to that same outstanding invitation and rotates its token (`users:r`+`users:u`, same as an ordinary resend — both the disclosure and the credential rotation apply here). A SUSPENDED member's email does not get new-context access this way — reactivate them explicitly first. Returns HTTP 201 in every one of those cases. Returns 409 if that email already belongs to an active or suspended member of THIS specific app context, already has a PENDING invitation for THIS specific app context, or resolves to an existing member elsewhere in the tenant and your token lacks the additional scope the grant/attach requires (`users:r`, or `users:r`+`users:u` for the still-pending case). An email that already has an identity in your OTHER tenant (test vs. live) is not a collision either — it creates an additional, independent membership in this tenant for that same identity. When `sendEmail` is false, the response includes the raw token and a ready-to-use accept link so you can deliver the invitation through your own email provider. Requires the `users:c` scope — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context, as an equally sufficient alternative to every `users:c`/`users:r`/`users:u` requirement in this description. Invitation emails are limited per environment and UTC day on the Free, Starter and Pro plans. Past that number, a request that would send an email is refused with 429 (`INVITE_EMAIL_DAILY_LIMIT`) and nothing is created or changed. Requests with `sendEmail` false are not limited.
 </dd>
 </dl>
 </dd>
@@ -3552,7 +3578,7 @@ client.auth.create_invite(
 <dl>
 <dd>
 
-Resend an outstanding invitation, identified by its email and app context. Rotates the invitation token and extends its expiry, then (when `sendEmail` is true) re-delivers the email. Rotating the token invalidates any previously issued link for this invitation, so only the newest link works. The invitee's pending permissions are left unchanged. Because this rotates a credential on an existing invitation, it requires the `users:c`, `users:r` and `users:u` scopes — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context.
+Resend an outstanding invitation, identified by its email and app context. Rotates the invitation token and extends its expiry, then (when `sendEmail` is true) re-delivers the email. Rotating the token invalidates any previously issued link for this invitation, so only the newest link works. The invitee's pending permissions are left unchanged: the request body requires `accessProfile`, but its value is ignored here. Because this rotates a credential on an existing invitation, it requires the `users:c`, `users:r` and `users:u` scopes — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context. Invitation emails are limited per environment and UTC day on the Free, Starter and Pro plans. Past that number, a request that would send an email is refused with 429 (`INVITE_EMAIL_DAILY_LIMIT`) and nothing is created or changed. Requests with `sendEmail` false are not limited.
 </dd>
 </dl>
 </dd>
@@ -3626,15 +3652,15 @@ client.auth.resend_invite(
 <dl>
 <dd>
 
-Re-mints the presented `st_*` scoped token with one or more `identity.<namespace>` values changed — for a caller whose ROLE explicitly grants assuming those values (an invited hr-admin, a multi-org case-handler) and needs to change which value new writes place records under. The request body names one or more namespaces in canonical `scope:<namespace>` form, e.g. `{"scope:org": "orgB"}` — each value must be a plain literal, never a `${{ ... }}` placeholder. When you name MORE THAN ONE namespace, a single one of your roles must grant all of them together: the combination is never assembled from two different roles, because no role author would have vouched for it. `st_*`-only — a root API key or `ssk_*` scoped API key gets 403; neither needs this (root already has full authority, and an `ssk_*`'s identity shape is not what this resolves against). 
+Re-mints the presented `st_*` scoped token with one or more `identity.<namespace>` values changed — for a caller whose role or access profile explicitly grants assuming those values (an invited hr-admin, a multi-org case-handler) and needs to change which value new writes place records under. The request body names one or more namespaces in canonical `scope:<namespace>` form, e.g. `{"scope:org": "orgB"}` — each value must be a plain literal, never a `${{ ... }}` placeholder. When you name MORE THAN ONE namespace, a single one of your roles must grant all of them together: the combination is never assembled from two different roles. An access profile with inline `scopes` counts here as one role, with its own `assumable`. `st_*`-only — a root API key or `ssk_*` scoped API key gets 403. 
 
 **Only an original token may assume.** A token produced BY this endpoint cannot assume again (403) — every assume starts from the token you exchanged for, so the identity you end up with is always one a single role explicitly granted rather than a combination reached by chaining calls. Keep your original token if you need to switch more than once, or exchange for a new one. 
 
 **Entitlement is checked LIVE, against your roles as they are right now** — not against a copy frozen into your token when it was minted. The requested value must be explicitly granted by a role's `assumable` field for that namespace: a POINT check against the one value requested, and a deliberately separate, explicitly-authored question from what the role's `data_scope` permits reading or writing. Holding broad `data_scope` reach in a namespace does NOT by itself grant assuming any value in it. 
 
-**What is preserved, and what is not.** Every clause of your token that does not reference a requested namespace is preserved verbatim, as are all other claims (`partner_user_id`, `context_id`, mint attribution). Clauses that DO reference a requested namespace are kept only if they come from a role that authorized the new value. A role that does not authorize it loses all of its clauses touching that namespace — including any scoped to the value you already held. Assume into a value one role grants and you keep that role's reach, not the reach of roles that never vouched for it. 
+**What is preserved, and what is not.** Every clause of your token that does not reference a requested namespace is preserved verbatim, as are all other claims (`partner_user_id`, `context_id`, mint attribution). Clauses that DO reference a requested namespace are kept only if they come from a role that authorized the new value. A role that does not authorize it loses all of its clauses touching that namespace — including any scoped to the value you already held. Assume into a value one role grants and you keep that role's reach, not the reach of roles that do not grant it. 
 
-The re-minted token's `exp` is IDENTICAL to the presented token's — this call can never extend a session's life. A fresh, independently-revocable `jti` is stamped on every call, and (except when the presented token predates jti support and has none to chain from) the token also carries a `root_jti` revocation-lineage claim so revoking the token you started from closes every value ever assumed from it. Uses the ordinary Vectros `{"message":...}` error shape, not the OAuth envelope `POST /v1/auth/token/exchange` uses — this endpoint's caller is always Vectros-SDK code already holding a bearer token, never generic OAuth tooling.
+The re-minted token's `exp` is IDENTICAL to the presented token's — this call can never extend a session's life. An `st_*` token cannot be revoked: it ends at its expiry, and one that names a user is refused with 403 within about two minutes of that user being deleted or suspended. Errors use the ordinary Vectros `{"message":...}` shape, not the OAuth envelope `POST /v1/auth/token/exchange` uses.
 </dd>
 </dl>
 </dd>
@@ -3708,7 +3734,7 @@ client.auth.assume_token(
 <dl>
 <dd>
 
-RFC 8693 OAuth 2.0 Token Exchange. Trades a JWT issued by a third-party identity provider you've registered (`POST /v1/auth/issuers`) for a Vectros `st_*` scoped bearer token — no Vectros credential required to call this endpoint. The exchanged token's scope is resolved entirely server-side from the matched user's access profile; this endpoint accepts no caller-supplied scope, resource, or audience parameter (RFC 8693 §2.1's `resource`/`audience`/`scope` are not used in v1 — the registered `(issuer, audience)` pair alone pins the target tenant and app context). On a first-time login (no existing Vectros identity for this subject), two opt-in binding paths exist: `invite_token` (a `PENDING` sub-user invitation), and — if the registration declares one or more self-signup policies — `signup_type` (a brand-new user is created and bound to the policy's configured role). If `invite_token` is present at all, it is the ONLY path tried — a failed invite never falls through to self-signup. Neither field is required for a subject with an existing identity. If your issuer is registered against more than one app context (each via its own audience), `context_id` selects which one to target; omit it when your token's `aud` claim matches only one registered context — the common case, unaffected by this field. Uses the OAuth-standard error envelope (`{"error":..., "error_description":...}`, RFC 6749 §5.2), NOT this API's usual `{"message":...}` shape — its client is generic OAuth tooling, not the Vectros SDK. The one exception is the per-IP `429`, which the edge returns before the request reaches this endpoint, in this API's rate-limit shape (`{"errorCode":"RATE_LIMITED",...}`).
+OAuth 2.0 token exchange, modelled on RFC 8693, with differences: the request body is JSON (an OAuth library that sends a form body does not work with this endpoint and is answered `400`), a `subject_token` that fails verification is answered `401`, and an unknown issuer `404`. Trades a JWT issued by a third-party identity provider you've registered (`POST /v1/auth/issuers`) for a Vectros `st_*` scoped bearer token — no Vectros credential required to call this endpoint. The exchanged token's scope is resolved entirely server-side from the matched user's access profile; this endpoint accepts no caller-supplied scope, resource, or audience parameter (RFC 8693 §2.1's `resource`/`audience`/`scope` are not used: the registered `(issuer, audience)` pair alone pins the target tenant and app context). On a first-time login (no existing Vectros identity for this subject), two opt-in binding paths exist: `invite_token` (a `PENDING` sub-user invitation), and — if the registration declares one or more self-signup policies — `signup_type` (a brand-new user is created and bound to the policy's configured role). If `invite_token` is present at all, it is the ONLY path tried — a failed invite never falls through to self-signup. A first sign-in whose verified email has a pending invitation to this app context is not signed up either: it is refused with 403 until the user signs in with the `invite_token`. Neither field is required for a subject with an existing identity. If your issuer is registered against more than one app context (each via its own audience), `context_id` selects which one to target; omit it when your token's `aud` claim matches only one registered context — the common case. Uses the OAuth-standard error envelope (`{"error":..., "error_description":...}`, RFC 6749 §5.2), NOT this API's usual `{"message":...}` shape. The one exception is the per-IP `429`, which the edge returns before the request reaches this endpoint, in this API's rate-limit shape (`{"errorCode":"RATE_LIMITED",...}`).
 </dd>
 </dl>
 </dd>
@@ -3782,7 +3808,7 @@ client.auth.exchange_token(
 <dl>
 <dd>
 
-**invite_token:** `typing.Optional[str]` — The `inv_*` invitation token from a sub-user invite email, when this exchange is a first-time login for a subject with no existing Vectros identity yet. Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit for a subject that already has an active Vectros identity; required to complete first login for one that doesn't. Delivered to the end user out-of-band (the invite-email link flow), never generated by this endpoint.
+**invite_token:** `typing.Optional[str]` — The `inv_*` invitation token from a sub-user invite email, when this exchange is a first-time login for a subject with no existing Vectros identity yet. Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit for a subject that already has an active Vectros identity. Required for the first login of an invited user. Delivered to the end user out-of-band (the invite-email link flow), never generated by this endpoint.
     
 </dd>
 </dl>
@@ -3794,7 +3820,7 @@ client.auth.exchange_token(
 
 Selects which self-service signup policy to apply for a first-time login with NO invite token, when the registered issuer declares one or more `selfSignupPolicies` (`POST /v1/auth/issuers`). A plain client-supplied selector, not a value your identity provider needs to assert. Omit when the issuer has exactly one policy entry (the unambiguous default); required to pick among multiple. Ignored entirely if the caller already has an existing Vectros identity, presented an `invite_token`, or the issuer offers no self-signup policies at all.
 
-`signup_type` never selects a privilege level, only WHICH pre-authored, already-open policy entry to bind to. Every `selfSignupPolicies` entry is, by construction, something you already decided ANY caller who can present a token from this issuer may have — self-service, no invite, is exactly that decision, so there is no privilege differential between entries for a caller to escalate into by naming a different one than your frontend intended. The platform independently enforces that this is actually true (no entry may ever resolve to an elevated role) regardless of what this field's value is. Because "any caller who can present a token from this issuer" is the real trust boundary, self-signup is only as narrow as your issuer's own audience — it is not a substitute for restricting who can obtain a token from your identity provider in the first place.
+`signup_type` never selects a privilege level, only WHICH pre-authored, already-open policy entry to bind to. Every `selfSignupPolicies` entry is, by construction, something you already decided ANY caller who can present a token from this issuer may have — self-service, no invite, is exactly that decision, so there is no privilege differential between entries for a caller to escalate into by naming a different one than your frontend intended. The platform independently enforces that this is actually true (no entry may ever resolve to an elevated role) regardless of what this field's value is. Because "any caller who can present a token from this issuer" is the real trust boundary, decide who can obtain one before you turn self-signup on. For an issuer that many organizations share, set `restrictedToDomain`.
     
 </dd>
 </dl>
@@ -3802,7 +3828,7 @@ Selects which self-service signup policy to apply for a first-time login with NO
 <dl>
 <dd>
 
-**context_id:** `typing.Optional[str]` — Selects which app context to target, for an issuer registered against more than one (each via its own `POST /v1/auth/issuers` row and a distinct `audience`). Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit when your `subject_token`'s `aud` claim matches only one registered context (the common case, and unaffected by this field's addition — behavior is unchanged from before this field existed). When your token's `aud` claims could match MORE than one of your registered contexts, name the one you want; a mismatch (naming a context this issuer is not registered against) is refused identically to an unrecognized issuer — the response does not distinguish the two.
+**context_id:** `typing.Optional[str]` — Selects which app context to target, for an issuer registered against more than one (each via its own `POST /v1/auth/issuers` row and a distinct `audience`). Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit when your `subject_token`'s `aud` claim matches only one registered context (the common case). When your token's `aud` claims could match MORE than one of your registered contexts, name the one you want; a mismatch (naming a context this issuer is not registered against) is refused identically to an unrecognized issuer — the response does not distinguish the two.
     
 </dd>
 </dl>
@@ -4562,7 +4588,7 @@ client.agents.get_run(
 <dl>
 <dd>
 
-Returns a page of runs, newest first. Each run is what `GET /v1/runs/{id}` returns without `usage` (read a run by its id for its charge). A credential lists the runs it started (for a token bound to a user, that user's runs) in its app context. Your root key lists every run, so it must name `contextId` (that context's runs), `userId` (the runs started by tokens bound to that user; across your app contexts, grouped by context and newest first within each, unless `contextId` is named too), or both. Requires the `runs:r` scope. A grant naming agents (`runs:r:<agent>`) lists only runs of those agents. Runs are kept for at least 30 days after they end. A run started before this list existed appears only in your root key's list of its context until it expires; it can always be read by its id. A page may hold fewer runs than `limit`, or none, while `nextCursor` is present: a request reads a bounded part of the runs it could list, so a filter that matches few of them returns a short page to go on from. Keep reading until `nextCursor` is absent.
+Returns a page of runs, newest first. Each run is what `GET /v1/runs/{id}` returns without `usage` (read a run by its id for its charge). A credential lists the runs it started (for a token bound to a user, that user's runs) in its app context. Your root key lists every run, so it must name `contextId` (that context's runs), `userId` (the runs started by tokens bound to that user; across your app contexts, grouped by context and newest first within each, unless `contextId` is named too), or both. Requires the `runs:r` scope. A grant naming agents (`runs:r:<agent>`) lists only runs of those agents. Runs are kept for at least 30 days after they end. A page may hold fewer runs than `limit`, or none, while `nextCursor` is present: a request reads a bounded part of the runs it could list, so a filter that matches few of them returns a short page to go on from. Keep reading until `nextCursor` is absent.
 </dd>
 </dl>
 </dd>
@@ -4775,6 +4801,872 @@ client.agents.create_run(
 </dl>
 </details>
 
+## Connectors
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">list_connectors</a>(...) -> ConnectorPage</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Lists your tenant's connectors, one page at a time. Requires a root API key or the provisioning capability. A credential confined to one app context lists only that context's connector.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.list_connectors()
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**start_from:** `typing.Optional[str]` — The `nextCursor` of the previous page.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**limit:** `typing.Optional[int]` — Page size, 1-100 (default 20).
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">create_connector</a>(...) -> ConnectorResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Creates the hosted MCP connector of one app context, through which an MCP client such as Claude reaches that context. Its users sign in through the context's active registered issuer, with the OAuth client you name in `idp`. An app context has at most one connector. Requires a root API key or the CLI bootstrap's provisioning capability; `posture: full`, or an allowlisted tool that writes data, requires a root API key. Available on the Pro plan and above.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi, ConnectorIdpBody
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.create_connector(
+    context_id="casework",
+    name="Acme casework",
+    idp=ConnectorIdpBody(
+        type="oidc",
+        oauth_client_id="0oa1b2c3d4e5f6g7h8i9",
+        client_type="confidential",
+    ),
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**context_id:** `str` — The app context the connector serves. A context has at most one connector, and must have an active registered issuer.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**name:** `str` — The connector's name, 1-64 characters, with at least one visible character and no control characters or text-direction overrides. MCP clients show it to your users and to the model.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**idp:** `ConnectorIdpBody` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**posture:** `typing.Optional[ConnectorRequestPosture]` — `readOnly` (the default) exposes only the tools that read data. `full` exposes every tool and requires a root API key.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**tool_allowlist:** `typing.Optional[typing.List[str]]` — More tools to expose beyond the posture, by name. Naming a tool that writes data requires a root API key.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">get_connector</a>(...) -> ConnectorResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Retrieves a connector by its ID. Requires a root API key or the provisioning capability. A credential confined to one app context sees only that context's connector; any other reads as not found. With a root API key, a connector can take up to a second to be found by its ID right after it is created.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.get_connector(
+    connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**connector_id:** `str` — The connector's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">update_connector</a>(...) -> ConnectorResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Changes a connector's name, status, posture, tool allowlist or sign-in settings; an omitted field is unchanged. Requires a root API key or the provisioning capability; `posture: full`, or an allowlisted tool that writes data, requires a root API key, as does enabling a connector that exposes such a tool, or changing its sign-in settings. In `idp`, an omitted field is unchanged; the identity provider's `type`, `mode` and `oauthClientId` cannot be changed yet. With a root API key, a connector can take up to a second to be found by its ID right after it is created.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.update_connector(
+    connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**connector_id:** `str` — The connector's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**name:** `typing.Optional[str]` — The connector's name, 1-64 characters, with at least one visible character and no control characters or text-direction overrides.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**status:** `typing.Optional[ConnectorUpdateRequestStatus]` — `active` or `disabled`. A disabled connector refuses every request until it is made active again.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**posture:** `typing.Optional[ConnectorUpdateRequestPosture]` — `readOnly` or `full`. Setting `full` requires a root API key.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**tool_allowlist:** `typing.Optional[typing.List[str]]` — Replaces the list of tools exposed beyond the posture. An empty list clears it. Naming a tool that writes data requires a root API key.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**idp:** `typing.Optional[ConnectorIdpPatchBody]` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">delete_connector</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Deletes a connector. Its URL stops working within a minute and its ID is never used again, so an MCP client that still lists it reaches nothing. Requires a root API key or the provisioning capability. With a root API key, a connector can take up to a second to be found by its ID right after it is created.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.delete_connector(
+    connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**connector_id:** `str` — The connector's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">list_connector_sessions</a>(...) -> ConnectorSessionPage</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Lists the sessions a member has open through this connector: each is one sign-in from one MCP client, such as Claude. Newest first. A member can always list their own. Listing another member's requires a root API key, or the member-lifecycle capability in the connector's app context.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.list_connector_sessions(
+    connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+    user_id="550e8400-e29b-41d4-a716-446655440000",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**connector_id:** `str` — The connector's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**user_id:** `typing.Optional[str]` — The member whose sessions to list. Defaults to the member the credential is bound to; required for a root API key.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**start_from:** `typing.Optional[str]` — The `nextCursor` of the previous page.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**limit:** `typing.Optional[int]` — Page size, 1-100 (default 20).
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">delete_connector_sessions</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Ends every session a member has open through this connector. Calling it again is harmless. A member can always disconnect their own sessions. Disconnecting another member's requires a root API key, or the member-lifecycle capability in the connector's app context.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.delete_connector_sessions(
+    connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+    user_id="550e8400-e29b-41d4-a716-446655440000",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**connector_id:** `str` — The connector's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**user_id:** `typing.Optional[str]` — The member whose sessions to end. Defaults to the member the credential is bound to; required for a root API key.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">delete_connector_session</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Ends one session: the MCP client's access stops at once and it must sign in again. A member can always disconnect their own sessions. Disconnecting another member's requires a root API key, or the member-lifecycle capability in the connector's app context.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.delete_connector_session(
+    connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+    session_id="5k2pXw9qLr7mNt3vB8yZcA",
+    user_id="550e8400-e29b-41d4-a716-446655440000",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**connector_id:** `str` — The connector's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**session_id:** `str` — The session's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**user_id:** `typing.Optional[str]` — The member the session belongs to. Defaults to the member the credential is bound to; required for a root API key.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">set_connector_idp_client_secret</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Sets the client secret of the connector's OAuth client at your identity provider, for a connector whose `idp.clientType` is `confidential`. Vectros stores it encrypted, uses it when it calls your identity provider to sign your users in and to keep or end their sessions, and never returns it through the API. Setting it again replaces it. Requires a root API key or the provisioning capability; on a connector that exposes tools that write data, a root API key.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.set_connector_idp_client_secret(
+    connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+    client_secret="s3cr3t-from-your-idp",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**connector_id:** `str` — The connector's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**client_secret:** `str` — The client secret of the connector's OAuth client at your identity provider: printable ASCII, no spaces, at most 1,024 characters. It is never returned.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">delete_connector_idp_client_secret</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Removes the connector's client secret at once. Until a new one is set, its users cannot sign in. Removing a secret that is not set succeeds. Requires a root API key or the provisioning capability; on a connector that exposes tools that write data, a root API key.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.delete_connector_idp_client_secret(
+    connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**connector_id:** `str` — The connector's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 ## Documents
 <details><summary><code>client.documents.<a href="src/vectros/documents/client.py">list_documents</a>(...) -> DocumentPage</code></summary>
 <dl>
@@ -4904,7 +5796,7 @@ client.documents.list_documents(
 <dl>
 <dd>
 
-Creates a document from a raw text string and queues it for asynchronous indexing so it becomes searchable. Optionally supply an `externalId` to make the create idempotent — if a document with the same `externalId` already exists in your context, that existing document is returned unchanged instead of a duplicate being created. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing document was returned) tells the two apart. To overwrite an existing document's content instead of returning it unchanged, set `?upsert=true` (this also requires the `documents:u` scope). Requires the `documents:c` scope to create. Being returned the existing document on a collision is a read of that document's data and additionally requires the `documents:r` scope — a credential holding `documents:c` alone receives a `400` ("already exists") on collision instead of the document. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant.
+Creates a document from a raw text string and queues it for asynchronous indexing so it becomes searchable. Optionally supply an `externalId` to make the create idempotent — if a document of the same type with the same `externalId` already exists in your context, that existing document is returned unchanged instead of a duplicate being created. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing document was returned) tells the two apart. To overwrite an existing document's content instead of returning it unchanged, set `?upsert=true` (this also requires the `documents:u` scope). Requires the `documents:c` scope to create. Being returned the existing document on a collision is a read of that document's data and additionally requires the `documents:r` scope — a credential holding `documents:c` alone receives a `400` ("already exists") on collision instead of the document. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant.
 </dd>
 </dl>
 </dd>
@@ -4950,7 +5842,7 @@ client.documents.ingest_document()
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true`, if a document with the same `externalId` already exists its content is overwritten (the submitted `payload`, `title`, and — when supplied — `text` are applied and the version is bumped) instead of being returned unchanged; the immutable `externalId`, `schemaId`, `indexMode`, and ownership are never changed. Defaults to `false`. Requires the `documents:u` scope in addition to `documents:c`.
+**upsert:** `typing.Optional[bool]` — When `true`, if a document with the same `externalId` already exists its content is overwritten (the submitted `payload`, `title`, and — when supplied — `text` are applied and the version is bumped) instead of being returned unchanged; the immutable `externalId` and the `indexMode` are never changed. `userId`, `scopes` and `folderId`, when you send them, are applied under the same rules as `PUT /v1/documents/{id}`. Defaults to `false`. Requires the `documents:u` scope in addition to `documents:c`.
     
 </dd>
 </dl>
@@ -5158,7 +6050,7 @@ client.documents.update_document(
 <dl>
 <dd>
 
-Permanently deletes the document and removes it from the search index. This cannot be undone. Requires the `documents:d` scope.
+Permanently deletes the document and removes it from the search index. While its version history and its stored text or file are still kept, `POST /v1/documents/{id}/restore` can bring it back as a new document, without the values of its sensitive fields. The text or file is kept only for the recovery window (`recoveryWindowDays`, 35 days by default); after that, or without version history, or for a public-media document, the deletion cannot be undone. Requires the `documents:d` scope.
 </dd>
 </dl>
 </dd>
@@ -5230,7 +6122,7 @@ client.documents.delete_document(
 <dl>
 <dd>
 
-Partially updates a document using an RFC 7386 JSON Merge Patch. The `payload` object is deep-merged: keys you send overwrite existing values (recursing into nested objects), a key set to `null` is deleted, and keys you omit are preserved — unlike PUT, which replaces the whole payload. Top-level fields (`title`, `folderId`, `schemaId`, ownership) are set when present and left unchanged when omitted; sending a top-level field as `null` is rejected. Supplying `text` re-ingests the document body (same as PUT). `indexMode`, `externalId`, and `storeText` (text retention is fixed at ingest) are immutable and rejected if present. The merged result is validated against the bound schema. Pass `expectedVersion` for optimistic concurrency (409 on conflict). Requires the `documents:u` scope.
+Partially updates a document using an RFC 7386 JSON Merge Patch. The `payload` object is deep-merged: keys you send overwrite existing values (recursing into nested objects), a key set to `null` is deleted, and keys you omit are preserved — unlike PUT, which replaces the whole payload. Top-level fields (`title`, `folderId`, `schemaId`, `status`, `userId`, `scopes`) are set when present and left unchanged when omitted; sending a top-level field as `null` is rejected. Supplying `text` re-ingests the document body (same as PUT). Any other field except `expectedVersion` is rejected: `indexMode`, `externalId`, and `storeText` (text retention is fixed at ingest), which are immutable, and the fields only a response carries, such as `id` and `version`. The merged result is validated against the bound schema. Pass `expectedVersion` for optimistic concurrency (409 on conflict). Requires the `documents:u` scope.
 </dd>
 </dl>
 </dd>
@@ -5286,7 +6178,7 @@ client.documents.patch_document(
 <dl>
 <dd>
 
-**text:** `typing.Optional[str]` — Raw text content. Supply it to re-ingest and replace the stored text; omit it to leave the existing text unchanged.
+**text:** `typing.Optional[str]` — Raw text content. Supply it to re-ingest and replace the stored text; omit it to leave the existing text unchanged. Refused with `400` on a document created by file upload.
     
 </dd>
 </dl>
@@ -5302,7 +6194,7 @@ client.documents.patch_document(
 <dl>
 <dd>
 
-**payload:** `typing.Optional[typing.Dict[str, typing.Any]]` — The document's structured data, as a flat key/value object. Deep-merged into the existing payload: keys you send overwrite existing values, a key set to `null` is deleted, and keys you omit are preserved. Omit the field entirely to leave the payload unchanged.
+**payload:** `typing.Optional[typing.Dict[str, typing.Any]]` — The document's structured data, as a flat key/value object. Deep-merged into the existing payload: keys you send overwrite existing values, a key set to `null` is deleted, and keys you omit are preserved. Omit the field entirely to leave the payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
     
 </dd>
 </dl>
@@ -5877,7 +6769,7 @@ client.documents.get_document_text(
 <dl>
 <dd>
 
-Returns the audit trail of changes (CREATE, UPDATE, DELETE) for a document. History is recorded only for documents bound to a schema that has audit history enabled (the default for typed documents); untyped documents have no version history. The response is a `{data, nextCursor}` envelope. Requires the `documents:r` scope.
+Returns the audit trail of changes (CREATE, UPDATE, DELETE) for a document. History is recorded only for documents bound to a schema that has audit history enabled (the default for typed documents); untyped documents have no version history. The response is a `{data, nextCursor}` envelope. Requires the `documents:r` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
 </dd>
 </dl>
 </dd>
@@ -5945,6 +6837,173 @@ client.documents.get_document_versions(
 </dl>
 </details>
 
+<details><summary><code>client.documents.<a href="src/vectros/documents/client.py">list_document_stored_copies</a>(...) -> StoredCopiesResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Lists the earlier copies of a document's text, or of its file, that storage still keeps, so that `POST /v1/documents/{id}/restore` can put one back: each with the `versionId` to restore it with, when it was stored, and until when it is kept (`availableUntil`: the time it was replaced plus the document's recovery window, `recoveryWindowDays`). A copy of data that was erased is never listed. Examines the document's newest 100 version-history entries (`truncated` says when there are more). Requires the `documents:r` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.documents.list_document_stored_copies(
+    id="6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The id of the document.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.documents.<a href="src/vectros/documents/client.py">restore_document_version</a>(...) -> DocumentRestoreResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Puts a document back to an earlier state from its version history: the state it had immediately before the change recorded by the version-history entry you name (`versionId`, from `GET /v1/documents/{id}/versions`). The document's `title`, `payload`, text and file are put back. The restore is an ordinary update: it is validated against the schema, checks unique fields, runs triggers and webhooks, writes a normal version-history entry (an update whose change reason names the entry restored from) and is charged as one update. A restore never changes a document's ownership, scopes, folder, schema or `externalId`. Sensitive fields are kept redacted in version history, so they cannot be restored: each keeps its current value and is listed in `notRestored`.
+
+The earlier text and file are kept in storage only for the document's recovery window (`recoveryWindowDays`, 35 days by default); `GET /v1/documents/{id}/stored-copies` lists those still kept. When one is no longer kept it is listed in `notRestored`, or the request answers `410` when nothing else would change. An earlier file is processed as an upload of it: stored, its text extracted and indexed, and charged as an upload (`fileRestorePending`); the document's file is replaced when that completes. A public-media document's file is never restored.
+
+A document that has been deleted can be restored too, while its version history is kept: omit `versionId` to restore it as it was when it was deleted. It comes back as a NEW document (`201`, `restoredFromId`), created in the same app context through the normal create path (a text document) or the upload path (a file document), with the owner, scopes and `externalId` its version history records, not the folder it was in (an entry written before 0.34.0 records an organization and a client in place of scopes: they come back as its `org:` and `client:` scopes); an item that had no owner records none, and that is set as for any create. Creating it for that owner must be allowed to you. Restoring it again from the same version returns the document already restored when it has an `externalId` (`200`; from another version, `409 RESTORED_FROM_ANOTHER_VERSION`); without one, each restore creates another copy, so send an `Idempotency-Key` to make a retry safe (short of a fault on our side right after the restore: a retry can then create a second copy). It requires the `documents:c` scope as well, and access to all of that type's data (a grant limited to some of it is not enough). A deleted public-media document cannot be restored (`409`, `PUBLIC_MEDIA_IMMUTABLE`).
+
+Data that was erased (a right-to-erasure request, or a deleted app context or account) cannot be restored. Requires the `documents:r` and `documents:u` scopes. Only documents of a type with audit history enabled have version history. Restore follows the item too: any entry of the item's history can be restored by a caller who may write the item now; restoring a deleted item needs what its creation would.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.documents.restore_document_version(
+    id="6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+    idempotency_key="restore-8412",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The id of the document to restore.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request:** `VersionRestoreRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**idempotency_key:** `typing.Optional[str]` — Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A restore repeated under the same key within 24 hours, by the same credential, receives the first attempt's response and writes nothing again, when that attempt succeeded or ended `RESTORED_ANSWER_INCOMPLETE` (also when it restored only part, listing the rest in `notRestored`: to try those again, use a new key); a refused attempt is not remembered. The body is compared byte for byte; the same key with a different request is `422`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 <details><summary><code>client.documents.<a href="src/vectros/documents/client.py">upload_document</a>(...) -> FileUploadResponse</code></summary>
 <dl>
 <dd>
@@ -5957,7 +7016,7 @@ client.documents.get_document_versions(
 <dl>
 <dd>
 
-Starts a file-based document by returning a short-lived presigned S3 PUT URL. Upload the file bytes directly to `uploadUrl`; the document is then automatically queued for text extraction and asynchronous indexing. Any type of file can be uploaded. Text is extracted only from document formats (plain text, CSV, TSV, Markdown, JSON, YAML, HTML, XML, PDF, RTF, Word, Excel, PowerPoint, Outlook messages, OpenDocument, EPUB, e-mail messages and mbox exports, WordPerfect, Visio, Publisher, OneNote and Apple iWork), and which format a file is in is decided from its content, not from `fileType`. Any other file (audio, video, images, archives such as zip) is stored and can be downloaded, but is not read: its `extraction.outcome` is `NOT_EXTRACTED`. So is any file over 51,000,000 bytes; above that size the request is refused unless the file's type, as given in `fileType` or inferred from the extension of `fileName`, is one text is never extracted from (see `size`). **Each upload is charged when its file arrives:** 0.1 credit for any file over 51,000,000 bytes, and for an image, audio or video file in a format the upload recognizes from its content (PNG, JPEG, GIF, TIFF, WebP, HEIC, HEIF, AVIF and Photoshop images; MP3 with an ID3 tag, WAV, FLAC, MIDI and M4A audio; MP4, QuickTime, M4V, 3GP, AVI, Matroska and WebM video, and other MP4-family containers), which are stored without their text being read. Any other file, including an image, audio or video file in another format (such as SVG or BMP), an archive, an executable or a file of unrecognized type, and an image for a document of a public-media type, costs 0.1 credit plus 0.02 credit for every started 1,000,000 bytes after the first (a 5,000,000-byte PDF or zip costs 0.18 credit). A re-upload is a new upload and is charged again. If the price of the declared `size` does not fit within your account's remaining credit limit for the month, this request is refused (`402`). If it no longer fits when the file arrives, the file is deleted without being processed and nothing is charged: the document's `indexFailure.code` is `SUBSCRIPTION_LIMIT_EXCEEDED`. Supplying an `externalId` makes this idempotent — re-initiating an upload with the same `externalId` re-issues a fresh presigned URL for the SAME existing document, targeting a newly-staged object rather than the document's current one — your PUT lands there first, and the document only adopts it once the upload is validated (so a re-upload inherently replaces the file body) rather than creating a duplicate. For a document of a public-media type the file is never replaced: while its upload is still pending, the same request issues a URL for the SAME object instead, and once the upload has arrived it is refused (`409`, errorCode `PUBLIC_MEDIA_IMMUTABLE`). An image uploaded as a document of a public-media type is re-encoded: to PNG when it has transparency, otherwise to JPEG, with its longest edge at most 2048 pixels; an animated GIF or WebP keeps only its first frame. The response's `created` field (and the HTTP status — 201 when a new document was minted, 200 when an existing one was matched) tells the two apart. With `?upsert=true`, the submitted `payload`/`title` are also applied to the matched document (file-body divergence cannot be diffed at upload-init — the bytes have not arrived yet — so the re-upload itself replaces the body). Creating a NEW document requires the `documents:c` scope. Re-uploading over an EXISTING document overwrites (and re-indexes) its body, so it is an update: it requires the `documents:u` scope (as does `?upsert=true` for the metadata). **Your PUT to `uploadUrl` MUST send every header in the response's `requiredHeaders`, with its value unchanged** (`Content-Type` and `If-None-Match`; older clients read the latter from `requiredHeaderName` and `requiredHeaderValue`). Each is a signed part of the presigned request — the PUT never reaches this service either way, so neither failure uses this API's JSON error shape. Omitting one, or sending a different value, invalidates the request's signature and S3 rejects it with a 403 `SignatureDoesNotMatch`. Sending `If-None-Match: *` makes the URL single-use: `requiredHeaderName` is always `If-None-Match` and `requiredHeaderValue` is always `*` — a create, a recovery upload for a document whose earlier file is missing, and a re-upload ALL target a freshly-minted, never-written key (for a pending public-media document, its not-yet-written object), so the same S3 conditional-write precondition applies uniformly (S3's own documented conditional-write behavior): a replay after the object already exists (from your own completed PUT, or anyone else's) fails with `412 Precondition Failed`; a replay after the object was deleted and never re-created finds an absent key again and can succeed — single-use is a property of the object's existence, not a one-time token. **Either precondition can also fail with `409 Conflict` if your PUT genuinely races a concurrent delete on the same object.** Whichever of `412` or `409` you receive, the remedy is the same: call this endpoint again for a fresh URL rather than retrying the same PUT — a fresh call targets a new key (for a public-media document, see above), so it is never subject to whatever raced the previous one. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant. **`size`, the exact length of the file in bytes, is required** (without it, `400` with errorCode `SIZE_REQUIRED`). The upload is bound: the file's media type and its length are part of `uploadUrl`'s signature, so a PUT with another `Content-Type` or another length is refused with `403 SignatureDoesNotMatch` before anything is stored. An empty file cannot be uploaded. For a public-media type, a `429` with errorCode `PUBLIC_MEDIA_BACKLOG_FULL` means too many images in this app context are waiting to be set on a record: set or delete some, then try again (no `Retry-After`).
+Starts a file-based document by returning a short-lived presigned S3 PUT URL. Upload the file bytes directly to `uploadUrl`; the document is then automatically queued for text extraction and asynchronous indexing. Any type of file can be uploaded. Text is extracted only from document formats (plain text, CSV, TSV, Markdown, JSON, YAML, HTML, XML, PDF, RTF, Word, Excel, PowerPoint, Outlook messages, OpenDocument, EPUB, e-mail messages and mbox exports, WordPerfect, Visio, Publisher, OneNote and Apple iWork), and which format a file is in is decided from its content, not from `fileType`. Any other file (audio, video, images, archives such as zip) is stored and can be downloaded, but is not read: its `extraction.outcome` is `NOT_EXTRACTED`. So is any file over 51,000,000 bytes; above that size the request is refused unless the file's type, as given in `fileType` or inferred from the extension of `fileName`, is one text is never extracted from (see `size`). **Each upload is charged when its file arrives:** 0.1 credit for any file over 51,000,000 bytes, and for an image, audio or video file in a format the upload recognizes from its content (PNG, JPEG, GIF, TIFF, WebP, HEIC, HEIF, AVIF and Photoshop images; MP3 with an ID3 tag, WAV, FLAC, MIDI and M4A audio; MP4, QuickTime, M4V, 3GP, AVI, Matroska and WebM video, and other MP4-family containers), which are stored without their text being read. Any other file, including an image, audio or video file in another format (such as SVG or BMP), an archive, an executable or a file of unrecognized type, and an image for a document of a public-media type, costs 0.1 credit plus 0.02 credit for every started 1,000,000 bytes after the first (a 5,000,000-byte PDF or zip costs 0.18 credit). A re-upload is a new upload and is charged again. If the price of the declared `size` does not fit within your account's remaining credit limit for the month, this request is refused (`402`). If it no longer fits when the file arrives, the file is deleted without being processed and nothing is charged: the document's `indexFailure.code` is `SUBSCRIPTION_LIMIT_EXCEEDED`. Supplying an `externalId` makes this idempotent — re-initiating an upload with the same `externalId` re-issues a fresh presigned URL for the SAME existing document, targeting a newly-staged object rather than the document's current one — your PUT lands there first, and the document only adopts it once the upload is validated (so a re-upload inherently replaces the file body) rather than creating a duplicate. For a document of a public-media type the file is never replaced: while its upload is still pending, the same request issues a URL for the SAME object instead, and once the upload has arrived it is refused (`409`, errorCode `PUBLIC_MEDIA_IMMUTABLE`). An image uploaded as a document of a public-media type is re-encoded: to PNG when it has transparency, otherwise to JPEG, with its longest edge at most 2048 pixels; an animated GIF or WebP keeps only its first frame. The response's `created` field (and the HTTP status — 201 when a new document was minted, 200 when an existing one was matched) tells the two apart. With `?upsert=true`, the submitted `payload` and `fileName` (as the `title`) are also applied to the matched document (file-body divergence cannot be diffed at upload-init — the bytes have not arrived yet — so the re-upload itself replaces the body). Creating a NEW document requires the `documents:c` scope. Re-uploading over an EXISTING document overwrites (and re-indexes) its body, so it is an update: it requires the `documents:u` scope (as does `?upsert=true` for the metadata). **Your PUT to `uploadUrl` MUST send every header in the response's `requiredHeaders`, with its value unchanged** (`Content-Type` and `If-None-Match`; older clients read the latter from `requiredHeaderName` and `requiredHeaderValue`). Each is a signed part of the presigned request — the PUT never reaches this service either way, so neither failure uses this API's JSON error shape. Omitting one, or sending a different value, invalidates the request's signature and S3 rejects it with a 403 `SignatureDoesNotMatch`. Sending `If-None-Match: *` makes the URL single-use: `requiredHeaderName` is always `If-None-Match` and `requiredHeaderValue` is always `*` — a create, a recovery upload for a document whose earlier file is missing, and a re-upload ALL target a freshly-minted, never-written key (for a pending public-media document, its not-yet-written object), so the same S3 conditional-write precondition applies uniformly (S3's own documented conditional-write behavior): a replay after the object already exists (from your own completed PUT, or anyone else's) fails with `412 Precondition Failed`; a replay after the object was deleted and never re-created finds an absent key again and can succeed — single-use is a property of the object's existence, not a one-time token. **Either precondition can also fail with `409 Conflict` if your PUT genuinely races a concurrent delete on the same object.** Whichever of `412` or `409` you receive, the remedy is the same: call this endpoint again for a fresh URL rather than retrying the same PUT — a fresh call targets a new key (for a public-media document, see above), so it is never subject to whatever raced the previous one. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant. **`size`, the exact length of the file in bytes, is required** (without it, `400` with errorCode `SIZE_REQUIRED`). The upload is bound: the file's media type and its length are part of `uploadUrl`'s signature, so a PUT with another `Content-Type` or another length is refused with `403 SignatureDoesNotMatch` before anything is stored. An empty file cannot be uploaded. For a public-media type, a `429` with errorCode `PUBLIC_MEDIA_BACKLOG_FULL` means too many images in this app context are waiting to be set on a record: set or delete some, then try again (no `Retry-After`).
 </dd>
 </dl>
 </dd>
@@ -5998,7 +7057,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**file_name:** `str` — Original file name, including its extension. Used as the document title when no separate title is provided.
+**file_name:** `str` — Original file name, including its extension. Becomes the document's `title`, which you can change later with an update.
     
 </dd>
 </dl>
@@ -6014,7 +7073,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true` and a document with the same `externalId` already exists, apply the submitted `payload`/`title` to that existing document (a metadata upsert) before re-issuing the presigned URL. The file body is replaced inherently by the re-upload; it cannot be diffed at upload-init. Defaults to `false`. Requires the `documents:u` scope in addition to `documents:c`.
+**upsert:** `typing.Optional[bool]` — When `true` and a document with the same `externalId` already exists, apply the submitted `payload` and `fileName` (as the `title`) to that existing document (a metadata upsert) before re-issuing the presigned URL. The file body is replaced inherently by the re-upload; it cannot be diffed at upload-init. Defaults to `false`. Requires the `documents:u` scope in addition to `documents:c`.
     
 </dd>
 </dl>
@@ -6054,7 +7113,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**folder_id:** `typing.Optional[str]` — ID of the folder in which to place this document. Omit to use your account's default root folder.
+**folder_id:** `typing.Optional[str]` — ID of the folder in which to place this document. Omit to use your context's default root folder.
     
 </dd>
 </dl>
@@ -6062,7 +7121,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**payload:** `typing.Optional[typing.Dict[str, typing.Any]]` — The document's structured data, as a flat key/value object. When `schemaId` is set, declared fields are validated against the schema and its lookup fields become directly queryable (matching record and text-ingest behavior); undeclared keys pass through as free-form and are searchable via the `filters` parameter on `POST /v1/search`.
+**payload:** `typing.Optional[typing.Dict[str, typing.Any]]` — The document's structured data, as a flat key/value object. When `schemaId` is set, declared fields are validated against the schema and its lookup fields become directly queryable (matching record and text-ingest behavior); undeclared keys pass through as free-form and are searchable via the `filters` parameter on `POST /v1/search`. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
     
 </dd>
 </dl>
@@ -6078,7 +7137,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**user_id:** `typing.Optional[str]` — Owning user ID — the Vectros-assigned UUID of a user in your account. Optional. With an API key, sets the document's owner explicitly. With a scoped token the owning user is attributed by the server from your credential and cannot be set to a different user; supplying one that conflicts is rejected.
+**user_id:** `typing.Optional[str]` — Owning user ID — the Vectros-assigned UUID of a user in your account. Optional. With an API key, sets the document's owner explicitly. With a scoped token the owning user is attributed by the server from your credential and cannot be set to a different user; supplying one that conflicts is rejected. When the upload names an existing document by `externalId`, `userId` must be the document's own user or be omitted: a different value is refused with `400`.
     
 </dd>
 </dl>
@@ -6086,7 +7145,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**scopes:** `typing.Optional[typing.List[str]]` — The document's scope ownership, as `namespace:value` entries (at most 2 namespaces) — for example `["org:6ba7b810-9dad-11d1-80b4-00c04fd430c8", "group:eng-team"]`. `org` and `client` are reserved namespace names, registered like any other; others are namespaces you registered yourself (lowercase, 2-32 chars). A `value` is 1-128 characters: a letter or digit first, then letters, digits, `_` or `-`. Resolve a namespace's UUID from your own identifier with `GET /v1/entities/{namespace}?externalId=`. When supplied, this is the document's COMPLETE scope declaration: each entry must fall inside the `data_scope` of a single clause of your credential that also grants this write — your identity supplies the DEFAULT value when you state none, it does not limit which value you may state. An empty array creates a document owned by the calling user alone (the private tier), and requires a credential whose identity carries a user. Omit the field to inherit the token's full identity — the default. Filter lists by these values with `?scope=`.
+**scopes:** `typing.Optional[typing.List[str]]` — The document's scope ownership, as `namespace:value` entries (at most 2 namespaces) — for example `["org:6ba7b810-9dad-11d1-80b4-00c04fd430c8", "group:eng-team"]`. `org` and `client` are reserved namespace names, registered like any other; others are namespaces you registered yourself (lowercase, 2-32 chars). A `value` is 1-128 characters: a letter or digit first, then letters, digits, `_` or `-`. Resolve a namespace's UUID from your own identifier with `GET /v1/entities/{namespace}?externalId=`. When supplied, this is the document's COMPLETE scope declaration: each entry must fall inside the `data_scope` of a single clause of your credential that also grants this write — your identity supplies the DEFAULT value when you state none, it does not limit which value you may state. An empty array creates a document owned by the calling user alone (the private tier), and requires a credential whose identity carries a user. When the upload names an existing document by `externalId`, `scopes` must be the document's own scopes or be omitted: a different value is refused with `400`, and a new upload never changes a document's scopes. Omit the field to inherit the token's full identity — the default. Filter lists by these values with `?scope=`.
     
 </dd>
 </dl>
@@ -6094,7 +7153,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**external_id:** `typing.Optional[str]` — Stable, caller-supplied identifier for this document. Optional. Immutable after create. Unique within your account and context: initiating an upload again with the same `externalId` returns the same document plus a fresh presigned URL (idempotent — no duplicate), and it is the key other records use to reference this one. Max 256 characters. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.
+**external_id:** `typing.Optional[str]` — Stable, caller-supplied identifier for this document. Optional. Immutable after create. Unique within your context among documents of the same type (untyped documents share one set of their own): initiating an upload again with the same `externalId` and type returns the same document plus a fresh presigned URL (idempotent — no duplicate), and it is the key other records use to reference this one. Max 256 characters. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here.
     
 </dd>
 </dl>
@@ -6362,7 +7421,7 @@ client.identity.create_entity(
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true`, overwrite an existing entity's mutable fields instead of returning it unchanged. Requires the `entities:u:<namespace>` scope in addition to `entities:c:<namespace>`.
+**upsert:** `typing.Optional[bool]` — When `true`, overwrite an existing entity's mutable fields instead of returning it unchanged. A re-applied upsert whose content matches is a no-op (no version bump, no charge), with one exception: when you send a value for a sensitive field without the `entities:s:<namespace>` scope, it is always an ordinary update (charged, one more version). To avoid that, send the field back as `[redacted]`, which keeps the stored value. Requires the `entities:u:<namespace>` scope in addition to `entities:c:<namespace>`.
     
 </dd>
 </dl>
@@ -6771,7 +7830,7 @@ client.identity.lookup_entities(
 <dl>
 <dd>
 
-Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope.
+Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
 </dd>
 </dl>
 </dd>
@@ -6949,7 +8008,7 @@ client.identity.get_namespace(
 <dl>
 <dd>
 
-Updates the mutable fields of a registered namespace: `entityBacked`, `defaultSchemaId`, `specificityRank`, and its membership declaration (`membershipRecordType`, `membershipTargetField`, `membershipContextId`, `membershipLevelField`, `membershipLevels`). A field absent from the request is left unchanged. Validation runs on the resulting declaration, so a request that supplies only `membershipLevels` is accepted when the registration already declares the other membership fields, and one that would leave `membershipRecordType` or `membershipTargetField` set without the other, or, on a tenant-wide namespace, any of `membershipRecordType`, `membershipTargetField` and `membershipContextId` set without all three, is refused. The namespace name and its `contextId` (which row is selected) are both immutable. Requires a root API key. `org` and `client` are updatable like any other namespace — there is no reserved-built-in exception.
+Updates the mutable fields of a registered namespace: `entityBacked`, `defaultSchemaId`, `specificityRank`, and its membership declaration (`membershipRecordType`, `membershipTargetField`, `membershipContextId`, `membershipLevelField`, `membershipLevels`). A field absent from the request is left unchanged. Validation runs on the resulting declaration, so a request that supplies only `membershipLevels` is accepted when the registration already declares the other membership fields, and one that would leave `membershipRecordType` or `membershipTargetField` set without the other, or, on a tenant-wide namespace, any of `membershipRecordType`, `membershipTargetField` and `membershipContextId` set without all three, is refused. The namespace name and its `contextId` (which row is selected) are both immutable. Requires a root API key, with one exception: a CLI bootstrap credential may add membership levels. Besides `namespace`, it may send only `membershipLevels`, on a namespace that already declares levels, keeping every existing level spelled exactly as it is; a list that adds nothing changes nothing. It cannot add back a level that a root API key removed. On a tenant-wide namespace this is allowed only when its membership records are kept in the credential's own app context. Removing or renaming a level, or changing any other field, needs a root API key. `org` and `client` are updatable like any other namespace, with no reserved-built-in exception.
 </dd>
 </dl>
 </dd>
@@ -7037,7 +8096,7 @@ client.identity.update_namespace(
 <dl>
 <dd>
 
-Deletes a registered scope namespace. Requires a root API key. `org` and `client` are deletable like any other namespace — there is no reserved-built-in exception. A namespace that still has entities cannot be deleted (409) — delete its entities first; this keeps them reachable by the account-teardown and erasure sweeps.
+Deletes a registered scope namespace. Requires a root API key. `org` and `client` are deletable like any other namespace — there is no reserved-built-in exception. A namespace that still has entities cannot be deleted (409) — delete its entities first.
 </dd>
 </dl>
 </dd>
@@ -7249,7 +8308,7 @@ client.identity.register_namespace()
 <dl>
 <dd>
 
-**context_id:** `typing.Optional[str]` — The app context to own this registration. Omit for a TENANT-WIDE registration visible to every context.
+**context_id:** `typing.Optional[str]` — The app context to own this registration. Omit for a TENANT-WIDE registration visible to every context. A context that does not exist answers `404`.
     
 </dd>
 </dl>
@@ -7476,7 +8535,7 @@ client.identity.create_user()
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true`, if a user with the same `externalId` already exists its mutable fields (email, status, payload, schemaId) are updated to the submitted values instead of being returned unchanged; the immutable `externalId` and `type` are never changed, `email` cannot be changed while an invitation to that user is still outstanding, and a user whose invitation has not been accepted cannot be set to `ACTIVE`. Defaults to `false`. Requires the `users:u` scope in addition to `users:c`. A context-confined credential attempting to overwrite a user outside its own app context receives the uniform `400` ("already exists") rather than the overwrite.
+**upsert:** `typing.Optional[bool]` — When `true`, if a user with the same `externalId` already exists its mutable fields (email, status, payload, schemaId) are updated to the submitted values instead of being returned unchanged; the immutable `externalId` and `type` are never changed, `email` cannot be changed while an invitation to that user is still outstanding, and a user whose invitation has not been accepted cannot be set to `ACTIVE`. A re-applied upsert whose content matches is a no-op (no version bump, no charge), with one exception: when you send a value for a sensitive field without the `users:s:<schemaType>` scope, it is always an ordinary update (charged, one more version). To avoid that, send the field back as `[redacted]`, which keeps the stored value. Defaults to `false`. Requires the `users:u` scope in addition to `users:c`. A context-confined credential attempting to overwrite a user outside its own app context receives the uniform `400` ("already exists") rather than the overwrite.
     
 </dd>
 </dl>
@@ -7580,7 +8639,7 @@ client.identity.get_user(
 <dl>
 <dd>
 
-Updates mutable fields on an existing user (such as email, status, payload, or schema binding). The `type` field is immutable after creation, and `email` cannot be changed while an invitation to that user is still outstanding — revoke the invitation, or invite the new address instead. This endpoint also activates an invited user: a PUT that moves a PENDING user to ACTIVE and carries `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true` completes the invitation. **`externalSubject` set this way is NOT an authentication binding and does not enable sign-in anywhere** — not the Vectros DevPortal/Admin App/web apps, and not `/v1/auth/token/exchange` either; both are granted only by the invitee authenticating themselves. A subject stored through `PUT /v1/users/{id}` does not make the person a member of your account: it is ignored for the tenant claims in sign-in tokens, the developer portal's memberships list and tenant switching, and an ownership transfer. To give such a person access, delete the user and invite them again; accepting the invitation binds the subject and counts it. If the invitee needs dev-portal/web-app access, send them the invitation link and let them accept it directly. If the invitee needs to sign in via token exchange, have them redeem `inviteToken` themselves at `/v1/auth/token/exchange` with their own credential — Vectros verifies it there and computes its own value for this field from the verified credential. The value you send here is stored exactly as-is, with no normalization, and does NOT automatically match or deduplicate against what a later token-exchange sign-in computes for the same real-world identity. Call this endpoint directly only if you run your own backend and want Vectros to record which of your own users a given account corresponds to — treat this field as informational for that purpose, not as a way to pre-authorize sign-in. Requires the `users:u` scope.
+Updates mutable fields on an existing user (such as email, status, payload, or schema binding). The `type` field is immutable after creation, and `email` cannot be changed while an invitation to that user is still outstanding — revoke the invitation, or invite the new address instead. This endpoint also activates an invited user: a PUT that moves a PENDING user to ACTIVE and carries `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true` completes the invitation. **`externalSubject` set this way is NOT an authentication binding and does not enable sign-in anywhere** — not the Vectros developer portal, not any other Vectros app, and not `/v1/auth/token/exchange` either; both are granted only by the invitee authenticating themselves. A subject stored through `PUT /v1/users/{id}` does not make the person a member of your account: it is ignored for the tenant claims in sign-in tokens, the developer portal's memberships list and tenant switching, and an ownership transfer. To give such a person access, delete the user and invite them again; accepting the invitation binds the subject and counts it. If the invitee needs access to the developer portal or another Vectros app, send them the invitation link and let them accept it directly. If the invitee needs to sign in via token exchange, have them redeem `inviteToken` themselves at `/v1/auth/token/exchange` with their own credential — Vectros verifies it there and computes its own value for this field from the verified credential. The value you send here is stored exactly as-is, with no normalization, and does NOT automatically match or deduplicate against what a later token-exchange sign-in computes for the same real-world identity. Call this endpoint directly only if you run your own backend and want Vectros to record which of your own users a given account corresponds to — treat this field as informational for that purpose, not as a way to pre-authorize sign-in. Requires the `users:u` scope.
 </dd>
 </dl>
 </dd>
@@ -7846,7 +8905,7 @@ client.identity.user_exists_by_email(
 <dl>
 <dd>
 
-**email:** `typing.Optional[str]` — The email address to check. Matched case-insensitively.
+**email:** `str` — The email address to check. Matched case-insensitively.
     
 </dd>
 </dl>
@@ -7854,7 +8913,7 @@ client.identity.user_exists_by_email(
 <dl>
 <dd>
 
-**context_id:** `typing.Optional[str]` — The app context to check membership in. A context-confined credential (a scoped token or key bound to one context) may only name its own bound context — naming any other context is rejected with a uniform 403, before the existence check runs.
+**context_id:** `str` — The app context to check membership in. A context-confined credential (a scoped token or key bound to one context) may only name its own bound context — naming any other context is rejected with a uniform 403, before the existence check runs.
     
 </dd>
 </dl>
@@ -7886,7 +8945,7 @@ client.identity.user_exists_by_email(
 <dl>
 <dd>
 
-Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
+Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. A credential that may update users and has no reveal scope is not shown entries that changed only sensitive values. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
 </dd>
 </dl>
 </dd>
@@ -7934,7 +8993,7 @@ client.identity.get_user_versions(
 <dl>
 <dd>
 
-**start_from:** `typing.Optional[str]` — Pagination cursor. Pass the ID of the last version from the previous page to fetch the next page.
+**start_from:** `typing.Optional[str]` — Pagination cursor. Pass the `nextCursor` value returned by the previous page to fetch the next page; omit it to start from the most recent versions.
     
 </dd>
 </dl>
@@ -7967,7 +9026,7 @@ client.identity.get_user_versions(
 <dl>
 <dd>
 
-Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. Rows co-owned with another owner scope or principal are kept; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
+Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
 </dd>
 </dl>
 </dd>
@@ -8031,7 +9090,7 @@ client.compliance.create_erasure_request(
 <dl>
 <dd>
 
-**context_scope:** `typing.Optional[typing.List[str]]` — The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit or leave empty to erase in every context of your account: every context is swept, whether or not the subject holds data in it. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
+**context_scope:** `typing.Optional[typing.List[str]]` — The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit it to erase in every context of your account: every context is swept, whether or not the subject holds data in it. An empty list or null is refused with 400. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`, unless it is a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`): that row is erased. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
     
 </dd>
 </dl>
@@ -8039,7 +9098,7 @@ client.compliance.create_erasure_request(
 <dl>
 <dd>
 
-**audit_disposition:** `typing.Optional[ErasureRequestAuditDisposition]` — How to handle the subject's audit and version-history trail. This governs only the audit data — the subject's records and documents are always erased regardless. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. Stored audit payloads are deleted asynchronously: the request completes once the audit records are removed, and the payloads follow shortly after; a payload delete that cannot complete is retried and raised to Vectros operations, so `completed` does not by itself prove every payload is already gone. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+**audit_disposition:** `typing.Optional[ErasureRequestAuditDisposition]` — How to handle the subject's audit and version-history trail. This governs only the audit data — which of the subject's records and documents are erased does not depend on it. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. The request completes only when those audit records and payloads are gone; a payload delete that cannot complete is retried and raised to Vectros operations, and the request does not complete until it has worked. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
     
 </dd>
 </dl>
@@ -8143,7 +9202,7 @@ client.compliance.get_erasure_request(
 <dl>
 <dd>
 
-Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Requires a root API key; a scoped credential is rejected with 403.
+Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files and the text of documents created from text, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Optionally, `includeTypes` limits an export to the records and documents of the named record types; leave it out to export every type. Requires a root API key; a scoped credential is rejected with 403.
 </dd>
 </dl>
 </dd>
@@ -8238,6 +9297,22 @@ client.compliance.create_export()
 <dd>
 
 **reveal_sensitive:** `typing.Optional[bool]` — Whether to export the values of fields your schemas mark sensitive. Defaults to false: sensitive values are written as `[redacted]`, and the manifest lists the fields that were masked. Set true to export them in full; the export records that it revealed them. An export made without it cannot fully restore or migrate a schema with sensitive fields.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**include_excluded_from_person_export:** `typing.Optional[bool]` — With `scope: subject` only. Schemas can be marked `excludeFromPersonExport` (and an app context `excludeUntypedFromPersonExport`), which leaves their items out of a person's export; the manifest names each one left out with the number of items. Set true to export them anyway, for this export only: the export records that it did. Defaults to false. Setting it true on a tenant export is refused with 400.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**include_types:** `typing.Optional[typing.List[str]]` — Optional. Export only the records and typed documents of these record types (a type's variants included), at most 50 names. Untyped documents are then left out. With `scope: subject`, folders are left out too, and a reference is listed only when a record or document of a named type holds it; the person's identity row and access profiles are always included. With `scope: tenant` (with or without `contextScope`), everything else in each app context is still exported whole: the app context itself, its schemas, folders, roles, access profiles, scripts, triggers, agents and agent versions, and its identity entities; without `contextScope` the export also still holds the identity namespaces, users, identity providers, connectors and tenant-wide identity entities. The manifest's `completenessVerified` is then false (the check counts whole app contexts). A name no exported app context has is refused with 400; so, for a subject export, is a type excluded from person exports unless `includeExcludedFromPersonExport` is true. Leave it out to export every type; an empty list is refused with 400.
     
 </dd>
 </dl>
@@ -8597,6 +9672,293 @@ client.compliance.get_self_erasure(
 <dd>
 
 **id:** `str` — The request's id.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.compliance.<a href="src/vectros/compliance/client.py">download_self_export</a>(...) -> SelfExportResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns links to the signed-in user's completed data export in this app: the manifest and each archive volume, valid for 5 minutes. Like starting the export, downloading it needs a fresh ID token proving the user just signed in (not the one that started the export), so an export cannot be collected with an API key alone; each download request needs its own. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.compliance.download_self_export(
+    id="exp_550e8400e29b41d4a716446655440000",
+    id_token="eyJhbGciOiJSUzI1NiIsImtpZCI6IjEifQ.eyJzdWIiOiJ1c2VyIn0.c2ln",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The export's id.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request:** `SelfExportRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.compliance.<a href="src/vectros/compliance/client.py">get_latest_self_export</a>() -> SelfExportResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns the signed-in user's most recent data export in this app, in any status, so the app can show its progress and offer the download. Carries no download links. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.compliance.get_latest_self_export()
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.compliance.<a href="src/vectros/compliance/client.py">request_self_export</a>(...) -> SelfExportResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Starts an export of the signed-in user's own data in this app: the records, documents and folders that deleting their account would remove from this app context, their profile and their access to this app. Data that account deletion would keep because it also belongs to someone else, and data the app leaves out of a person's export, is not included; the export then says that some data was withheld. Sensitive fields are included unless the app masks them (`selfExportMasksSensitive`). When the export is ready, the user is emailed at the verified email in the ID token, unless the app turned the email off (`selfExportReadyEmail: false` on the app context, or `readyEmail: false` in this request where the app context allows it; `readyNotice` `turned_off`); when the token carries no email, none is sent (`readyNotice` `no_address`). Without an email the app polls `GET /v1/me/export`. The user downloads it with `POST /v1/me/export/{id}/download` within 24 hours. One export per user per app every 24 hours. Requires the user's own scoped token, a fresh ID token proving they just signed in, and exporting turned on for this app (`allowSelfExport` on the app context). Optionally, `includeTypes` limits the export to the user's records and documents of the named types; folders and documents without a type are then left out. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.compliance.request_self_export(
+    id_token="eyJhbGciOiJSUzI1NiIsImtpZCI6IjEifQ.eyJzdWIiOiJ1c2VyIn0.c2ln",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `SelfExportRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.compliance.<a href="src/vectros/compliance/client.py">get_self_export</a>(...) -> SelfExportResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns one of the signed-in user's own data exports in this app, in any status. Carries no download links. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.compliance.get_self_export(
+    id="exp_550e8400e29b41d4a716446655440000",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The export's id.
     
 </dd>
 </dl>
@@ -9038,7 +10400,7 @@ client.folders.delete_folder(
 <dl>
 <dd>
 
-Partially updates a folder using an RFC 7386 JSON Merge Patch. The `name`, `description`, and ownership fields (`userId`, `scopes`) are applied when present and left unchanged when omitted; sending any of these as null is rejected, because clearing a field is not supported (omit it instead). `slug` and `parentFolderId` are immutable — a folder cannot be re-slugged or moved via the API — and the request is rejected if either is present. Pass `expectedVersion` for optimistic concurrency (you get a 409 if the folder changed since you last read it). Requires the `folders:u` scope.
+Partially updates a folder using an RFC 7386 JSON Merge Patch. The `name`, `description`, and ownership fields (`userId`, `scopes`) are applied when present and left unchanged when omitted; sending any of these as null is rejected, because clearing a field is not supported (omit it instead). Any other field except `expectedVersion` is rejected: `slug` and `parentFolderId`, which are immutable (a folder cannot be re-slugged or moved via the API), and the fields only a response carries, such as `id` and `version`. Pass `expectedVersion` for optimistic concurrency (you get a 409 if the folder changed since you last read it). Requires the `folders:u` scope.
 </dd>
 </dl>
 </dd>
@@ -9118,7 +10480,7 @@ client.folders.patch_folder(
 <dl>
 <dd>
 
-Returns the audit trail of changes (create, update, and delete events) for a folder, newest first. Folder version history is always recorded; there is no setting to turn it off. Results are returned as a `{data, nextCursor}` envelope — pass `nextCursor` as `startFrom` to fetch the next page. Requires the `folders:r` scope.
+Returns the audit trail of changes (create, update, and delete events) for a folder, newest first. Folder version history is always recorded; there is no setting to turn it off. Results are returned as a `{data, nextCursor}` envelope — pass `nextCursor` as `startFrom` to fetch the next page. Requires the `folders:r` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type.
 </dd>
 </dl>
 </dd>
@@ -9261,7 +10623,7 @@ client.inference.list_inference_models()
 <dl>
 <dd>
 
-Streams a model response as Server-Sent Events (SSE). Send the full conversation history in the `messages` array; a message with role `system` is extracted and used as the system prompt. On a pre-paid account, token cost is debited from your inference balance; usage-billed accounts accrue it for post-billing. A request routed through your own `providerAlias` incurs no Vectros token cost. A per-call platform fee is charged to your monthly credit allowance, except when the call fails before any output is streamed: 0.2 credits for a call of up to 60 seconds, then 1 credit per 5 minutes of the call's duration. Requires the `inference:r` scope.
+Streams a model response as Server-Sent Events (SSE). Send the full conversation history in the `messages` array; a message with role `system` is extracted and used as the system prompt. On a pre-paid account, token cost is debited from your inference balance; usage-billed accounts accrue it for post-billing. A request routed through your own `providerAlias` incurs no Vectros token cost. A per-call platform fee is charged to your monthly credit allowance, except when the call fails before any output is streamed: 0.2 credits for a call of up to 30 seconds, then 2 credits per 5 minutes of the call's duration. Requires the `inference:r` scope.
 </dd>
 </dl>
 </dd>
@@ -9322,7 +10684,7 @@ client.inference.chat_inference(
 <dl>
 <dd>
 
-**max_tokens:** `typing.Optional[int]` — Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
+**max_tokens:** `typing.Optional[int]` — Maximum number of tokens to generate. Defaults to 2048; a value below 1 is refused with a 400, and one above the maximum of 8192 is lowered to it.
     
 </dd>
 </dl>
@@ -9330,7 +10692,7 @@ client.inference.chat_inference(
 <dl>
 <dd>
 
-**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
     
 </dd>
 </dl>
@@ -9338,7 +10700,7 @@ client.inference.chat_inference(
 <dl>
 <dd>
 
-**top_p:** `typing.Optional[float]` — Top-p (nucleus) sampling. Ignored when `temperature` is greater than 0, and for a model that does not accept sampling settings.
+**top_p:** `typing.Optional[float]` — Top-p (nucleus) sampling, between 0.0 and 1.0. Ignored when `temperature` is greater than 0, and for a model that does not accept sampling settings.
     
 </dd>
 </dl>
@@ -9354,7 +10716,7 @@ client.inference.chat_inference(
 <dl>
 <dd>
 
-**provider_alias:** `typing.Optional[str]` — Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform — this field is entirely additive.
+**provider_alias:** `typing.Optional[str]` — Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform.
     
 </dd>
 </dl>
@@ -9362,7 +10724,7 @@ client.inference.chat_inference(
 <dl>
 <dd>
 
-**reasoning:** `typing.Optional[ChatRequestReasoning]` — Whether to receive the model's reasoning. `omit` (the default) leaves the stream exactly as it was: reasoning is not sent. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
+**reasoning:** `typing.Optional[ChatRequestReasoning]` — Whether to receive the model's reasoning. `omit` (the default) sends no reasoning. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
     
 </dd>
 </dl>
@@ -9467,7 +10829,7 @@ client.inference.document_ask(
 <dl>
 <dd>
 
-**max_tokens:** `typing.Optional[int]` — Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
+**max_tokens:** `typing.Optional[int]` — Maximum number of tokens to generate. Defaults to 2048; a value below 1 is refused with a 400, and one above the maximum of 8192 is lowered to it.
     
 </dd>
 </dl>
@@ -9475,7 +10837,7 @@ client.inference.document_ask(
 <dl>
 <dd>
 
-**temperature:** `typing.Optional[float]` — Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
     
 </dd>
 </dl>
@@ -9491,7 +10853,7 @@ client.inference.document_ask(
 <dl>
 <dd>
 
-**provider_alias:** `typing.Optional[str]` — Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform — this field is entirely additive.
+**provider_alias:** `typing.Optional[str]` — Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform.
     
 </dd>
 </dl>
@@ -9499,7 +10861,7 @@ client.inference.document_ask(
 <dl>
 <dd>
 
-**reasoning:** `typing.Optional[DocumentAskRequestReasoning]` — Whether to receive the model's reasoning. `omit` (the default) leaves the stream exactly as it was: reasoning is not sent. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
+**reasoning:** `typing.Optional[DocumentAskRequestReasoning]` — Whether to receive the model's reasoning. `omit` (the default) sends no reasoning. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
     
 </dd>
 </dl>
@@ -9603,7 +10965,7 @@ client.inference.rag_inference(
 <dl>
 <dd>
 
-**max_tokens:** `typing.Optional[int]` — Maximum number of tokens to generate. Defaults to 1024; the maximum is 4096.
+**max_tokens:** `typing.Optional[int]` — Maximum number of tokens to generate. Defaults to 1024; a value below 1 is refused with a 400, and one above the maximum of 4096 is lowered to it.
     
 </dd>
 </dl>
@@ -9611,7 +10973,7 @@ client.inference.rag_inference(
 <dl>
 <dd>
 
-**temperature:** `typing.Optional[float]` — Sampling temperature. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
     
 </dd>
 </dl>
@@ -9627,7 +10989,7 @@ client.inference.rag_inference(
 <dl>
 <dd>
 
-**provider_alias:** `typing.Optional[str]` — Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform — this field is entirely additive.
+**provider_alias:** `typing.Optional[str]` — Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform.
     
 </dd>
 </dl>
@@ -9635,7 +10997,7 @@ client.inference.rag_inference(
 <dl>
 <dd>
 
-**reasoning:** `typing.Optional[RagRequestReasoning]` — Whether to receive the model's reasoning. `omit` (the default) leaves the stream exactly as it was: reasoning is not sent. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
+**reasoning:** `typing.Optional[RagRequestReasoning]` — Whether to receive the model's reasoning. `omit` (the default) sends no reasoning. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
     
 </dd>
 </dl>
@@ -9690,7 +11052,11 @@ client = VectrosApi(
     base_url="https://yourhost.com/path/to/api",
 )
 
-client.records.batch_get_records()
+client.records.batch_get_records(
+    ids=[
+        "550e8400-e29b-41d4-a716-446655440000"
+    ],
+)
 
 ```
 </dd>
@@ -9706,7 +11072,7 @@ client.records.batch_get_records()
 <dl>
 <dd>
 
-**ids:** `typing.Optional[typing.List[str]]` — The record ids to fetch (maximum 100). Any id you cannot access — nonexistent or outside your account or token scope — is silently omitted from the response, so a missing id never reveals whether that record exists.
+**ids:** `typing.List[str]` — The record ids to fetch (required; maximum 100; an empty list returns none). Any id you cannot access — nonexistent or outside your account or token scope — is silently omitted from the response, so a missing id never reveals whether that record exists.
     
 </dd>
 </dl>
@@ -9810,11 +11176,11 @@ client.records.batch_lookup_records()
 
 Writes up to 50 records per request in `best_effort` mode and up to 50 with `atomicity: all_or_nothing`, in a single request. Each item in `items` has exactly the same shape, and goes through exactly the same validation, authorization and idempotency rules, as the body of a single `POST /v1/records` — including schema validation, `externalId` idempotency, unique-field enforcement, and the `records:c:<type>` scope check, which is applied per item against that item's own record type. A batch is not a way to write a type your credential could not write one at a time.
 
-`atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more row per record: up to 49 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
+`atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. When the request runs out of time, the items it did not start report `not_attempted`: nothing was written or charged for them, so send them again. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more row per record: up to 49 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
 
 Within one `all_or_nothing` batch a unique value cannot move from one record to another: an item that takes an `externalId` or `unique` value another item in the same batch releases is refused with the whole batch. Send the two writes in separate requests.
 
-The response is HTTP 200 whenever the batch was processed at all — including when every item failed — so always inspect `results` rather than relying on the status code. Match each result to the item you sent using its `index`. Requires the `records:c` scope.
+The response is HTTP 200 whenever the batch was processed at all — including when every item failed — so always inspect `results` rather than relying on the status code. Match each result to the item you sent using its `index`. Give every item an `externalId`: after a `504`, or when no answer arrives, some or all of the items may have been written. Send the same batch again: an item whose `externalId` was already written is not created a second time (it reports `conflict` when your credential cannot read the record), and an item without one is created again, unless a unique field refuses it. Requires the `records:c` scope.
 </dd>
 </dl>
 </dd>
@@ -9829,14 +11195,18 @@ The response is HTTP 200 whenever the batch was processed at all — including w
 <dd>
 
 ```python
-from vectros import VectrosApi
+from vectros import VectrosApi, RecordRequest
 
 client = VectrosApi(
     token="<token>",
     base_url="https://yourhost.com/path/to/api",
 )
 
-client.records.batch_write_records()
+client.records.batch_write_records(
+    items=[
+        RecordRequest()
+    ],
+)
 
 ```
 </dd>
@@ -9848,6 +11218,14 @@ client.records.batch_write_records()
 
 <dl>
 <dd>
+
+<dl>
+<dd>
+
+**items:** `typing.List[RecordRequest]` — The records to write (required; an empty list writes nothing). Each item has the same shape as the body of a single create-record request (`POST /v1/records`), and goes through the same schema validation, `externalId` idempotency, unique-field enforcement and scope check — the `records:c:<type>` check being applied per item, against that item's own record type.
+    
+</dd>
+</dl>
 
 <dl>
 <dd>
@@ -9868,15 +11246,7 @@ client.records.batch_write_records()
 <dl>
 <dd>
 
-**atomicity:** `typing.Optional[BatchWriteRequestAtomicity]` — Controls how the batch commits. `best_effort` (the default, maximum 50 items) commits each item independently and reports a per-item outcome, so some items can succeed while others fail. `all_or_nothing` (maximum 50 items) commits every item in one transaction: if any item fails, no record is created or updated at all and the items that were themselves fine come back with status `not_committed`. Because that transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can still be refused as too big to commit atomically even when it is within the item limit — nothing is written when that happens (each `externalId` and each `unique` lookup value is one more row: up to 49 records that each carry an `externalId` fit, about 32 when each also carries one `unique` value). Any value other than these two is rejected rather than treated as the default, so a typo can never silently downgrade a transactional batch.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**items:** `typing.Optional[typing.List[RecordRequest]]` — The records to write. Each item has the same shape as the body of a single create-record request (`POST /v1/records`), and goes through the same schema validation, `externalId` idempotency, unique-field enforcement and scope check — the `records:c:<type>` check being applied per item, against that item's own record type.
+**atomicity:** `typing.Optional[BatchWriteRequestAtomicity]` — Controls how the batch commits. `best_effort` (the default, maximum 50 items) commits each item independently and reports a per-item outcome, so some items can succeed while others fail or, when the request runs out of time, are `not_attempted`. `all_or_nothing` (maximum 50 items) commits every item in one transaction: if any item fails, no record is created or updated at all and the items that were themselves fine come back with status `not_committed`. Because that transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can still be refused as too big to commit atomically even when it is within the item limit — nothing is written when that happens (each `externalId` and each `unique` lookup value is one more row: up to 49 records that each carry an `externalId` fit, about 32 when each also carries one `unique` value). Any value other than these two is rejected rather than treated as the default, so a typo can never silently downgrade a transactional batch.
     
 </dd>
 </dl>
@@ -10000,7 +11370,7 @@ client.records.list_records(
 <dl>
 <dd>
 
-**include_payload:** `typing.Optional[str]` — Set to `true` to include each record's full payload in this response, rehydrating any externally stored payloads (hydration is capped per page). Defaults to `false`, which returns only the indexed projection; fetch a full payload via `GET /v1/records/{id}`.
+**include_payload:** `typing.Optional[bool]` — Set to `true` to include each record's full payload in this response, rehydrating any externally stored payloads (hydration is capped per page). Defaults to `false`, which returns only the indexed projection; fetch a full payload via `GET /v1/records/{id}`.
     
 </dd>
 </dl>
@@ -10008,7 +11378,7 @@ client.records.list_records(
 <dl>
 <dd>
 
-**recent:** `typing.Optional[str]` — Set to `true` to return the account-wide recently-updated feed across all record types, newest first — a type-agnostic activity view. This mode is standalone: it ignores `type`, `folderId`, and the owner filters. Per-record scope still applies — you see only the record types your token may read.
+**recent:** `typing.Optional[bool]` — Set to `true` to return the account-wide recently-updated feed across all record types, newest first — a type-agnostic activity view. This mode is standalone: it ignores `type`, `folderId`, and the owner filters. Per-record scope still applies — you see only the record types your token may read.
     
 </dd>
 </dl>
@@ -10040,7 +11410,7 @@ client.records.list_records(
 <dl>
 <dd>
 
-Creates a new record of a given type. The `payload` is validated against that type's schema before the record is stored. Identify the type by sending `typeName`, `schemaId`, or both (they must agree); if you send only `schemaId`, the type is taken from that schema. Optionally supply an `externalId` to make the create idempotent — if a record with the same `externalId` already exists in your context, that existing record is returned unchanged instead of a duplicate being created. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing record was returned) tells the two apart. To overwrite an existing record's content instead of returning it unchanged, set `?upsert=true` (this also requires the `records:u:<type>` scope). Requires the `records:c:<type>` scope to create. Being returned the existing record on a collision is a read of that record's data and additionally requires the `records:r:<type>` scope — a credential holding `records:c:<type>` alone receives a `400` ("already exists") on collision instead of the record.
+Creates a new record of a given type. The `payload` is validated against that type's schema before the record is stored. Identify the type by sending `typeName`, `schemaId`, or both (they must agree); if you send only `schemaId`, the type is taken from that schema. Optionally supply an `externalId` to make the create idempotent — if a record of the same type with the same `externalId` already exists in your context, that existing record is returned unchanged instead of a duplicate being created. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing record was returned) tells the two apart. To overwrite an existing record's content instead of returning it unchanged, set `?upsert=true` (this also requires the `records:u:<type>` scope). Requires the `records:c:<type>` scope to create. Being returned the existing record on a collision is a read of that record's data and additionally requires the `records:r:<type>` scope — a credential holding `records:c:<type>` alone receives a `400` ("already exists") on collision instead of the record.
 </dd>
 </dl>
 </dd>
@@ -10094,7 +11464,7 @@ client.records.create_record(
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true`, if a record with the same `externalId` already exists its content is overwritten (the submitted `payload` and mutable fields are applied and the version is bumped) instead of being returned unchanged; the immutable `externalId`, `schemaId`/`typeName`, and ownership are never changed. A re-applied upsert whose content matches is a no-op (no version bump). Defaults to `false`. Requires the `records:u:<type>` scope in addition to `records:c:<type>`.
+**upsert:** `typing.Optional[bool]` — When `true`, if a record with the same `externalId` already exists its content is overwritten (the submitted `payload` and mutable fields are applied and the version is bumped) instead of being returned unchanged; the immutable `externalId` and `schemaId`/`typeName` are never changed. `userId` and `scopes`, when you send them, are applied under the same rules as `PUT /v1/records/{id}`. A re-applied upsert whose content matches is a no-op (no version bump, no charge), with one exception: when you send a value for a sensitive field without the `records:s:<type>` scope, it is always an ordinary update (charged, one more version, triggers run, a stale `expectedVersion` gives a 409). To avoid that, send the field back as `[redacted]`, which keeps the stored value, or change single fields with `PATCH`. Defaults to `false`. Requires the `records:u:<type>` scope in addition to `records:c:<type>`.
     
 </dd>
 </dl>
@@ -10302,7 +11672,7 @@ client.records.update_record(
 <dl>
 <dd>
 
-Permanently deletes a record. This is a hard delete: the record is removed and a tombstone is recorded (you can later retrieve it via `GET /v1/records/{id}/tombstone`), plus an audit-trail entry when the record's type keeps version history (`capabilities.auditHistory`, on by default). Requires the `records:d:<type>` scope.
+Permanently deletes a record. This is a hard delete: the record is removed and a tombstone is recorded (you can later retrieve it via `GET /v1/records/{id}/tombstone`), plus an audit-trail entry when the record's type keeps version history (`capabilities.auditHistory`, on by default). While that history is kept, `POST /v1/records/{id}/restore` can bring the record back as a new record, without the values of its sensitive fields. Requires the `records:d:<type>` scope.
 </dd>
 </dl>
 </dd>
@@ -10374,7 +11744,7 @@ client.records.delete_record(
 <dl>
 <dd>
 
-Partially updates a record using an RFC 7386 JSON Merge Patch. The `payload` object is deep-merged into the existing payload: keys you send overwrite (recursing into nested objects), a key set to null is deleted, and keys you omit are left unchanged — so you can change a single field without re-sending the rest (unlike the full-replacement PUT). Top-level fields (`status`, `folderId`, `userId`, `scopes`) are set when present and left unchanged when omitted; sending a top-level field as null is rejected (clearing a top-level field is not supported — omit it instead). `typeName`, `schemaId`, `externalId`, and `indexMode` are immutable and rejected if present. The merged result is validated against the schema. Pass `expectedVersion` to make the patch conditional (optimistic concurrency, 409 on conflict). Requires the `records:u:<type>` scope.
+Partially updates a record using an RFC 7386 JSON Merge Patch. The `payload` object is deep-merged into the existing payload: keys you send overwrite (recursing into nested objects), a key set to null is deleted, and keys you omit are left unchanged — so you can change a single field without re-sending the rest (unlike the full-replacement PUT). Top-level fields (`status`, `folderId`, `userId`, `scopes`) are set when present and left unchanged when omitted; sending a top-level field as null is rejected (clearing a top-level field is not supported — omit it instead). Any other field except `expectedVersion` is rejected: `typeName`, `schemaId`, `externalId`, and `indexMode`, which are immutable; `expiresAt`, which you change with `PUT /v1/records/{id}`; and the fields only a response carries, such as `id` and `version`. The merged result is validated against the schema. Pass `expectedVersion` to make the patch conditional (optimistic concurrency, 409 on conflict). Requires the `records:u:<type>` scope.
 </dd>
 </dl>
 </dd>
@@ -10427,6 +11797,130 @@ client.records.patch_record(
 <dd>
 
 **request:** `RecordRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.records.<a href="src/vectros/records/client.py">aggregate_records</a>(...) -> RecordAggregateResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Counts the records of a type, optionally narrowed by a lookup match (the same fields and rules as `POST /v1/records/lookup`) or by owner (`userId`, `scope`, as on `GET /v1/records`), and can compute `sum`, `min`, `max` and `avg` of a field and a count grouped by a field in the same call. Only records you can read are counted, exactly the records paging the equivalent lookup or list would return.
+
+One call examines at most 10,000 records, 20 MB of data or 10 seconds, whichever comes first. When it stops before the end, `complete` is false, `count` is a lower bound, and `nextCursor` continues the aggregate: pass it back as `startFrom` with the rest of the request unchanged, and combine the results (counts and sums add, take the smallest `min` and the largest `max`, recompute `avg` from `sum` and `valueCount`; group counts add exactly while every call's `groups.complete` is true). The result is exact or a stated lower bound, never an estimate. It is not a snapshot: a record written while an aggregate is being continued can be counted twice or not at all, since each call counts the records as it reads them.
+
+A field you aggregate or group by must be kept inline by the type's schema (a lookup field, a `sortBy` target, or a field marked `filterable` or `inline`), and must not be sensitive. Each call is billed as one read for each started 1,000 records it examines or each started 1 MB of data it processes, whichever is larger, and at least one. With an `owner` filter, the records examined include the owner's records of other types. Requires the `records:r:<type>` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.records.aggregate_records(
+    type="invoice",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**type:** `str` — The record type to aggregate over (for example, `invoice`).
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**match:** `typing.Optional[RecordAggregateMatch]` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**owner:** `typing.Optional[RecordAggregateOwner]` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**metrics:** `typing.Optional[typing.List[RecordAggregateMetric]]` — The aggregates to compute. The count of matching records is always returned; list `sum`, `min`, `max` or `avg` metrics here to compute them too.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**group_by:** `typing.Optional[str]` — A field to group the count by. The response then carries the count for each value of the field, up to 100 values, largest first.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**max_examined:** `typing.Optional[int]` — The most records this call examines before it stops and returns a cursor to continue from. 1 to 10,000; defaults to 10,000. Not applied to a token whose read is limited to some records, which always examines up to 10,000.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**start_from:** `typing.Optional[str]` — Continuation cursor: pass the `nextCursor` returned by the previous call, with every other field unchanged, to continue an incomplete aggregate. Omit it to start from the beginning.
     
 </dd>
 </dl>
@@ -10605,7 +12099,7 @@ You may supply fewer values than the lookup declares, as long as they are a lead
 <dl>
 <dd>
 
-**include_payload:** `typing.Optional[str]` — Set to `true` to include each record's full payload, rehydrating any payloads stored externally (capped per page). Defaults to `false`, which returns only the indexed projection.
+**include_payload:** `typing.Optional[bool]` — Set to `true` to include each record's full payload, rehydrating any payloads stored externally (capped per page). Defaults to `false`, which returns only the indexed projection.
     
 </dd>
 </dl>
@@ -11043,7 +12537,7 @@ client.records.get_record_tombstone(
 <dl>
 <dd>
 
-Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope.
+Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
 </dd>
 </dl>
 </dd>
@@ -11218,6 +12712,99 @@ client.records.increment_record(
 </dl>
 </details>
 
+<details><summary><code>client.records.<a href="src/vectros/records/client.py">restore_record_version</a>(...) -> RecordRestoreResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Puts a record back to an earlier state from its version history: the state it had immediately before the change recorded by the version-history entry you name (`versionId`, from `GET /v1/records/{id}/versions`). The restore is an ordinary update of the record's `payload`: it is validated against the schema, checks unique fields, runs triggers and webhooks, writes a normal version-history entry (an update whose change reason names the entry restored from) and is charged as one update. A restore never changes a record's ownership, scopes, folder, type or `externalId`. Sensitive fields are kept redacted in version history, so they cannot be restored: each keeps its current value and is listed in `notRestored`.
+
+A record that has been deleted can be restored too, while its version history is kept: omit `versionId` to restore it as it was when it was deleted. It comes back as a NEW record, with a new `id`, created in the same app context through the normal create path (charged as one create), with the owner, scopes and `externalId` its version history records, not the folder it was in (an entry written before 0.34.0 records an organization and a client in place of scopes: they come back as its `org:` and `client:` scopes); an item that had no owner records none, and that is set as for any create. Creating it for that owner must be allowed to you, as for any create. Restoring it again from the same version returns the record already restored when it has an `externalId` (`200`; from another version, `409 RESTORED_FROM_ANOTHER_VERSION`); without one, each restore creates another copy, so send an `Idempotency-Key` to make a retry safe (short of a fault on our side right after the restore: a retry can then create a second copy). References to the old `id` are not updated. Restoring a deleted record requires the `records:c:<type>` scope as well, and access to all of that type's data (a grant limited to some of it is not enough).
+
+Data that was erased (a right-to-erasure request, or a deleted app context or account) cannot be restored. Requires the `records:r:<type>` and `records:u:<type>` scopes. The record type's schema must have audit history enabled (the default). Restore follows the item too: any entry of the item's history can be restored by a caller who may write the item now; restoring a deleted item needs what its creation would.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.records.restore_record_version(
+    id="550e8400-e29b-41d4-a716-446655440000",
+    idempotency_key="restore-8412",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The id of the record to restore (for a deleted record, its old id).
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request:** `VersionRestoreRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**idempotency_key:** `typing.Optional[str]` — Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A restore repeated under the same key within 24 hours, by the same credential, receives the first attempt's response and writes nothing again, when that attempt succeeded or ended `RESTORED_ANSWER_INCOMPLETE` (also when it restored only part, listing the rest in `notRestored`: to try those again, use a new key); a refused attempt is not remembered. The body is compared byte for byte; the same key with a different request is `422`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 ## Schemas
 <details><summary><code>client.schemas.<a href="src/vectros/schemas/client.py">list_schemas</a>(...) -> SchemaPage</code></summary>
 <dl>
@@ -11231,7 +12818,7 @@ client.records.increment_record(
 <dl>
 <dd>
 
-Returns a paginated list of the record schemas defined in your account. Filter by `userId` or `scope` to scope to an owner, by `surface` to list the types bindable to one surface, or by `recordType` to resolve the single schema for a type directly. Filtering by `surface=user` lists your account-wide identity schemas regardless of the calling context (a `user`-surfaced schema always has one tenant-wide home). Filtering by `surface=entity` reads your own app context's entity schemas AND the tenant-wide home together, newest first, through a single cursor — an entity schema may live in either home depending on where its namespace is placed (see `POST /v1/namespaces`). Filtering by `record` or `document` lists within the calling context only. Requires the `schemas:r` scope.
+Returns a paginated list of the record schemas defined in your account. Filter by `userId` or `scope` to scope to an owner, by `surface` to list the types bindable to one surface, or by `recordType` to resolve the single schema for a type directly. Filtering by `surface=user` lists your account-wide identity schemas regardless of the calling context (a `user`-surfaced schema always has one tenant-wide home). Filtering by `surface=entity` returns your own app context's entity schemas first, then the tenant-wide home's, through a single cursor — an entity schema may live in either home depending on where its namespace is placed (see `POST /v1/namespaces`). Every other listing covers the calling context only. Requires the `schemas:r` scope.
 </dd>
 </dl>
 </dd>
@@ -11291,7 +12878,7 @@ client.schemas.list_schemas(
 <dl>
 <dd>
 
-**surface:** `typing.Optional[str]` — Filter to schemas bindable to this surface: `record`, `document`, `user`, or `entity` — identity entities in any namespace (`org`, `client`, or one you registered) bind under the single `entity` surface. Returns only schemas whose allowed surfaces include the given one — useful for listing, say, document types separately from record types. `user` is fully account-wide: filtering by it lists your account's identity schemas regardless of the calling context, since a `user`-surfaced schema always has one tenant-wide home. `entity` is NOT account-wide in the same sense: an entity schema is homed in whichever app context its namespace is placed in (or the tenant-wide home for a tenant-placed namespace), so filtering by `entity` reads your own context's entity schemas together with the tenant-wide ones — a different caller context can see a different result. `record` and `document` list within the calling context only.
+**surface:** `typing.Optional[str]` — Filter to schemas bindable to this surface: `record`, `document`, `user`, or `entity` — identity entities in any namespace (`org`, `client`, or one you registered) bind under the single `entity` surface. Returns only schemas whose allowed surfaces include the given one — useful for listing, say, document types separately from record types. `user` is fully account-wide: filtering by it lists your account's identity schemas regardless of the calling context, since a `user`-surfaced schema always has one tenant-wide home. `entity` is NOT account-wide in the same sense. An entity schema is homed in the app context of the credential that created it. A schema created with a root API key is tenant-wide and visible from every context. So filtering by `entity` reads your own context's entity schemas together with the tenant-wide ones — a different caller context can see a different result. `record` and `document` list within the calling context only.
     
 </dd>
 </dl>
@@ -11347,7 +12934,7 @@ client.schemas.list_schemas(
 <dl>
 <dd>
 
-Defines a new record type with optional field definitions, validation rules, and lookup indexes. Idempotent by `typeName` within the same ownership scope: re-creating an existing `typeName` returns the existing schema rather than failing. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing schema was returned) tells the two apart. To reconcile an existing schema to the submitted shape instead of returning it unchanged, set `?upsert=true` (this also requires the `schemas:u` scope; only legal schema changes are applied — migration-locked changes are rejected). Requires the `schemas:c` scope to create. Being returned the existing schema on a collision is a read of that schema's data and additionally requires the `schemas:r` scope — a credential holding `schemas:c` alone receives a `400` ("already in use") on collision instead of the schema.
+Defines a new record type with optional field definitions, validation rules, and lookup indexes. Idempotent by `typeName` within the same ownership scope: re-creating an existing `typeName` returns the existing schema rather than failing. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing schema was returned) tells the two apart. To reconcile an existing schema to the submitted shape instead of returning it unchanged, set `?upsert=true` (this also requires the `schemas:u` scope; only legal schema changes are applied — migration-locked changes are rejected). Requires the `schemas:c` scope to create. Being returned the existing schema on a collision is a read of that schema's data and additionally requires the `schemas:r` scope — a credential holding `schemas:c` alone receives a `400` ("already in use") on collision instead of the schema. A `basedOn` variant that applies to a scope (one that declares `scopes`, or that takes a scope from your credential when you leave `scopes` out) governs every caller in that scope who has no variant of their own, so creating one requires `schemas:u` as well as `schemas:c`; a variant owned only by a `userId` requires only `schemas:c`. A variant of a public record type also requires the public-publish capability, because it publishes its records.
 </dd>
 </dl>
 </dd>
@@ -11419,7 +13006,7 @@ client.schemas.create_schema(
 <dl>
 <dd>
 
-**upsert:** `typing.Optional[bool]` — When `true`, if a schema with the same `typeName` already exists it is reconciled to the submitted shape (additive fields, lookups, renderHints, and `active` are applied) instead of being returned unchanged; `typeName` and migration-locked lookup attributes (`rangeEnabled`/`sortBy`/`sensitive`) cannot be changed and a request to do so is rejected. A re-applied upsert whose declared shape is unchanged is a no-op (no schema-version bump). Defaults to `false`. Requires the `schemas:u` scope.
+**upsert:** `typing.Optional[bool]` — When `true`, if a schema with the same `typeName` already exists it is reconciled to the submitted shape under the same rules as `PUT /v1/schemas/{id}` (what you omit is kept, and a supplied `fields`, `lookupFields`, `renderHints` or `capabilities` replaces the stored one whole) instead of being returned unchanged; `typeName` and migration-locked lookup attributes (`rangeEnabled`/`sortBy`/`sensitive`) cannot be changed and a request to do so is rejected. A re-applied upsert whose declared shape is unchanged is a no-op (no schema-version bump). Defaults to `false`. Requires the `schemas:u` scope.
     
 </dd>
 </dl>
@@ -11603,7 +13190,7 @@ client.schemas.update_schema(
 <dl>
 <dd>
 
-Permanently deletes a record schema. The request is refused with 409 if records of this type still exist — delete those records first, since every record must reference a live schema. The same applies to documents bound to this schema (for a schema declaring the `document` surface) — delete those documents first. A lineage base (a schema other schemas declare `basedOn`) also cannot be deleted while any such variant still exists — delete the variant schema(s) first. It is likewise refused while any trigger rule fires off this schema — delete those trigger rules first — and, for a schema declaring the `user` or `entity` surface, while any user or entity bound to it still exists. Requires the `schemas:d` scope.
+Permanently deletes a record schema. The request is refused with 409 if records of this type still exist — delete those records first, since every record must reference a live schema. A customization (`basedOn` with an owner) is refused only while records bound to it exist; in a type with more than 10,000 records the check cannot finish, and it then counts as in use. The same applies to documents bound to this schema (for a schema declaring the `document` surface) — delete those documents first. A lineage base (a schema other schemas declare `basedOn`) also cannot be deleted while any such variant still exists — delete the variant schema(s) first. It is likewise refused while any trigger rule fires off this schema — delete those trigger rules first — and, for a schema declaring the `user` or `entity` surface, while any user or entity bound to it still exists. Requires the `schemas:d` scope.
 </dd>
 </dl>
 </dd>
@@ -11644,6 +13231,246 @@ client.schemas.delete_schema(
 <dd>
 
 **id:** `str` — The id of the schema to delete.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.schemas.<a href="src/vectros/schemas/client.py">get_backfill</a>(...) -> SchemaBackfill</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+The latest backfill or dry run of this schema, and its progress. `status` is absent when none has run. Requires the `schemas:r` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.schemas.get_backfill(
+    id="6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The id of the schema.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.schemas.<a href="src/vectros/schemas/client.py">backfill</a>(...) -> SchemaBackfill</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. Each record changed is charged once (see Pricing), within your monthly credit limit. Checking records is free today; a later release may charge for it. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.schemas.backfill(
+    id="6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The id of the schema.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**dry_run:** `typing.Optional[bool]` — `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation. The price leaves out the charge for text over 2 KB. Checking records is free today; a later release may charge for it. Default `false`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**kinds:** `typing.Optional[typing.List[SchemaBackfillRequestKindsItem]]` — Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**webhooks:** `typing.Optional[bool]` — `true` to send a `record.indexed` webhook for each record the backfill indexes, to the subscriptions that receive that event. Each delivery attempt is charged at the usual webhook price. Default `false`: a backfill sends no webhooks, and fires no triggers.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.schemas.<a href="src/vectros/schemas/client.py">stop_backfill</a>(...) -> SchemaBackfill</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Run a new backfill to continue: records already done are not changed again. Requires the `schemas:u` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.schemas.stop_backfill(
+    id="6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The id of the schema.
     
 </dd>
 </dl>
@@ -11900,17 +13727,17 @@ client.schemas.get_schema_versions(
 <dl>
 <dd>
 
-Runs a script you previously pushed to `POST /v1/scripts`, under your own credential, and returns what it returned. Every write the script makes is buffered and committed as ONE transaction after the script finishes: either all of them land or none do, and the response is sent only after they have committed — so everything in `result` is committed state or the script's own computation over it. On any failure the body is the standard error envelope and nothing the script staged is committed: its rows are written only when the transaction commits, and a document body or a large payload is DECIDED at that point and WRITTEN to storage only after the commit, so an aborted execution leaves nothing behind. The one residual sits after a successful commit, outside this response: if storing a body fails then, the row exists and the body may not — so a `200` guarantees the rows, and a document's text should be read before it is relied on. Because the writes are one transaction, an entity's `externalId` cannot be freed (by a delete or by changing it) and given to another entity in the same run; the run fails with a `400` saying so. Free it in one run and reuse it in the next.
+Runs a script you previously pushed to `POST /v1/scripts`, under your own credential, and returns what it returned. Every write the script makes is buffered and committed as ONE transaction after the script finishes: either all of them land or none do, and the response is sent only after they have committed — so everything in `result` is committed state or the script's own computation over it. On any failure the body is the standard error envelope and, except for `EXECUTION_OUTCOME_UNKNOWN`, nothing the script staged is committed: its rows are written only when the transaction commits, and a document body or a large payload is DECIDED at that point and WRITTEN to storage only after the commit, so an aborted execution leaves nothing behind. The one residual sits after a successful commit, outside this response: if storing a body fails then, the row exists and the body may not — so a `200` guarantees the rows, and a document's text should be read before it is relied on. Because the writes are one transaction, an entity's `externalId` cannot be freed (by a delete or by changing it) and given to another entity in the same run; the run fails with a `400` saying so. Free it in one run and reuse it in the next.
 
 **Permission.** Requires the `scripts:x` scope — the permission to *execute* — separate from the `scripts:c` permission to push scripts. Bare `scripts:x` grants every script in the context; `scripts:x:<name>` grants exactly that script name, every version of it. Execution discloses no source, so `scripts:r` is not needed. Inside the script, every read and write is enforced by your credential's data scopes exactly as the equivalent REST call would be — `scripts:x` alone can read and write nothing.
 
 **Input.** Your script sees `input.event` (the literal `"execute"`), `input.userId` (your credential's user id, or null), and `input.params` (the `input` object you sent, verbatim). That is the same `input` grammar a trigger rule uses, so one script can serve both by branching on `input.event`. When the script version declares an `inputSchema`, your `input` is checked against it before anything runs (a `400` naming every problem, the same words a script tool's call gets) and an optional member sent as null is removed; a version without one gets `params` unvalidated, and a script that needs a shape checks for it and throws. The script's `declaredInputContract` is documentation for readers and is not enforced.
 
-**Budget.** Seconds of useful work: the script has 15 s of wall clock (never more than 16) and a bounded number of statements and host calls; a runaway script is stopped early with `RESOURCE_LIMIT_EXCEEDED`. The transaction is bounded by the number of underlying storage rows it writes — 100 rows after merging — rather than by the number of entities: creating a folder costs 4 rows; creating a plain text document or a record costs 1 row plus one per range-indexed lookup field plus one per `reference` field, plus one for an `externalId` and one per value of a `unique` lookup field. So "create a folder and file N documents" holds up to 96 plain documents, 48 with one range field or one reference, 32 with both, and 48 plain documents that each carry an `externalId`; if a script exceeds the limit the error says so (`WRITE_BUFFER_CAP_EXCEEDED`, with `total` and `limit`) and nothing is committed. This request takes the write-path limits (burst, credit ceiling, principal quota) once, before the script runs — there is no free-read allowance here, so an account over its credit ceiling is refused even for a read-only script. Reads the script performs are metered as reads, writes as writes, and execution time beyond what those operations include is charged as script execution time (see `GET /v1/usage`).
+**Budget.** Seconds of useful work: the script has up to 25 s of wall clock and a bounded number of statements and host calls; a runaway script is stopped early with `RESOURCE_LIMIT_EXCEEDED`. The transaction is bounded by the number of underlying storage rows it writes — 100 rows after merging — rather than by the number of entities: creating a folder costs 4 rows; creating a plain text document or a record costs 1 row plus one per range-indexed lookup field and per lookup past the first 7 (`allowOverflow`), plus one for an `externalId` and one per value of a `unique` lookup field. So "create a folder and file N documents" holds up to 96 plain documents, 48 with one range field, 32 with two, and 48 plain documents that each carry an `externalId`; if a script exceeds the limit the error says so (`WRITE_BUFFER_CAP_EXCEEDED`, with `total` and `limit`) and nothing is committed. This request takes the write-path limits (burst, credit ceiling, principal quota) once, before the script runs — there is no free-read allowance here, so an account over its credit ceiling is refused even for a read-only script. Reads the script performs are metered as reads, writes as writes, and execution time beyond what those operations include is charged as script execution time (see `GET /v1/usage`).
 
 **Reads inside the script.** A `get` sees the script's own staged writes. A list, query or lookup never shows a row the script has deleted, shows a row it re-saved with the updated content, and does not show a row it created — you hold that row's id from `create()`. A `get`, list, query or lookup can trail a write another request just committed by a moment, unless it is a `records.get(id, { consistent: true })`; an `update` reads the item it changes with a consistent read (or this execution's own pending write to it).
 
-**Retries.** Send an optional `Idempotency-Key` header (1–128 characters of letters, digits, `.`, `_`, `:` or `-`) to make a retry safe: a request repeated under the same key within 24 hours receives the same response as the first attempt without executing again — when that first attempt SUCCEEDED (a duplicate still in flight is refused with `409 IDEMPOTENCY_IN_PROGRESS`; the same key on a different request is refused with `422 IDEMPOTENCY_KEY_REUSED`). A first attempt that FAILED with any other status is not remembered: the same key is free to try again, so a retry after a `400` or a `429` executes. If an execution's outcome cannot be determined — the script did not finish inside the budget while its writes may have committed — the response is `500 EXECUTION_OUTCOME_UNKNOWN` carrying `execution.id`, and a keyed retry receives that same answer: inspect what the script would have written, then use a NEW key for a new attempt. When a key is present the serialised `result` is capped at 16 KB instead of 256 KB. Without a key, a lost response cannot be distinguished from a failed one; re-read before retrying.
+**Retries.** Send an optional `Idempotency-Key` header (1–128 characters of letters, digits, `.`, `_`, `:` or `-`) to make a retry safe: a request repeated under the same key within 24 hours receives the same response as the first attempt without executing again — when that first attempt SUCCEEDED (a duplicate still in flight is refused with `409 IDEMPOTENCY_IN_PROGRESS`; the same key on a different request is refused with `422 IDEMPOTENCY_KEY_REUSED`). A first attempt that FAILED with any other status is not remembered: the same key is free to try again, so a retry after a `400` or a `429` executes. In the rare case the platform cannot record the response (a fault on our side right after the execution), a retry executes again. If an execution's outcome cannot be determined — the script did not finish inside the budget, or a fault occurred during or after the commit, while its writes may have committed — the response is `500 EXECUTION_OUTCOME_UNKNOWN` carrying `execution.id`, and a keyed retry receives that same answer: inspect what the script would have written, then use a NEW key for a new attempt. When a key is present the serialised `result` is capped at 16 KB instead of 256 KB. Without a key, a lost response cannot be distinguished from a failed one; re-read before retrying.
 </dd>
 </dl>
 </dd>
@@ -11990,7 +13817,7 @@ client.scripts.execute_script(
 </dl>
 </details>
 
-<details><summary><code>client.scripts.<a href="src/vectros/scripts/client.py">list_scripts</a>(...) -> ListScriptsResponse</code></summary>
+<details><summary><code>client.scripts.<a href="src/vectros/scripts/client.py">list_scripts</a>(...) -> ScriptPage</code></summary>
 <dl>
 <dd>
 
@@ -12002,7 +13829,7 @@ client.scripts.execute_script(
 <dl>
 <dd>
 
-Returns a paginated list of your scripts. Pass `name` to list every version of one script name (oldest first); omit it for a flat list across every name in your account (newest first). Results are returned as a `{data, nextCursor}` envelope — pass `nextCursor` as `startFrom` to fetch the next page. Requires the `scripts:r` scope. **Each row's `source` is omitted by default** (`sourceOmitted: true`) — scripts are immutable per version, so a name's version history can otherwise carry every version's complete source in one response. Pass `?includeSource=true` to get it back inline, or fetch one version's full source with a by-id GET. **`?name=<n>&latest=true`** answers "what is the current version of this name" in one bounded call — a single `ScriptResponse` object (not a page), instead of draining every page of the name's version history to find the newest yourself.
+Returns a paginated list of your scripts. Pass `name` to list every version of one script name (oldest first); omit it for a flat list across every name in your account (newest first). Results are returned as a `{data, nextCursor}` envelope — pass `nextCursor` as `startFrom` to fetch the next page. Requires the `scripts:r` scope. **Each row's `source` is omitted by default** (`sourceOmitted: true`) — scripts are immutable per version, so a name's version history can otherwise carry every version's complete source in one response. Pass `?includeSource=true` to get it back inline, or fetch one version's full source with a by-id GET. To get only the newest version of a name, use `GET /v1/scripts/latest`.
 </dd>
 </dl>
 </dd>
@@ -12043,7 +13870,7 @@ client.scripts.list_scripts(
 <dl>
 <dd>
 
-**name:** `typing.Optional[str]` — List every version of this script name (oldest first), instead of a flat cross-name list. Required when `latest=true`.
+**name:** `typing.Optional[str]` — List every version of this script name (oldest first), instead of a flat cross-name list.
     
 </dd>
 </dl>
@@ -12051,7 +13878,7 @@ client.scripts.list_scripts(
 <dl>
 <dd>
 
-**start_from:** `typing.Optional[str]` — Pagination cursor. Pass the `nextCursor` returned by the previous page to fetch the next page; omit it for the first page. The cursor is **opaque** — echo it back unchanged. Ignored when `latest=true`.
+**start_from:** `typing.Optional[str]` — Pagination cursor. Pass the `nextCursor` returned by the previous page to fetch the next page; omit it for the first page. The cursor is **opaque** — echo it back unchanged.
     
 </dd>
 </dl>
@@ -12059,7 +13886,7 @@ client.scripts.list_scripts(
 <dl>
 <dd>
 
-**limit:** `typing.Optional[int]` — Maximum number of scripts to return per page. Must be between 1 and 100; defaults to 20. Ignored when `latest=true`.
+**limit:** `typing.Optional[int]` — Maximum number of scripts to return per page. Must be between 1 and 100; defaults to 20.
     
 </dd>
 </dl>
@@ -12067,15 +13894,7 @@ client.scripts.list_scripts(
 <dl>
 <dd>
 
-**include_source:** `typing.Optional[bool]` — Include each row's full `source` inline instead of the default omitted projection. Costs the same per-row weight a by-id GET pays; at `limit=100` on large scripts this can approach the response-payload ceiling (the reason the default changed). Defaults to false.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**latest:** `typing.Optional[bool]` — Instead of a page, return a single `ScriptResponse`: the current newest version of `name` (required alongside this). One bounded read (`GET`-by-id-equivalent cost) instead of draining every page of the name's version history to compute the max version yourself. Defaults to false.
+**include_source:** `typing.Optional[bool]` — Include each row's full `source` inline instead of the default omitted projection. Costs the same per-row weight a by-id GET pays; at `limit=100` on large scripts this can approach the response-payload ceiling. Defaults to false.
     
 </dd>
 </dl>
@@ -12107,7 +13926,7 @@ client.scripts.list_scripts(
 <dl>
 <dd>
 
-Stores a new version of a script object. Every POST creates a genuinely new version — this is NOT idempotent-by-name: pushing `name` again always creates a new row with `scriptVersion` auto-incremented (the first version pushed for a name is 1). `source` is stored as-is: nothing parses or validates it at push time. A version runs when a trigger rule references it (`POST /v1/triggers`) or when `POST /v1/scripts/execute` names it. `provisionedBy` MAY BE SET ON ABSENT, NEVER CHANGED, evaluated against the CURRENT LATEST version of this `name` at push time: if the latest version has no marker recorded, this push may set any value; if the latest version already has one, an omitted value inherits it forward and a DIFFERENT value is refused — a live comparison against whichever version is newest at push time, not a value fixed for the name's whole history. Pushing onto an EXISTING name with no `provisionedBy` recorded on its current latest version additionally requires that you were the caller who pushed that latest version — a name carrying a `provisionedBy` marker is exempt from this check (proving you can supply or inherit the matching marker is itself the ownership proof there). Requires the `scripts:c` scope.
+Stores a new version of a script object. Every POST creates a genuinely new version — this is NOT idempotent-by-name: pushing `name` again always creates a new row with `scriptVersion` auto-incremented (the first version pushed for a name is 1). `source` is stored as-is: nothing parses or validates it at push time. A version runs when a trigger rule references it (`POST /v1/triggers`) or when `POST /v1/scripts/execute` names it. `provisionedBy` MAY BE SET ON ABSENT, NEVER CHANGED, evaluated against the CURRENT LATEST version of this `name` at push time: if the latest version has no marker recorded, this push may set any value; if the latest version already has one, an omitted value inherits it forward and a DIFFERENT value is refused — a live comparison against whichever version is newest at push time, not a value fixed for the name's whole history. Pushing onto an EXISTING name with no `provisionedBy` recorded on its current latest version additionally requires that you were the caller who pushed that latest version: the same user for a key or token bound to a user, otherwise the same API key (a token bound to no user counts as the key it was minted with). Your account's root key may push onto any name. A latest version that recorded no caller may be pushed onto by any caller holding `scripts:c`. A name carrying a `provisionedBy` marker is exempt from this check (proving you can supply or inherit the matching marker is itself the ownership proof there). Requires the `scripts:c` scope.
 </dd>
 </dl>
 </dd>
@@ -12394,6 +14213,86 @@ client.scripts.delete_script(
 </dl>
 </details>
 
+<details><summary><code>client.scripts.<a href="src/vectros/scripts/client.py">get_latest_script</a>(...) -> ScriptResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Retrieves the newest version of the script named `name`. `source` is omitted by default (`sourceOmitted: true`), as in the list; pass `?includeSource=true` to include it. Requires the `scripts:r` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.scripts.get_latest_script(
+    name="notify-assignee",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**name:** `str` — The name of the script.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**include_source:** `typing.Optional[bool]` — Include the full `source` instead of omitting it. Defaults to false.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 ## Search
 <details><summary><code>client.search.<a href="src/vectros/search/client.py">content</a>(...) -> SearchResponse</code></summary>
 <dl>
@@ -12445,7 +14344,7 @@ client.search.content()
 <dl>
 <dd>
 
-**query:** `typing.Optional[str]` — The search query, expressed in natural language or as keywords. Required, unless `filters` holds at least one filter or `sortBy` names a field. With no query: a `$near` filter returns the matches within the radius, nearest first; a `sortBy` field returns the matches of the filters in that field's order; any other filter returns its matches in a fixed order, the same on every page. A filter has to narrow the results to count: an empty value (`""`, a blank string or `[]`) narrows nothing, and a filter on `context_id` or `tenant_id` does not count either, because every search already applies those. If no filter counts, the request fails with `400`. A search with no query is billed as a `TEXT` search whatever `mode` says. When more than 2,000 index entries match, the response carries `incompleteResults: true`.
+**query:** `typing.Optional[str]` — The search query, expressed in natural language or as keywords. Required, unless `filters` holds at least one filter or `sortBy` names a field. With no query: a `$near` filter returns the matches within the radius, nearest first; a `sortBy` field returns the matches of the filters in that field's order; any other filter returns its matches in a fixed order, the same on every page. A filter has to narrow the results to count: an empty value (`""` or a blank string) narrows nothing, and an empty list, or a filter on `context_id` or `tenant_id`, is refused. If no filter counts, the request fails with `400`. A search with no query is billed as a `TEXT` search whatever `mode` says. When more than 2,000 index entries match, the response carries `incompleteResults: true`.
     
 </dd>
 </dl>
@@ -12501,7 +14400,7 @@ client.search.content()
 <dl>
 <dd>
 
-**filters:** `typing.Optional[typing.Dict[str, FilterValue]]` — Field-level filters applied to your document and record metadata. Each key is a field name, and top-level keys are AND-combined. Each value is one of: a scalar (string, number, or boolean) for an exact match; an array of scalars to match any one of them; or an operator map for ranges, negation, and membership. The supported operators are a closed set: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte` (each takes a scalar) and `$in`, `$nin` (each takes an array of scalars). Operators within one map are AND-combined, so `{"price":{"$gte":100,"$lte":500}}` expresses a closed range; `$in` and `$nin` may not be combined with other operators. Numbers and booleans are matched by type, so the field must have been ingested under a typed schema; dates may be sent as ISO 8601 strings or epoch milliseconds. Unknown operators, non-scalar operands, and malformed field names are rejected with a 400, and so is a string bound of `$gt`, `$gte`, `$lt` or `$lte` that is empty or blank, holds a `*`, a control character such as a line break, or whitespace other than a plain space, or is the word `TO` in any case. A field of type `geo` takes the `$near` operator: `{"location":{"$near":{"lat":47.6062,"lon":-122.3321,"radiusMeters":5000}}}` keeps only content whose location is within `radiusMeters` (1 to 2,000,000) of the point, measured as great-circle distance on a sphere, inclusive. `$near` must be the only operator in its map, and at most one `$near` is allowed per request. Each result then carries `distanceMeters`. With a query and no `sortBy`, results keep their relevance order. Without `typeName`, a `$near` on a field that is not of type `geo` matches nothing: the result is empty, not an error. With `typeName`, a `$near` on a field that no schema of that type declares as `geo` is a `400`. This check does not apply to a key that reaches every app context: that key gets an empty result. In place of `lat` and `lon`, `$near` may name an `address` (a string of up to 200 characters): it is looked up to a point, the search runs from that point, and the response carries it as `resolvedNear`. An address needs a `typeName`, and the field must be a `geo` field of that type, for every key; otherwise the search is a `400`, and nothing is looked up. A lookup of an address this app context has not looked up recently costs 1 credit, whether or not a location is found. Searching near an address is not included on the Free plan, and needs the current version of the Geocoding waiver; until a tenant has signed it, the search is a `400` `GEOCODING_WAIVER_V2_REQUIRED`. A semantic or hybrid search can send at most 100 filter conditions to the search index (each value of a list or `$in` is one, and a range is up to two, or up to four when it can match a number, date or instant array); past that it is a `400` `SEARCH_FILTER_TOO_LARGE`.
+**filters:** `typing.Optional[typing.Dict[str, FilterValue]]` — Field-level filters applied to your document and record metadata. Each key is a field name, and top-level keys are AND-combined. Each value is one of: a scalar (string, number, or boolean) for an exact match; an array of scalars to match any one of them; or an operator map for ranges, negation, and membership. The supported operators are a closed set: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte` (each takes a scalar) and `$in`, `$nin` (each takes an array of scalars). Operators within one map are AND-combined, so `{"price":{"$gte":100,"$lte":500}}` expresses a closed range; `$in` and `$nin` may not be combined with other operators. Numbers and booleans are matched by type, so the field must have been ingested under a typed schema; dates may be sent as ISO 8601 strings or epoch milliseconds. Unknown operators, non-scalar operands, and malformed field names are rejected with a 400, and so is a string bound of `$gt`, `$gte`, `$lt` or `$lte` that is empty, is the word `TO` in any case, or holds anything but letters, digits and `_ . : + - / @ , # & % =`. A field of type `geo` takes the `$near` operator: `{"location":{"$near":{"lat":47.6062,"lon":-122.3321,"radiusMeters":5000}}}` keeps only content whose location is within `radiusMeters` (1 to 2,000,000) of the point, measured as great-circle distance on a sphere, inclusive. `$near` must be the only operator in its map, and at most one `$near` is allowed per request. Each result then carries `distanceMeters`. With a query and no `sortBy`, results keep their relevance order. Without `typeName`, a `$near` on a field that is not of type `geo` matches nothing: the result is empty, not an error. With `typeName`, a `$near` on a field that no schema of that type declares as `geo` is a `400`. This check does not apply to a key that reaches every app context: that key gets an empty result. In place of `lat` and `lon`, `$near` may name an `address` (a string of up to 200 characters): it is looked up to a point, the search runs from that point, and the response carries it as `resolvedNear`. An address needs a `typeName`, and the field must be a `geo` field of that type, for every key; otherwise the search is a `400`, and nothing is looked up. A lookup of an address this app context has not looked up recently costs 1 credit, whether or not a location is found. Searching near an address is not included on the Free plan, and needs the current version of the Geocoding waiver; until a tenant has signed it, the search is a `400` `GEOCODING_WAIVER_V2_REQUIRED`. A semantic or hybrid search can send at most 100 filter conditions to the search index (each value of a list or `$in` is one, and a range is up to two, or up to four when it can match a number, date or instant array); past that it is a `400` `SEARCH_FILTER_TOO_LARGE`. A filter on `context_id` or `tenant_id` is a `400`: a search covers what the credential can read.
     
 </dd>
 </dl>
@@ -12509,7 +14408,7 @@ client.search.content()
 <dl>
 <dd>
 
-**text_mode:** `typing.Optional[SearchRequestTextMode]` — How query terms are matched by the keyword engine when the mode is TEXT or HYBRID. OR matches content containing any query term (broadest recall). AND requires every term to be present (higher precision). In OR and AND, common English words are left out of the query by default (see `stopwords`). PHRASE requires the terms to appear as a contiguous sequence. COMPLEX enables the full query syntax, including boolean operators, field-scoped queries, and range filters. When omitted, defaults to PHRASE (with a slop of 3) in HYBRID mode and OR in TEXT mode.
+**text_mode:** `typing.Optional[SearchRequestTextMode]` — How query terms are matched by the keyword engine when the mode is TEXT or HYBRID. OR matches content containing any query term (broadest recall). AND requires every term to be present (higher precision). In OR and AND, common English words are left out of the query by default (see `stopwords`). PHRASE requires the terms to appear as a contiguous sequence. COMPLEX accepts boolean operators (AND, OR, NOT), grouping with parentheses and quoted phrases; field-scoped clauses, range syntax, the escape character, `<` or `>` before a word outside quotes, a `/` outside quotes other than inside a word such as `and/or`, a single quote other than an apostrophe inside a word or around a phrase without parentheses or double quotes, unbalanced parentheses or quotes, parentheses nested more than 10 levels deep, NOT directly before another NOT, a space between `+` or `-` and `*`, and a query that cannot be read (for example one that ends in AND) are rejected with a 400. When omitted, defaults to PHRASE (with a slop of 3) in HYBRID mode and OR in TEXT mode. A keyword query holds at most 64 different words, and outside PHRASE at most 64 different joined words, such as node.js or a quoted phrase. A PHRASE or COMPLEX query holds at most 256 words, repeats included, and so do the different joined words of any other query together. Above a limit, a TEXT search is a `400` `SEARCH_TOO_MANY_WORDS`, and so is a HYBRID search that sets AND, PHRASE or COMPLEX. A HYBRID search in OR, or without a `textMode`, accepts a longer query: the semantic part uses all of it and the keyword part its beginning, up to these limits.
     
 </dd>
 </dl>
@@ -12752,7 +14651,7 @@ client.public.get_public_record(
 <dl>
 <dd>
 
-Lists the public records of a type, anonymously, by one lookup field: send the field's name as a query parameter and the value to list by as its value (for example `city=Lisbon`). The field must be a lookup field the type declares; its name is not a fixed parameter of this operation. For a type published by a field's value, list by that field and a published value. A type published as a projection can also be listed by another lookup field it publishes, and lists only its published records; a field it does not publish returns the same 404 as a type with no public records. Send a publishable app key as the `k` query parameter. A page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `cursor`, until it is null. On a `projection` type listed by a lookup field, a page can come back shorter than `limit` only because of a record that is no longer public, never because of one that was not published.
+Lists the public records of a type, anonymously, by one lookup field: send the field's name as a query parameter and the value to list by as its value (for example `city=Lisbon`). The field must be a lookup field the type declares; its name is not a fixed parameter of this operation. Parameters added in later releases will have names that start with `vectros`, which a new field cannot have. For a type published by a field's value, list by that field and a published value. A type published as a projection can also be listed by another lookup field it publishes, and lists only its published records; a field it does not publish returns the same 404 as a type with no public records. Send a publishable app key as the `k` query parameter. A page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `cursor`, until it is null. On a `projection` type listed by a lookup field, a page can come back shorter than `limit` only because of a record that is no longer public, never because of one that was not published.
 </dd>
 </dl>
 </dd>
@@ -12849,7 +14748,7 @@ client.public.list_public_records(
 <dl>
 <dd>
 
-Searches the public records of one type, anonymously. Send a publishable app key as the `k` query parameter; no other credential is accepted. The type must offer public search in the requested `mode`, and only published records are returned, with their public fields only. A `q` matches any of its words by default; to match every word or the words as a phrase, send `textMode=and` or `textMode=phrase`. Common English words such as `and` and `the` are left out of an `or` or `and` match unless `stopwords=none`. In a `text` search the words also match other forms (`invoice` finds `invoices`, `cafe` finds `café`) unless the type indexes without stemming; a `hybrid` search matches them as written. To filter by a field the type marks filterable, send it as `filter.<field>` (for example `filter.city=Lisbon`), once per field, with a value of at most 128 characters; on a `date` field the value is a calendar day `YYYY-MM-DD` in UTC and matches that whole day. On an `instant` field the value is a moment in UTC to the millisecond, `YYYY-MM-DDTHH:MM:SS.sssZ` (for example `2026-11-20T09:30:00.000Z`), and matches that exact moment. On an `array` field an exact filter matches a record when any element matches, an element of a `date` array as a calendar day; a set matches the same way on an array of `string`, `number` or `instant` elements; a range on an `array` field is refused. To filter a filterable `number`, `date` or `instant` field by a range, send `filter.<field>.from` and/or `filter.<field>.to` instead (both inclusive; either alone is open on the other side): a number as a plain decimal in its shortest form (no leading or trailing zero, no plus sign, no `-0`, no exponent), at most 15 digits before and after the point (for example `filter.price.from=10&filter.price.to=20.5`), a date as a calendar day `YYYY-MM-DD` in UTC (for example `filter.day.from=2026-01-01&filter.day.to=2026-01-31`, which includes the whole of January 31), an instant as a moment in that one spelling (for example `filter.startsAt.from=2026-11-20T00:00:00.000Z&filter.startsAt.to=2026-11-20T23:59:59.999Z`, which matches the whole of 20 November: both bounds are inclusive, and a moment cannot be finer than a millisecond). For a bound that leaves its own value out, send `filter.<field>.gt` in place of `.from` or `filter.<field>.lt` in place of `.to`, in the same spelling (for example `filter.price.gt=10&filter.price.lt=20`); on a `date` field `.gt` starts the day after its day and `.lt` ends the day before. A field takes one lower and one upper bound, and a range with no value between its bounds is refused. A filterable `string` or `enum` field takes a range too, in `text` search only (`mode=text`, or left out on a type whose first offered mode is `text`; refused in `semantic` and `hybrid` search): its values are compared character by character, by Unicode code point, so upper case comes before lower case (for example `filter.postcode.from=LS1&filter.postcode.lt=LS3`). A string-range bound is 1 to 128 characters and may contain letters and digits of any alphabet, `_`, `.` and `-` (not first), and is not `AND`, `OR`, `NOT` or `TO` (`to` in any case); a value with spaces or other characters cannot be used as a bound, and nor can one that reads as a number (`10000`, a zero-padded code such as `02134`, `1e5`, `inf`, `infinity` or `nan` in any case), a date (`YYYY-MM-DD`), an IPv4 address (`10.0.0.1`) or `true`/`false`, since a string range compares text only. Bounds are compared in their composed Unicode form (NFC). To match any of several values of a filterable string, enum, number or instant field, send `filter.<field>.in` with 1 to 25 comma-separated values, each at most 128 characters and without a comma, unique and in ascending order (by value when every value is a plain decimal in that shortest form, otherwise in character-code order: `9,010` is in character order, so it is sent `010,9`; for example `filter.city.in=Leeds,York` or `filter.zip.in=9,10`). To leave out the records with a value, send `filter.<field>.ne` with one value, written as for `filter.<field>` (a number in the shortest form a range bound takes), on a filterable string, enum, number, instant or boolean field (for example `filter.city.ne=Leeds`); to leave out the records with any of several values, send `filter.<field>.nin`, written as `filter.<field>.in` is, on a filterable string, enum, number or instant field (for example `filter.city.nin=Leeds,York`); one value may be sent either way. A record with no value for the field is kept by both. Neither applies to a `date` field (a day is a range: use `filter.<field>.from` and `filter.<field>.to`) or an `array` field. At most five fields can have a range, a set or an exclusion, and a field takes only one of `filter.<field>`, a range, `.in`, `.ne` or `.nin`, except a range with `.ne` (for example `filter.price.from=10&filter.price.to=20&filter.price.ne=15`). A search sends at most 100 filter values in all: each exact filter, range bound and `.ne` counts as one, and so does each value of a `.in` or `.nin` set. In a `semantic` or `hybrid` search fewer may fit, because some filters take more than one condition there (a `400` says so); none of them except `filter.<field>` applies to the field a `record`-mode public view publishes by (`publishWhen.field`). There is no total count: page with `offset` while `hasMore` is true. To list the records that match your filters without searching for text, leave out `q` and send at least one filter or a `publishedAfter`/`publishedBefore` bound. While at most 2,000 index entries match, the results come in a fixed order, the same on every page. If more match, or a search limit stops it, the page carries `incompleteResults: true`. It is billed as one text search and uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. `mode` must be left out or be `text`, and the type must offer `text`. Search, with or without `q`, reaches at most the first 240 results of a request; to read every published record of a type, use its public list (by a lookup field; on a type that publishes by a field, by that field, once per published value), which pages with a cursor. To put the results in the order of a field, send `sortBy` with the id of a filterable `number`, `date` or `instant` field of the type, one of the fields its public view publishes, and optionally `order`: `asc` (the default) or `desc`. Records without a value for the field come last in either direction. With no `q`, records with the same value come in the same order on every page. With a `q`, they are ordered by relevance. For example, `filter.startsAt.from=2026-11-20T09:00:00.000Z&sortBy=startsAt` lists the records that start from that moment, soonest first. `q` is optional with `sortBy`. With `sortBy`, `mode` must be left out or be `text`, and the type must offer `text`. An ordered search is billed as one text search. It uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. It puts at most 2,000 matching index entries in order. With a `q`, these are the most relevant. If more match, or a search limit stops it, the page carries `incompleteResults: true`. Records that belong on the page may then be missing. `sortBy` cannot be sent with `near.lat`, `near.lon` and `near.radius`. In JavaScript, `new Date().toISOString()` gives a moment in this spelling, and `new Date('2026-11-20T00:00:00.000Z').toISOString()` is the first moment of 20 November UTC; the last is `2026-11-20T23:59:59.999Z`. If the type sets `publicView.cacheSeconds` above 0, the edge cache keeps the answer to an identical search for up to that long. A page flagged `incompleteResults` that has no results, or that a search limit cut short, is not cached. A bound that changes on every request, such as the current millisecond, makes every search different, so it never hits the cache. Round such a bound, for example to the start of the hour. To search near a place, send `near.lat`, `near.lon` and `near.radius` together, on a type that publishes one location field: with no `q`, the type's published records within the radius are returned nearest first. It is billed as one text search. A flagged page with no results is not billed. The type must offer `text`. With a `q`, the radius filters the results, which keep their usual order. Each result then carries `distanceMeters`. To also keep the records that have no location, send `unlocated=include` with a `q`: they keep their place in the usual order and carry no `distanceMeters`. The centre is rounded to 3 decimal places (about 110 m) and the radius up to the next of 1, 2, 5, 10, 25, 50, 100 or 200 km. Location search is not available on the Free plan, and needs the Geocoding waiver, signed for the tenant by an owner of the account in the developer portal.
+Searches the public records of one type, anonymously. Send a publishable app key as the `k` query parameter; no other credential is accepted. The type must offer public search in the requested `mode`, and only published records are returned, with their public fields only. A `q` matches any of its words by default; to match every word or the words as a phrase, send `textMode=and` or `textMode=phrase`. Common English words such as `and` and `the` are left out of an `or` or `and` match unless `stopwords=none`. In a `text` search the words also match other forms (`invoice` finds `invoices`, `cafe` finds `café`) unless the type indexes without stemming or `stemming=false`; a `hybrid` search matches them as written unless `stemming=true`. To filter by a field the type marks filterable, send it as `filter.<field>` (for example `filter.city=Lisbon`), once per field, with a value of at most 128 characters; on a `date` field the value is a calendar day `YYYY-MM-DD` in UTC and matches that whole day. On an `instant` field the value is a moment in UTC to the millisecond, `YYYY-MM-DDTHH:MM:SS.sssZ` (for example `2026-11-20T09:30:00.000Z`), and matches that exact moment. On an `array` field an exact filter matches a record when any element matches, an element of a `date` array as a calendar day; a set matches the same way on an array of `string`, `number` or `instant` elements; a range on an `array` field is refused. To filter a filterable `number`, `date` or `instant` field by a range, send `filter.<field>.from` and/or `filter.<field>.to` instead (both inclusive; either alone is open on the other side): a number as a plain decimal in its shortest form (no leading or trailing zero, no plus sign, no `-0`, no exponent), at most 15 digits before and after the point (for example `filter.price.from=10&filter.price.to=20.5`), a date as a calendar day `YYYY-MM-DD` in UTC (for example `filter.day.from=2026-01-01&filter.day.to=2026-01-31`, which includes the whole of January 31), an instant as a moment in that one spelling (for example `filter.startsAt.from=2026-11-20T00:00:00.000Z&filter.startsAt.to=2026-11-20T23:59:59.999Z`, which matches the whole of 20 November: both bounds are inclusive, and a moment cannot be finer than a millisecond). For a bound that leaves its own value out, send `filter.<field>.gt` in place of `.from` or `filter.<field>.lt` in place of `.to`, in the same spelling (for example `filter.price.gt=10&filter.price.lt=20`); on a `date` field `.gt` starts the day after its day and `.lt` ends the day before. A field takes one lower and one upper bound, and a range with no value between its bounds is refused. A filterable `string` or `enum` field takes a range too, in `text` search only (`mode=text`, or left out on a type whose first offered mode is `text`; refused in `semantic` and `hybrid` search): its values are compared character by character, by Unicode code point, so upper case comes before lower case (for example `filter.postcode.from=LS1&filter.postcode.lt=LS3`). A string-range bound is 1 to 128 characters and may contain letters and digits of any alphabet, `_`, `.` and `-` (not first), and is not `AND`, `OR`, `NOT` or `TO` (`to` in any case); a value with spaces or other characters cannot be used as a bound, and nor can one that reads as a number (`10000`, a zero-padded code such as `02134`, `1e5`, `inf`, `infinity` or `nan` in any case), a date (`YYYY-MM-DD`), an IPv4 address (`10.0.0.1`) or `true`/`false`, since a string range compares text only. Bounds are compared in their composed Unicode form (NFC). To match any of several values of a filterable string, enum, number or instant field, send `filter.<field>.in` with 1 to 25 comma-separated values, each at most 128 characters and without a comma, unique and in ascending order (by value when every value is a plain decimal in that shortest form, otherwise in character-code order: `9,010` is in character order, so it is sent `010,9`; for example `filter.city.in=Leeds,York` or `filter.zip.in=9,10`). To leave out the records with a value, send `filter.<field>.ne` with one value, written as for `filter.<field>` (a number in the shortest form a range bound takes), on a filterable string, enum, number, instant or boolean field (for example `filter.city.ne=Leeds`); to leave out the records with any of several values, send `filter.<field>.nin`, written as `filter.<field>.in` is, on a filterable string, enum, number or instant field (for example `filter.city.nin=Leeds,York`); one value may be sent either way. A record with no value for the field is kept by both. Neither applies to a `date` field (a day is a range: use `filter.<field>.from` and `filter.<field>.to`) or an `array` field. At most five fields can have a range, a set or an exclusion, and a field takes only one of `filter.<field>`, a range, `.in`, `.ne` or `.nin`, except a range with `.ne` (for example `filter.price.from=10&filter.price.to=20&filter.price.ne=15`). A search sends at most 100 filter values in all: each exact filter, range bound and `.ne` counts as one, and so does each value of a `.in` or `.nin` set. In a `semantic` or `hybrid` search fewer may fit, because some filters take more than one condition there (a `400` says so); none of them except `filter.<field>` applies to the field a `record`-mode public view publishes by (`publishWhen.field`). There is no total count: page with `offset` while `hasMore` is true. To list the records that match your filters without searching for text, leave out `q` and send at least one filter or a `publishedAfter`/`publishedBefore` bound. While at most 2,000 index entries match, the results come in a fixed order, the same on every page. If more match, or a search limit stops it, the page carries `incompleteResults: true`. It is billed as one text search and uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. `mode` must be left out or be `text`, and the type must offer `text`. Search, with or without `q`, reaches at most the first 240 results of a request; to read every published record of a type, use its public list (by a lookup field; on a type that publishes by a field, by that field, once per published value), which pages with a cursor. To put the results in the order of a field, send `sortBy` with the id of a filterable `number`, `date` or `instant` field of the type, one of the fields its public view publishes, and optionally `order`: `asc` (the default) or `desc`. Records without a value for the field come last in either direction. With no `q`, records with the same value come in the same order on every page. With a `q`, they are ordered by relevance. For example, `filter.startsAt.from=2026-11-20T09:00:00.000Z&sortBy=startsAt` lists the records that start from that moment, soonest first. `q` is optional with `sortBy`. With `sortBy`, `mode` must be left out or be `text`, and the type must offer `text`. An ordered search is billed as one text search. It uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. It puts at most 2,000 matching index entries in order. With a `q`, these are the most relevant. If more match, or a search limit stops it, the page carries `incompleteResults: true`. Records that belong on the page may then be missing. `sortBy` cannot be sent with `near.lat`, `near.lon` and `near.radius`. In JavaScript, `new Date().toISOString()` gives a moment in this spelling, and `new Date('2026-11-20T00:00:00.000Z').toISOString()` is the first moment of 20 November UTC; the last is `2026-11-20T23:59:59.999Z`. If the type sets `publicView.cacheSeconds` above 0, the edge cache keeps the answer to an identical search for up to that long. A page flagged `incompleteResults` that has no results, or that a search limit cut short, is not cached. A bound that changes on every request, such as the current millisecond, makes every search different, so it never hits the cache. Round such a bound, for example to the start of the hour. To search near a place, send `near.lat`, `near.lon` and `near.radius` together, on a type that publishes one location field: with no `q`, the type's published records within the radius are returned nearest first. It is billed as one text search. A flagged page with no results is not billed. The type must offer `text`. With a `q`, the radius filters the results, which keep their usual order. Each result then carries `distanceMeters`. To also keep the records that have no location, send `unlocated=include` with a `q`: they keep their place in the usual order and carry no `distanceMeters`. The centre is rounded to 3 decimal places (about 110 m) and the radius up to the next of 1, 2, 5, 10, 25, 50, 100 or 200 km. Location search is not available on the Free plan, and needs the Geocoding waiver, signed for the tenant by an owner of the account in the developer portal.
 </dd>
 </dl>
 </dd>
@@ -12880,6 +14779,8 @@ client.public.search_public_records(
     near_lat="38.7223",
     near_lon="-9.1393",
     near_radius=5000,
+    stemming=True,
+    highlight=True,
 )
 
 ```
@@ -13041,6 +14942,22 @@ client.public.search_public_records(
 <dd>
 
 **unlocated:** `typing.Optional[SearchPublicRecordsRequestUnlocated]` — `include` keeps the records with no location in a search near a place, beside those within the radius. Send with `near.lat`, `near.lon`, `near.radius` and a `q`; with no `q` it is refused.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**stemming:** `typing.Optional[bool]` — `true` also matches other forms of the words of `q` (`dog` finds `dogs`), in records indexed with a stemmed copy; `false` matches them as written. Defaults to `true` in a `text` search and `false` in a `hybrid` one. Needs `q`; refused in a `semantic` search.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**highlight:** `typing.Optional[bool]` — `true` adds `highlights` to each result: where the words of `q` appear in the result's public text fields, matched the way the search matched them. `false`, or left out, adds none. Needs `q`; refused in a `semantic` search.
     
 </dd>
 </dl>
@@ -13296,14 +15213,24 @@ Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one
 <dd>
 
 ```python
-from vectros import VectrosApi
+from vectros import VectrosApi, ScriptRefRequest
 
 client = VectrosApi(
     token="<token>",
     base_url="https://yourhost.com/path/to/api",
 )
 
-client.triggers.create_trigger()
+client.triggers.create_trigger(
+    name="on-intake-create",
+    script_ref=ScriptRefRequest(
+        name="notify-assignee",
+        version="3",
+    ),
+    fields=[
+        "status",
+        "assignee"
+    ],
+)
 
 ```
 </dd>
@@ -13319,7 +15246,23 @@ client.triggers.create_trigger()
 <dl>
 <dd>
 
-**request:** `TriggerRuleRequest` 
+**name:** `str` — Your own identifier for the trigger rule, unique within your app context. Must be 1-64 characters of letters, digits, underscores ('_'), and hyphens ('-'). Required when declaring a rule. Immutable once created; ignored on update.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**script_ref:** `ScriptRefRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**fields:** `typing.List[str]` — REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
     
 </dd>
 </dl>
@@ -13328,6 +15271,54 @@ client.triggers.create_trigger()
 <dd>
 
 **upsert:** `typing.Optional[bool]` — When `true`, if a trigger rule with the same `name` already exists it is reconciled to the submitted shape instead of being returned unchanged. Defaults to `false`. Requires the `triggers:u` scope in addition to `triggers:c`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**firing_source:** `typing.Optional[FiringSourceRequest]` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**role_ids:** `typing.Optional[typing.List[str]]` — Role composition — the trigger's principal is granted each named role's clauses, concatenated in the order listed. Mutually exclusive with 'scopes'; provide exactly one.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**scopes:** `typing.Optional[typing.List[ScopeClause]]` — Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**manifest:** `typing.Optional[typing.List[str]]` — Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**principal_id:** `typing.Optional[str]` — The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**provisioned_by:** `typing.Optional[str]` — The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.
     
 </dd>
 </dl>
@@ -13479,7 +15470,71 @@ client.triggers.update_trigger(
 <dl>
 <dd>
 
-**request:** `TriggerRuleRequest` 
+**name:** `typing.Optional[str]` — Your own identifier for the trigger rule, unique within your app context. Must be 1-64 characters of letters, digits, underscores ('_'), and hyphens ('-'). Required when declaring a rule. Immutable once created; ignored on update.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**firing_source:** `typing.Optional[FiringSourceRequest]` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**script_ref:** `typing.Optional[ScriptRefRequest]` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**role_ids:** `typing.Optional[typing.List[str]]` — Role composition — the trigger's principal is granted each named role's clauses, concatenated in the order listed. Mutually exclusive with 'scopes'; provide exactly one.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**scopes:** `typing.Optional[typing.List[ScopeClause]]` — Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**manifest:** `typing.Optional[typing.List[str]]` — Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**fields:** `typing.Optional[typing.List[str]]` — REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**principal_id:** `typing.Optional[str]` — The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**provisioned_by:** `typing.Optional[str]` — The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.
     
 </dd>
 </dl>

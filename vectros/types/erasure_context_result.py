@@ -41,6 +41,14 @@ class ErasureContextResult(UniversalBaseModel):
             description="Number of folders the subject solely owned that were kept, not deleted, because they still held something this erasure does not delete: a document, record or sub-folder that belongs to another owner, or that the subject shares with one. A kept folder keeps its name and still names the subject as its owner, so the items in it keep a folder to belong to. Counted neither in `foldersDeleted` nor in the result summary's `sharedRowsSkipped`.",
         ),
     ] = None
+    schemas_kept_in_use: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="schemasKeptInUse"),
+        pydantic.Field(
+            alias="schemasKeptInUse",
+            description="Number of record schemas the subject solely owned that were kept, not deleted, because something this erasure does not delete still uses them, or because it could not be verified that nothing does. A kept schema is not changed, so it still carries the subject's id. Delete it with `DELETE /v1/schemas/{id}` once nothing uses it. In a type with more than 10,000 records the check cannot finish; the schema then counts as in use. Not counted in the result summary's `sharedRowsSkipped`.",
+        ),
+    ] = None
     identity_rows_deleted: typing_extensions.Annotated[
         typing.Optional[int],
         FieldMetadata(alias="identityRowsDeleted"),

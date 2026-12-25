@@ -4,7 +4,6 @@ import typing
 
 import pydantic
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
-from .deletion_certificate_initiator_type import DeletionCertificateInitiatorType
 
 
 class DeletionCertificateInitiator(UniversalBaseModel):
@@ -12,7 +11,7 @@ class DeletionCertificateInitiator(UniversalBaseModel):
     Who initiated the deletion.
     """
 
-    type: typing.Optional[DeletionCertificateInitiatorType] = pydantic.Field(default=None)
+    type: typing.Optional[str] = pydantic.Field(default=None)
     """
     `operator`, `api_key` or `user`.
     """

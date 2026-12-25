@@ -24,16 +24,13 @@ if typing.TYPE_CHECKING:
     from .app_context_page import AppContextPage
     from .app_context_request import AppContextRequest
     from .app_context_response import AppContextResponse
-    from .app_context_response_status import AppContextResponseStatus
     from .batch_get_response import BatchGetResponse
     from .batch_item_error import BatchItemError
     from .batch_lookup_input import BatchLookupInput
     from .batch_lookup_response import BatchLookupResponse
     from .batch_lookup_result import BatchLookupResult
-    from .batch_lookup_result_status import BatchLookupResultStatus
     from .batch_write_response import BatchWriteResponse
     from .batch_write_result import BatchWriteResult
-    from .batch_write_result_status import BatchWriteResultStatus
     from .cache_pricing import CachePricing
     from .cache_rates import CacheRates
     from .changed_field import ChangedField
@@ -46,10 +43,24 @@ if typing.TYPE_CHECKING:
         ChatStreamEvent_Error,
         ChatStreamEvent_ReasoningDelta,
     )
+    from .connector_idp_body import ConnectorIdpBody
+    from .connector_idp_body_client_type import ConnectorIdpBodyClientType
+    from .connector_idp_body_mode import ConnectorIdpBodyMode
+    from .connector_idp_body_type import ConnectorIdpBodyType
+    from .connector_idp_patch_body import ConnectorIdpPatchBody
+    from .connector_idp_patch_body_client_type import ConnectorIdpPatchBodyClientType
+    from .connector_idp_patch_body_mode import ConnectorIdpPatchBodyMode
+    from .connector_idp_patch_body_type import ConnectorIdpPatchBodyType
+    from .connector_idp_response import ConnectorIdpResponse
+    from .connector_page import ConnectorPage
+    from .connector_response import ConnectorResponse
+    from .connector_session_page import ConnectorSessionPage
+    from .connector_session_response import ConnectorSessionResponse
     from .content_delta_event import ContentDeltaEvent
     from .content_delta_event_event import ContentDeltaEventEvent
     from .context_detail import ContextDetail
     from .count_and_credits import CountAndCredits
+    from .coverage_period import CoveragePeriod
     from .create_invite_request import CreateInviteRequest
     from .create_invite_response import CreateInviteResponse
     from .credit_breakdown import CreditBreakdown
@@ -58,12 +69,8 @@ if typing.TYPE_CHECKING:
     from .data_scope import DataScope
     from .deletion_certificate import DeletionCertificate
     from .deletion_certificate_initiator import DeletionCertificateInitiator
-    from .deletion_certificate_initiator_type import DeletionCertificateInitiatorType
-    from .deletion_certificate_kind import DeletionCertificateKind
     from .deletion_certificate_pending import DeletionCertificatePending
-    from .deletion_certificate_pending_store import DeletionCertificatePendingStore
     from .deletion_certificate_residual import DeletionCertificateResidual
-    from .deletion_certificate_residual_store import DeletionCertificateResidualStore
     from .deletion_certificate_tenant import DeletionCertificateTenant
     from .document_ask_stream_event import (
         DocumentAskStreamEvent,
@@ -77,7 +84,6 @@ if typing.TYPE_CHECKING:
     from .document_context_event_event import DocumentContextEventEvent
     from .document_download_response import DocumentDownloadResponse
     from .document_extraction import DocumentExtraction
-    from .document_extraction_outcome import DocumentExtractionOutcome
     from .document_ingest import DocumentIngest
     from .document_lookup_page import DocumentLookupPage
     from .document_media import DocumentMedia
@@ -86,9 +92,7 @@ if typing.TYPE_CHECKING:
     from .document_request_index_mode import DocumentRequestIndexMode
     from .document_request_status import DocumentRequestStatus
     from .document_response import DocumentResponse
-    from .document_response_index_mode import DocumentResponseIndexMode
-    from .document_response_index_status import DocumentResponseIndexStatus
-    from .document_response_status import DocumentResponseStatus
+    from .document_restore_response import DocumentRestoreResponse
     from .document_storage import DocumentStorage
     from .document_text_response import DocumentTextResponse
     from .documents_section import DocumentsSection
@@ -100,20 +104,14 @@ if typing.TYPE_CHECKING:
     from .entity_request_status import EntityRequestStatus
     from .entity_response import EntityResponse
     from .erasure_certificate import ErasureCertificate
-    from .erasure_certificate_audit_disposition import ErasureCertificateAuditDisposition
     from .erasure_context_result import ErasureContextResult
     from .erasure_request_response import ErasureRequestResponse
-    from .erasure_request_response_failure_code import ErasureRequestResponseFailureCode
-    from .erasure_request_response_status import ErasureRequestResponseStatus
     from .error_event import ErrorEvent
     from .error_event_event import ErrorEventEvent
     from .execution import Execution
     from .execution_section import ExecutionSection
     from .export_manifest import ExportManifest
-    from .export_manifest_format import ExportManifestFormat
     from .export_request_response import ExportRequestResponse
-    from .export_request_response_scope import ExportRequestResponseScope
-    from .export_request_response_status import ExportRequestResponseStatus
     from .export_volume import ExportVolume
     from .field_def import FieldDef
     from .field_def_field_type import FieldDefFieldType
@@ -122,13 +120,13 @@ if typing.TYPE_CHECKING:
     from .filter_condition import FilterCondition
     from .filter_value import FilterValue
     from .firing_source_request import FiringSourceRequest
+    from .firing_source_request_event import FiringSourceRequestEvent
     from .folder_page import FolderPage
     from .folder_request import FolderRequest
     from .folder_response import FolderResponse
     from .geocode_def import GeocodeDef
     from .geocode_queued_response import GeocodeQueuedResponse
     from .geocode_status_view import GeocodeStatusView
-    from .geocode_status_view_status import GeocodeStatusViewStatus
     from .geocoding_section import GeocodingSection
     from .history_section import HistorySection
     from .identity_lookup_request import IdentityLookupRequest
@@ -136,7 +134,6 @@ if typing.TYPE_CHECKING:
     from .identity_section import IdentitySection
     from .identity_surface import IdentitySurface
     from .index_failure import IndexFailure
-    from .index_failure_code import IndexFailureCode
     from .inference_call_stats import InferenceCallStats
     from .inference_endpoints import InferenceEndpoints
     from .inference_section import InferenceSection
@@ -147,7 +144,6 @@ if typing.TYPE_CHECKING:
     from .jwk import Jwk
     from .jwks_response import JwksResponse
     from .limit_in_force import LimitInForce
-    from .limit_in_force_source import LimitInForceSource
     from .limits_section import LimitsSection
     from .log_entry import LogEntry
     from .long_context_pricing import LongContextPricing
@@ -156,15 +152,12 @@ if typing.TYPE_CHECKING:
     from .model_changes import ModelChanges
     from .model_data_version_page import ModelDataVersionPage
     from .model_data_version_response import ModelDataVersionResponse
-    from .model_data_version_response_change_type import ModelDataVersionResponseChangeType
     from .model_info import ModelInfo
     from .models_response import ModelsResponse
     from .namespace_page import NamespacePage
     from .namespace_request import NamespaceRequest
     from .namespace_response import NamespaceResponse
     from .ping_response import PingResponse
-    from .ping_response_environment import PingResponseEnvironment
-    from .ping_response_principal_type import PingResponsePrincipalType
     from .public_app_key_page import PublicAppKeyPage
     from .public_app_key_response import PublicAppKeyResponse
     from .public_record_page import PublicRecordPage
@@ -174,7 +167,6 @@ if typing.TYPE_CHECKING:
     from .public_view_def import PublicViewDef
     from .public_view_republish_response import PublicViewRepublishResponse
     from .public_view_window_state_def import PublicViewWindowStateDef
-    from .public_view_window_state_def_status import PublicViewWindowStateDefStatus
     from .publish_when_def import PublishWhenDef
     from .publish_when_def_in_item import PublishWhenDefInItem
     from .query_counts import QueryCounts
@@ -192,15 +184,23 @@ if typing.TYPE_CHECKING:
         RagStreamEvent_SearchResults,
         RagStreamEvent_TruncationWarning,
     )
+    from .read_access_log_coverage import ReadAccessLogCoverage
     from .read_access_log_page import ReadAccessLogPage
     from .read_access_log_response import ReadAccessLogResponse
-    from .read_access_log_response_action import ReadAccessLogResponseAction
     from .read_access_section import ReadAccessSection
     from .read_access_subject import ReadAccessSubject
     from .read_calls import ReadCalls
     from .reads_section import ReadsSection
     from .reasoning_delta_event import ReasoningDeltaEvent
     from .reasoning_delta_event_event import ReasoningDeltaEventEvent
+    from .record_aggregate_field_stats import RecordAggregateFieldStats
+    from .record_aggregate_group import RecordAggregateGroup
+    from .record_aggregate_groups import RecordAggregateGroups
+    from .record_aggregate_match import RecordAggregateMatch
+    from .record_aggregate_metric import RecordAggregateMetric
+    from .record_aggregate_metric_op import RecordAggregateMetricOp
+    from .record_aggregate_owner import RecordAggregateOwner
+    from .record_aggregate_response import RecordAggregateResponse
     from .record_increment_limits import RecordIncrementLimits
     from .record_increment_response import RecordIncrementResponse
     from .record_lookup_page import RecordLookupPage
@@ -209,9 +209,7 @@ if typing.TYPE_CHECKING:
     from .record_request_index_mode import RecordRequestIndexMode
     from .record_request_status import RecordRequestStatus
     from .record_response import RecordResponse
-    from .record_response_index_mode import RecordResponseIndexMode
-    from .record_response_index_status import RecordResponseIndexStatus
-    from .record_response_status import RecordResponseStatus
+    from .record_restore_response import RecordRestoreResponse
     from .record_writes import RecordWrites
     from .records_section import RecordsSection
     from .refusals_section import RefusalsSection
@@ -251,6 +249,9 @@ if typing.TYPE_CHECKING:
     from .run_tool_completed_event import RunToolCompletedEvent
     from .run_usage import RunUsage
     from .scalar import Scalar
+    from .schema_backfill import SchemaBackfill
+    from .schema_backfill_owed import SchemaBackfillOwed
+    from .schema_override import SchemaOverride
     from .schema_page import SchemaPage
     from .schema_request import SchemaRequest
     from .schema_request_allowed_surfaces_item import SchemaRequestAllowedSurfacesItem
@@ -259,19 +260,11 @@ if typing.TYPE_CHECKING:
     from .schema_request_stemming import SchemaRequestStemming
     from .schema_request_storage_profile import SchemaRequestStorageProfile
     from .schema_response import SchemaResponse
-    from .schema_response_allowed_surfaces_item import SchemaResponseAllowedSurfacesItem
-    from .schema_response_file_profile import SchemaResponseFileProfile
-    from .schema_response_index_mode import SchemaResponseIndexMode
-    from .schema_response_stemming import SchemaResponseStemming
-    from .schema_response_storage_profile import SchemaResponseStorageProfile
     from .scope_clause import ScopeClause
     from .scope_request import ScopeRequest
     from .scope_size_response import ScopeSizeResponse
     from .scoped_key_page import ScopedKeyPage
     from .scoped_key_response import ScopedKeyResponse
-    from .scoped_key_response_key_type import ScopedKeyResponseKeyType
-    from .scoped_key_response_status import ScopedKeyResponseStatus
-    from .scoped_key_response_user_type import ScopedKeyResponseUserType
     from .script_execute_response import ScriptExecuteResponse
     from .script_page import ScriptPage
     from .script_ref_request import ScriptRefRequest
@@ -279,16 +272,18 @@ if typing.TYPE_CHECKING:
     from .script_response import ScriptResponse
     from .search_response import SearchResponse
     from .search_result import SearchResult
-    from .search_result_source_type import SearchResultSourceType
     from .search_results_event import SearchResultsEvent
     from .search_results_event_event import SearchResultsEventEvent
     from .search_section import SearchSection
     from .self_erasure_request import SelfErasureRequest
     from .self_erasure_response import SelfErasureResponse
-    from .self_erasure_response_status import SelfErasureResponseStatus
+    from .self_export_request import SelfExportRequest
+    from .self_export_response import SelfExportResponse
     from .self_signup_policy import SelfSignupPolicy
     from .storage_bytes_search import StorageBytesSearch
     from .storage_entry import StorageEntry
+    from .stored_copies_response import StoredCopiesResponse
+    from .stored_copy import StoredCopy
     from .tenant_credits import TenantCredits
     from .tenant_detail import TenantDetail
     from .tenant_inference_section import TenantInferenceSection
@@ -298,23 +293,19 @@ if typing.TYPE_CHECKING:
     from .tombstone_response import TombstoneResponse
     from .trigger_failure_page import TriggerFailurePage
     from .trigger_failure_response import TriggerFailureResponse
-    from .trigger_failure_response_event import TriggerFailureResponseEvent
     from .trigger_rule_page import TriggerRulePage
-    from .trigger_rule_request import TriggerRuleRequest
     from .trigger_rule_response import TriggerRuleResponse
     from .truncation_warning_event import TruncationWarningEvent
     from .truncation_warning_event_event import TruncationWarningEventEvent
-    from .truncation_warning_event_reason import TruncationWarningEventReason
+    from .type_coverage import TypeCoverage
     from .usage_report_response import UsageReportResponse
     from .user_exists_response import UserExistsResponse
-    from .user_exists_response_status import UserExistsResponseStatus
     from .user_page import UserPage
     from .user_request import UserRequest
     from .user_request_status import UserRequestStatus
     from .user_request_type import UserRequestType
     from .user_response import UserResponse
-    from .user_response_status import UserResponseStatus
-    from .user_response_type import UserResponseType
+    from .version_restore_request import VersionRestoreRequest
     from .write_policy import WritePolicy
     from .write_policy_entry import WritePolicyEntry
     from .write_policy_operation import WritePolicyOperation
@@ -338,16 +329,13 @@ _dynamic_imports: typing.Dict[str, str] = {
     "AppContextPage": ".app_context_page",
     "AppContextRequest": ".app_context_request",
     "AppContextResponse": ".app_context_response",
-    "AppContextResponseStatus": ".app_context_response_status",
     "BatchGetResponse": ".batch_get_response",
     "BatchItemError": ".batch_item_error",
     "BatchLookupInput": ".batch_lookup_input",
     "BatchLookupResponse": ".batch_lookup_response",
     "BatchLookupResult": ".batch_lookup_result",
-    "BatchLookupResultStatus": ".batch_lookup_result_status",
     "BatchWriteResponse": ".batch_write_response",
     "BatchWriteResult": ".batch_write_result",
-    "BatchWriteResultStatus": ".batch_write_result_status",
     "CachePricing": ".cache_pricing",
     "CacheRates": ".cache_rates",
     "ChangedField": ".changed_field",
@@ -358,10 +346,24 @@ _dynamic_imports: typing.Dict[str, str] = {
     "ChatStreamEvent_Done": ".chat_stream_event",
     "ChatStreamEvent_Error": ".chat_stream_event",
     "ChatStreamEvent_ReasoningDelta": ".chat_stream_event",
+    "ConnectorIdpBody": ".connector_idp_body",
+    "ConnectorIdpBodyClientType": ".connector_idp_body_client_type",
+    "ConnectorIdpBodyMode": ".connector_idp_body_mode",
+    "ConnectorIdpBodyType": ".connector_idp_body_type",
+    "ConnectorIdpPatchBody": ".connector_idp_patch_body",
+    "ConnectorIdpPatchBodyClientType": ".connector_idp_patch_body_client_type",
+    "ConnectorIdpPatchBodyMode": ".connector_idp_patch_body_mode",
+    "ConnectorIdpPatchBodyType": ".connector_idp_patch_body_type",
+    "ConnectorIdpResponse": ".connector_idp_response",
+    "ConnectorPage": ".connector_page",
+    "ConnectorResponse": ".connector_response",
+    "ConnectorSessionPage": ".connector_session_page",
+    "ConnectorSessionResponse": ".connector_session_response",
     "ContentDeltaEvent": ".content_delta_event",
     "ContentDeltaEventEvent": ".content_delta_event_event",
     "ContextDetail": ".context_detail",
     "CountAndCredits": ".count_and_credits",
+    "CoveragePeriod": ".coverage_period",
     "CreateInviteRequest": ".create_invite_request",
     "CreateInviteResponse": ".create_invite_response",
     "CreditBreakdown": ".credit_breakdown",
@@ -370,12 +372,8 @@ _dynamic_imports: typing.Dict[str, str] = {
     "DataScope": ".data_scope",
     "DeletionCertificate": ".deletion_certificate",
     "DeletionCertificateInitiator": ".deletion_certificate_initiator",
-    "DeletionCertificateInitiatorType": ".deletion_certificate_initiator_type",
-    "DeletionCertificateKind": ".deletion_certificate_kind",
     "DeletionCertificatePending": ".deletion_certificate_pending",
-    "DeletionCertificatePendingStore": ".deletion_certificate_pending_store",
     "DeletionCertificateResidual": ".deletion_certificate_residual",
-    "DeletionCertificateResidualStore": ".deletion_certificate_residual_store",
     "DeletionCertificateTenant": ".deletion_certificate_tenant",
     "DocumentAskStreamEvent": ".document_ask_stream_event",
     "DocumentAskStreamEvent_ContentDelta": ".document_ask_stream_event",
@@ -387,7 +385,6 @@ _dynamic_imports: typing.Dict[str, str] = {
     "DocumentContextEventEvent": ".document_context_event_event",
     "DocumentDownloadResponse": ".document_download_response",
     "DocumentExtraction": ".document_extraction",
-    "DocumentExtractionOutcome": ".document_extraction_outcome",
     "DocumentIngest": ".document_ingest",
     "DocumentLookupPage": ".document_lookup_page",
     "DocumentMedia": ".document_media",
@@ -396,9 +393,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "DocumentRequestIndexMode": ".document_request_index_mode",
     "DocumentRequestStatus": ".document_request_status",
     "DocumentResponse": ".document_response",
-    "DocumentResponseIndexMode": ".document_response_index_mode",
-    "DocumentResponseIndexStatus": ".document_response_index_status",
-    "DocumentResponseStatus": ".document_response_status",
+    "DocumentRestoreResponse": ".document_restore_response",
     "DocumentStorage": ".document_storage",
     "DocumentTextResponse": ".document_text_response",
     "DocumentsSection": ".documents_section",
@@ -410,20 +405,14 @@ _dynamic_imports: typing.Dict[str, str] = {
     "EntityRequestStatus": ".entity_request_status",
     "EntityResponse": ".entity_response",
     "ErasureCertificate": ".erasure_certificate",
-    "ErasureCertificateAuditDisposition": ".erasure_certificate_audit_disposition",
     "ErasureContextResult": ".erasure_context_result",
     "ErasureRequestResponse": ".erasure_request_response",
-    "ErasureRequestResponseFailureCode": ".erasure_request_response_failure_code",
-    "ErasureRequestResponseStatus": ".erasure_request_response_status",
     "ErrorEvent": ".error_event",
     "ErrorEventEvent": ".error_event_event",
     "Execution": ".execution",
     "ExecutionSection": ".execution_section",
     "ExportManifest": ".export_manifest",
-    "ExportManifestFormat": ".export_manifest_format",
     "ExportRequestResponse": ".export_request_response",
-    "ExportRequestResponseScope": ".export_request_response_scope",
-    "ExportRequestResponseStatus": ".export_request_response_status",
     "ExportVolume": ".export_volume",
     "FieldDef": ".field_def",
     "FieldDefFieldType": ".field_def_field_type",
@@ -432,13 +421,13 @@ _dynamic_imports: typing.Dict[str, str] = {
     "FilterCondition": ".filter_condition",
     "FilterValue": ".filter_value",
     "FiringSourceRequest": ".firing_source_request",
+    "FiringSourceRequestEvent": ".firing_source_request_event",
     "FolderPage": ".folder_page",
     "FolderRequest": ".folder_request",
     "FolderResponse": ".folder_response",
     "GeocodeDef": ".geocode_def",
     "GeocodeQueuedResponse": ".geocode_queued_response",
     "GeocodeStatusView": ".geocode_status_view",
-    "GeocodeStatusViewStatus": ".geocode_status_view_status",
     "GeocodingSection": ".geocoding_section",
     "HistorySection": ".history_section",
     "IdentityLookupRequest": ".identity_lookup_request",
@@ -446,7 +435,6 @@ _dynamic_imports: typing.Dict[str, str] = {
     "IdentitySection": ".identity_section",
     "IdentitySurface": ".identity_surface",
     "IndexFailure": ".index_failure",
-    "IndexFailureCode": ".index_failure_code",
     "InferenceCallStats": ".inference_call_stats",
     "InferenceEndpoints": ".inference_endpoints",
     "InferenceSection": ".inference_section",
@@ -457,7 +445,6 @@ _dynamic_imports: typing.Dict[str, str] = {
     "Jwk": ".jwk",
     "JwksResponse": ".jwks_response",
     "LimitInForce": ".limit_in_force",
-    "LimitInForceSource": ".limit_in_force_source",
     "LimitsSection": ".limits_section",
     "LogEntry": ".log_entry",
     "LongContextPricing": ".long_context_pricing",
@@ -466,15 +453,12 @@ _dynamic_imports: typing.Dict[str, str] = {
     "ModelChanges": ".model_changes",
     "ModelDataVersionPage": ".model_data_version_page",
     "ModelDataVersionResponse": ".model_data_version_response",
-    "ModelDataVersionResponseChangeType": ".model_data_version_response_change_type",
     "ModelInfo": ".model_info",
     "ModelsResponse": ".models_response",
     "NamespacePage": ".namespace_page",
     "NamespaceRequest": ".namespace_request",
     "NamespaceResponse": ".namespace_response",
     "PingResponse": ".ping_response",
-    "PingResponseEnvironment": ".ping_response_environment",
-    "PingResponsePrincipalType": ".ping_response_principal_type",
     "PublicAppKeyPage": ".public_app_key_page",
     "PublicAppKeyResponse": ".public_app_key_response",
     "PublicRecordPage": ".public_record_page",
@@ -484,7 +468,6 @@ _dynamic_imports: typing.Dict[str, str] = {
     "PublicViewDef": ".public_view_def",
     "PublicViewRepublishResponse": ".public_view_republish_response",
     "PublicViewWindowStateDef": ".public_view_window_state_def",
-    "PublicViewWindowStateDefStatus": ".public_view_window_state_def_status",
     "PublishWhenDef": ".publish_when_def",
     "PublishWhenDefInItem": ".publish_when_def_in_item",
     "QueryCounts": ".query_counts",
@@ -500,15 +483,23 @@ _dynamic_imports: typing.Dict[str, str] = {
     "RagStreamEvent_ReasoningDelta": ".rag_stream_event",
     "RagStreamEvent_SearchResults": ".rag_stream_event",
     "RagStreamEvent_TruncationWarning": ".rag_stream_event",
+    "ReadAccessLogCoverage": ".read_access_log_coverage",
     "ReadAccessLogPage": ".read_access_log_page",
     "ReadAccessLogResponse": ".read_access_log_response",
-    "ReadAccessLogResponseAction": ".read_access_log_response_action",
     "ReadAccessSection": ".read_access_section",
     "ReadAccessSubject": ".read_access_subject",
     "ReadCalls": ".read_calls",
     "ReadsSection": ".reads_section",
     "ReasoningDeltaEvent": ".reasoning_delta_event",
     "ReasoningDeltaEventEvent": ".reasoning_delta_event_event",
+    "RecordAggregateFieldStats": ".record_aggregate_field_stats",
+    "RecordAggregateGroup": ".record_aggregate_group",
+    "RecordAggregateGroups": ".record_aggregate_groups",
+    "RecordAggregateMatch": ".record_aggregate_match",
+    "RecordAggregateMetric": ".record_aggregate_metric",
+    "RecordAggregateMetricOp": ".record_aggregate_metric_op",
+    "RecordAggregateOwner": ".record_aggregate_owner",
+    "RecordAggregateResponse": ".record_aggregate_response",
     "RecordIncrementLimits": ".record_increment_limits",
     "RecordIncrementResponse": ".record_increment_response",
     "RecordLookupPage": ".record_lookup_page",
@@ -517,9 +508,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "RecordRequestIndexMode": ".record_request_index_mode",
     "RecordRequestStatus": ".record_request_status",
     "RecordResponse": ".record_response",
-    "RecordResponseIndexMode": ".record_response_index_mode",
-    "RecordResponseIndexStatus": ".record_response_index_status",
-    "RecordResponseStatus": ".record_response_status",
+    "RecordRestoreResponse": ".record_restore_response",
     "RecordWrites": ".record_writes",
     "RecordsSection": ".records_section",
     "RefusalsSection": ".refusals_section",
@@ -557,6 +546,9 @@ _dynamic_imports: typing.Dict[str, str] = {
     "RunToolCompletedEvent": ".run_tool_completed_event",
     "RunUsage": ".run_usage",
     "Scalar": ".scalar",
+    "SchemaBackfill": ".schema_backfill",
+    "SchemaBackfillOwed": ".schema_backfill_owed",
+    "SchemaOverride": ".schema_override",
     "SchemaPage": ".schema_page",
     "SchemaRequest": ".schema_request",
     "SchemaRequestAllowedSurfacesItem": ".schema_request_allowed_surfaces_item",
@@ -565,19 +557,11 @@ _dynamic_imports: typing.Dict[str, str] = {
     "SchemaRequestStemming": ".schema_request_stemming",
     "SchemaRequestStorageProfile": ".schema_request_storage_profile",
     "SchemaResponse": ".schema_response",
-    "SchemaResponseAllowedSurfacesItem": ".schema_response_allowed_surfaces_item",
-    "SchemaResponseFileProfile": ".schema_response_file_profile",
-    "SchemaResponseIndexMode": ".schema_response_index_mode",
-    "SchemaResponseStemming": ".schema_response_stemming",
-    "SchemaResponseStorageProfile": ".schema_response_storage_profile",
     "ScopeClause": ".scope_clause",
     "ScopeRequest": ".scope_request",
     "ScopeSizeResponse": ".scope_size_response",
     "ScopedKeyPage": ".scoped_key_page",
     "ScopedKeyResponse": ".scoped_key_response",
-    "ScopedKeyResponseKeyType": ".scoped_key_response_key_type",
-    "ScopedKeyResponseStatus": ".scoped_key_response_status",
-    "ScopedKeyResponseUserType": ".scoped_key_response_user_type",
     "ScriptExecuteResponse": ".script_execute_response",
     "ScriptPage": ".script_page",
     "ScriptRefRequest": ".script_ref_request",
@@ -585,16 +569,18 @@ _dynamic_imports: typing.Dict[str, str] = {
     "ScriptResponse": ".script_response",
     "SearchResponse": ".search_response",
     "SearchResult": ".search_result",
-    "SearchResultSourceType": ".search_result_source_type",
     "SearchResultsEvent": ".search_results_event",
     "SearchResultsEventEvent": ".search_results_event_event",
     "SearchSection": ".search_section",
     "SelfErasureRequest": ".self_erasure_request",
     "SelfErasureResponse": ".self_erasure_response",
-    "SelfErasureResponseStatus": ".self_erasure_response_status",
+    "SelfExportRequest": ".self_export_request",
+    "SelfExportResponse": ".self_export_response",
     "SelfSignupPolicy": ".self_signup_policy",
     "StorageBytesSearch": ".storage_bytes_search",
     "StorageEntry": ".storage_entry",
+    "StoredCopiesResponse": ".stored_copies_response",
+    "StoredCopy": ".stored_copy",
     "TenantCredits": ".tenant_credits",
     "TenantDetail": ".tenant_detail",
     "TenantInferenceSection": ".tenant_inference_section",
@@ -604,23 +590,19 @@ _dynamic_imports: typing.Dict[str, str] = {
     "TombstoneResponse": ".tombstone_response",
     "TriggerFailurePage": ".trigger_failure_page",
     "TriggerFailureResponse": ".trigger_failure_response",
-    "TriggerFailureResponseEvent": ".trigger_failure_response_event",
     "TriggerRulePage": ".trigger_rule_page",
-    "TriggerRuleRequest": ".trigger_rule_request",
     "TriggerRuleResponse": ".trigger_rule_response",
     "TruncationWarningEvent": ".truncation_warning_event",
     "TruncationWarningEventEvent": ".truncation_warning_event_event",
-    "TruncationWarningEventReason": ".truncation_warning_event_reason",
+    "TypeCoverage": ".type_coverage",
     "UsageReportResponse": ".usage_report_response",
     "UserExistsResponse": ".user_exists_response",
-    "UserExistsResponseStatus": ".user_exists_response_status",
     "UserPage": ".user_page",
     "UserRequest": ".user_request",
     "UserRequestStatus": ".user_request_status",
     "UserRequestType": ".user_request_type",
     "UserResponse": ".user_response",
-    "UserResponseStatus": ".user_response_status",
-    "UserResponseType": ".user_response_type",
+    "VersionRestoreRequest": ".version_restore_request",
     "WritePolicy": ".write_policy",
     "WritePolicyEntry": ".write_policy_entry",
     "WritePolicyOperation": ".write_policy_operation",
@@ -668,16 +650,13 @@ __all__ = [
     "AppContextPage",
     "AppContextRequest",
     "AppContextResponse",
-    "AppContextResponseStatus",
     "BatchGetResponse",
     "BatchItemError",
     "BatchLookupInput",
     "BatchLookupResponse",
     "BatchLookupResult",
-    "BatchLookupResultStatus",
     "BatchWriteResponse",
     "BatchWriteResult",
-    "BatchWriteResultStatus",
     "CachePricing",
     "CacheRates",
     "ChangedField",
@@ -688,10 +667,24 @@ __all__ = [
     "ChatStreamEvent_Done",
     "ChatStreamEvent_Error",
     "ChatStreamEvent_ReasoningDelta",
+    "ConnectorIdpBody",
+    "ConnectorIdpBodyClientType",
+    "ConnectorIdpBodyMode",
+    "ConnectorIdpBodyType",
+    "ConnectorIdpPatchBody",
+    "ConnectorIdpPatchBodyClientType",
+    "ConnectorIdpPatchBodyMode",
+    "ConnectorIdpPatchBodyType",
+    "ConnectorIdpResponse",
+    "ConnectorPage",
+    "ConnectorResponse",
+    "ConnectorSessionPage",
+    "ConnectorSessionResponse",
     "ContentDeltaEvent",
     "ContentDeltaEventEvent",
     "ContextDetail",
     "CountAndCredits",
+    "CoveragePeriod",
     "CreateInviteRequest",
     "CreateInviteResponse",
     "CreditBreakdown",
@@ -700,12 +693,8 @@ __all__ = [
     "DataScope",
     "DeletionCertificate",
     "DeletionCertificateInitiator",
-    "DeletionCertificateInitiatorType",
-    "DeletionCertificateKind",
     "DeletionCertificatePending",
-    "DeletionCertificatePendingStore",
     "DeletionCertificateResidual",
-    "DeletionCertificateResidualStore",
     "DeletionCertificateTenant",
     "DocumentAskStreamEvent",
     "DocumentAskStreamEvent_ContentDelta",
@@ -717,7 +706,6 @@ __all__ = [
     "DocumentContextEventEvent",
     "DocumentDownloadResponse",
     "DocumentExtraction",
-    "DocumentExtractionOutcome",
     "DocumentIngest",
     "DocumentLookupPage",
     "DocumentMedia",
@@ -726,9 +714,7 @@ __all__ = [
     "DocumentRequestIndexMode",
     "DocumentRequestStatus",
     "DocumentResponse",
-    "DocumentResponseIndexMode",
-    "DocumentResponseIndexStatus",
-    "DocumentResponseStatus",
+    "DocumentRestoreResponse",
     "DocumentStorage",
     "DocumentTextResponse",
     "DocumentsSection",
@@ -740,20 +726,14 @@ __all__ = [
     "EntityRequestStatus",
     "EntityResponse",
     "ErasureCertificate",
-    "ErasureCertificateAuditDisposition",
     "ErasureContextResult",
     "ErasureRequestResponse",
-    "ErasureRequestResponseFailureCode",
-    "ErasureRequestResponseStatus",
     "ErrorEvent",
     "ErrorEventEvent",
     "Execution",
     "ExecutionSection",
     "ExportManifest",
-    "ExportManifestFormat",
     "ExportRequestResponse",
-    "ExportRequestResponseScope",
-    "ExportRequestResponseStatus",
     "ExportVolume",
     "FieldDef",
     "FieldDefFieldType",
@@ -762,13 +742,13 @@ __all__ = [
     "FilterCondition",
     "FilterValue",
     "FiringSourceRequest",
+    "FiringSourceRequestEvent",
     "FolderPage",
     "FolderRequest",
     "FolderResponse",
     "GeocodeDef",
     "GeocodeQueuedResponse",
     "GeocodeStatusView",
-    "GeocodeStatusViewStatus",
     "GeocodingSection",
     "HistorySection",
     "IdentityLookupRequest",
@@ -776,7 +756,6 @@ __all__ = [
     "IdentitySection",
     "IdentitySurface",
     "IndexFailure",
-    "IndexFailureCode",
     "InferenceCallStats",
     "InferenceEndpoints",
     "InferenceSection",
@@ -787,7 +766,6 @@ __all__ = [
     "Jwk",
     "JwksResponse",
     "LimitInForce",
-    "LimitInForceSource",
     "LimitsSection",
     "LogEntry",
     "LongContextPricing",
@@ -796,15 +774,12 @@ __all__ = [
     "ModelChanges",
     "ModelDataVersionPage",
     "ModelDataVersionResponse",
-    "ModelDataVersionResponseChangeType",
     "ModelInfo",
     "ModelsResponse",
     "NamespacePage",
     "NamespaceRequest",
     "NamespaceResponse",
     "PingResponse",
-    "PingResponseEnvironment",
-    "PingResponsePrincipalType",
     "PublicAppKeyPage",
     "PublicAppKeyResponse",
     "PublicRecordPage",
@@ -814,7 +789,6 @@ __all__ = [
     "PublicViewDef",
     "PublicViewRepublishResponse",
     "PublicViewWindowStateDef",
-    "PublicViewWindowStateDefStatus",
     "PublishWhenDef",
     "PublishWhenDefInItem",
     "QueryCounts",
@@ -830,15 +804,23 @@ __all__ = [
     "RagStreamEvent_ReasoningDelta",
     "RagStreamEvent_SearchResults",
     "RagStreamEvent_TruncationWarning",
+    "ReadAccessLogCoverage",
     "ReadAccessLogPage",
     "ReadAccessLogResponse",
-    "ReadAccessLogResponseAction",
     "ReadAccessSection",
     "ReadAccessSubject",
     "ReadCalls",
     "ReadsSection",
     "ReasoningDeltaEvent",
     "ReasoningDeltaEventEvent",
+    "RecordAggregateFieldStats",
+    "RecordAggregateGroup",
+    "RecordAggregateGroups",
+    "RecordAggregateMatch",
+    "RecordAggregateMetric",
+    "RecordAggregateMetricOp",
+    "RecordAggregateOwner",
+    "RecordAggregateResponse",
     "RecordIncrementLimits",
     "RecordIncrementResponse",
     "RecordLookupPage",
@@ -847,9 +829,7 @@ __all__ = [
     "RecordRequestIndexMode",
     "RecordRequestStatus",
     "RecordResponse",
-    "RecordResponseIndexMode",
-    "RecordResponseIndexStatus",
-    "RecordResponseStatus",
+    "RecordRestoreResponse",
     "RecordWrites",
     "RecordsSection",
     "RefusalsSection",
@@ -887,6 +867,9 @@ __all__ = [
     "RunToolCompletedEvent",
     "RunUsage",
     "Scalar",
+    "SchemaBackfill",
+    "SchemaBackfillOwed",
+    "SchemaOverride",
     "SchemaPage",
     "SchemaRequest",
     "SchemaRequestAllowedSurfacesItem",
@@ -895,19 +878,11 @@ __all__ = [
     "SchemaRequestStemming",
     "SchemaRequestStorageProfile",
     "SchemaResponse",
-    "SchemaResponseAllowedSurfacesItem",
-    "SchemaResponseFileProfile",
-    "SchemaResponseIndexMode",
-    "SchemaResponseStemming",
-    "SchemaResponseStorageProfile",
     "ScopeClause",
     "ScopeRequest",
     "ScopeSizeResponse",
     "ScopedKeyPage",
     "ScopedKeyResponse",
-    "ScopedKeyResponseKeyType",
-    "ScopedKeyResponseStatus",
-    "ScopedKeyResponseUserType",
     "ScriptExecuteResponse",
     "ScriptPage",
     "ScriptRefRequest",
@@ -915,16 +890,18 @@ __all__ = [
     "ScriptResponse",
     "SearchResponse",
     "SearchResult",
-    "SearchResultSourceType",
     "SearchResultsEvent",
     "SearchResultsEventEvent",
     "SearchSection",
     "SelfErasureRequest",
     "SelfErasureResponse",
-    "SelfErasureResponseStatus",
+    "SelfExportRequest",
+    "SelfExportResponse",
     "SelfSignupPolicy",
     "StorageBytesSearch",
     "StorageEntry",
+    "StoredCopiesResponse",
+    "StoredCopy",
     "TenantCredits",
     "TenantDetail",
     "TenantInferenceSection",
@@ -934,23 +911,19 @@ __all__ = [
     "TombstoneResponse",
     "TriggerFailurePage",
     "TriggerFailureResponse",
-    "TriggerFailureResponseEvent",
     "TriggerRulePage",
-    "TriggerRuleRequest",
     "TriggerRuleResponse",
     "TruncationWarningEvent",
     "TruncationWarningEventEvent",
-    "TruncationWarningEventReason",
+    "TypeCoverage",
     "UsageReportResponse",
     "UserExistsResponse",
-    "UserExistsResponseStatus",
     "UserPage",
     "UserRequest",
     "UserRequestStatus",
     "UserRequestType",
     "UserResponse",
-    "UserResponseStatus",
-    "UserResponseType",
+    "VersionRestoreRequest",
     "WritePolicy",
     "WritePolicyEntry",
     "WritePolicyOperation",

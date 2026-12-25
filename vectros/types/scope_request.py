@@ -23,11 +23,11 @@ class ScopeRequest(UniversalBaseModel):
     ] = None
     identity: typing.Optional[typing.Dict[str, str]] = pydantic.Field(default=None)
     """
-    Default ownership values stamped onto resources created with this token. Optional. Keys are ownership dimensions: `userId`, or any scope namespace in canonical `scope:<namespace>` form (e.g. `scope:org`, `scope:client`, `scope:group`). Entity values must be Vectros UUIDs — look them up with `GET /v1/users` or `GET /v1/entities/{namespace}`; custom-scope values are identifiers you define, of 1-128 characters: a letter or digit first, then letters, digits, `_` or `-`. These are the values used when a create does not state its own, and the values `${{ self.* }}` resolves to inside `data_scope`. They may be narrowed per create via the `scopes` request field. Identity does NOT bound what this token may stamp — `data_scope` does. To confine a token to its own value in a dimension, name that dimension in `data_scope` as `${{ self.scope.<namespace> }}`.
+    Default ownership values stamped onto resources created with this token. Optional. Keys are ownership dimensions: `userId`, or any scope namespace in canonical `scope:<namespace>` form (e.g. `scope:org`, `scope:client`, `scope:group`). Entity values must be Vectros UUIDs — look them up with `GET /v1/users` or `GET /v1/entities/{namespace}`; custom-scope values are identifiers you define, of 1-128 characters: a letter or digit first, then letters, digits, `_` or `-`. These are the values used when a create does not state its own, and the values `${{ self.* }}` resolves to inside `dataScope`. They may be narrowed per create via the `scopes` request field. Identity does NOT bound what this token may stamp — `dataScope` does. To confine a token to its own value in a dimension, name that dimension in `dataScope` as `${{ self.scope.<namespace> }}`.
     """
 
     data_scope: typing_extensions.Annotated[
-        typing.Optional[typing.Dict[str, typing.List[str]]],
+        typing.Optional[typing.Dict[str, typing.List[typing.Optional[str]]]],
         FieldMetadata(alias="dataScope"),
         pydantic.Field(
             alias="dataScope",

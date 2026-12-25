@@ -7,7 +7,6 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .batch_item_error import BatchItemError
-from .batch_write_result_status import BatchWriteResultStatus
 
 
 class BatchWriteResult(UniversalBaseModel):
@@ -33,9 +32,9 @@ class BatchWriteResult(UniversalBaseModel):
             description="The `externalId` you supplied for this item, echoed back when present. Null when the item carried no `externalId`.",
         ),
     ] = None
-    status: typing.Optional[BatchWriteResultStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The outcome for this item. `created` (a new record was written) and `updated` (an existing record was matched — overwritten with `?upsert=true`, or returned unchanged) are successes. `conflict` is a uniqueness or version conflict; `invalid` is a validation failure; `forbidden` means your credential lacks the scope or ownership this item required, so the fix is to your credential rather than to the item; `not_committed` means this item itself was fine but an `all_or_nothing` batch was aborted by a different item, so nothing was written and resubmitting the batch with that item fixed will write this one unchanged.
+    The outcome for this item. `created` (a new record was written) and `updated` (an existing record was matched — overwritten with `?upsert=true`, or returned unchanged) are successes. `conflict` is a uniqueness or version conflict; `invalid` is a validation failure; `forbidden` means your credential lacks the scope or ownership this item required, so the fix is to your credential rather than to the item; `not_committed` means this item itself was fine but an `all_or_nothing` batch was aborted by a different item, so nothing was written and resubmitting the batch with that item fixed will write this one unchanged; `not_attempted` means a `best_effort` request ran out of time before it started this item, so nothing was written or charged for it: send it again.
     """
 
     error: typing.Optional[BatchItemError] = None

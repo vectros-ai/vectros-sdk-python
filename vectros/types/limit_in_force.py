@@ -4,7 +4,6 @@ import typing
 
 import pydantic
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
-from .limit_in_force_source import LimitInForceSource
 
 
 class LimitInForce(UniversalBaseModel):
@@ -17,7 +16,7 @@ class LimitInForce(UniversalBaseModel):
     The value admission applies
     """
 
-    source: typing.Optional[LimitInForceSource] = pydantic.Field(default=None)
+    source: typing.Optional[str] = pydantic.Field(default=None)
     """
     Where the value comes from: `plan` (your plan's default), `override` (a value set for your account), `planMaximum` (a value set for your account, held at your plan's maximum) or `platformMaximum` (held at the platform maximum in force). `null` for a token confined to one app context, which sees the value only.
     """

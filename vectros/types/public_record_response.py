@@ -26,7 +26,7 @@ class PublicRecordResponse(UniversalBaseModel):
     The record type.
     """
 
-    fields: typing.Optional[typing.Dict[str, typing.Dict[str, typing.Any]]] = pydantic.Field(default=None)
+    fields: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)
     """
     The record's public fields.
     """
@@ -55,6 +55,10 @@ class PublicRecordResponse(UniversalBaseModel):
             description="Search results only, when the search was sent with `near.lat`, `near.lon` and `near.radius`: the great-circle distance in metres, to 0.1 m, from the search centre (rounded to 3 decimal places) to the record's public location. Where `geoPrecision` gives that location a cell size, the distance is to the public cell centre, not to the real location, and the radius is applied to the cell centre too. Absent on a record with no location, which a search with `unlocated=include` keeps.",
         ),
     ] = None
+    highlights: typing.Optional[typing.Dict[str, typing.List[typing.List[int]]]] = pydantic.Field(default=None)
+    """
+    Search results only, when the search was sent with `highlight=true`: where the words of `q` appear in the record's public text fields. Each key is a searchable field of `fields` whose value is a string; its value lists the matched words as `[start, end]` pairs, in order, where `start` is the offset of the word's first character and `end` the offset just after its last, in UTF-16 code units of the value as served. A word is matched the way this search matched it: with the same `textMode`, `stopwords` and `stemming`, so in a `text` search `invoice` also marks `invoices` unless the type indexes without stemming or `stemming=false`. A field with no match is left out, and at most 50 words are given per field. Only the first 65,536 UTF-16 code units of a field are marked. At most 262,144 UTF-16 code units of a record are scanned, its fields in the order served. An empty object means no public text field matched, for example a `hybrid` result found by meaning only.
+    """
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

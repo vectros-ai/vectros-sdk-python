@@ -12,6 +12,7 @@ if typing.TYPE_CHECKING:
     from .agents.client import AgentsClient, AsyncAgentsClient
     from .auth.client import AsyncAuthClient, AuthClient
     from .compliance.client import AsyncComplianceClient, ComplianceClient
+    from .connectors.client import AsyncConnectorsClient, ConnectorsClient
     from .documents.client import AsyncDocumentsClient, DocumentsClient
     from .folders.client import AsyncFoldersClient, FoldersClient
     from .identity.client import AsyncIdentityClient, IdentityClient
@@ -93,6 +94,7 @@ class VectrosApi:
         )
         self._auth: typing.Optional[AuthClient] = None
         self._agents: typing.Optional[AgentsClient] = None
+        self._connectors: typing.Optional[ConnectorsClient] = None
         self._documents: typing.Optional[DocumentsClient] = None
         self._identity: typing.Optional[IdentityClient] = None
         self._compliance: typing.Optional[ComplianceClient] = None
@@ -120,6 +122,14 @@ class VectrosApi:
 
             self._agents = AgentsClient(client_wrapper=self._client_wrapper)
         return self._agents
+
+    @property
+    def connectors(self):
+        if self._connectors is None:
+            from .connectors.client import ConnectorsClient  # noqa: E402
+
+            self._connectors = ConnectorsClient(client_wrapper=self._client_wrapper)
+        return self._connectors
 
     @property
     def documents(self):
@@ -300,6 +310,7 @@ class AsyncVectrosApi:
         )
         self._auth: typing.Optional[AsyncAuthClient] = None
         self._agents: typing.Optional[AsyncAgentsClient] = None
+        self._connectors: typing.Optional[AsyncConnectorsClient] = None
         self._documents: typing.Optional[AsyncDocumentsClient] = None
         self._identity: typing.Optional[AsyncIdentityClient] = None
         self._compliance: typing.Optional[AsyncComplianceClient] = None
@@ -327,6 +338,14 @@ class AsyncVectrosApi:
 
             self._agents = AsyncAgentsClient(client_wrapper=self._client_wrapper)
         return self._agents
+
+    @property
+    def connectors(self):
+        if self._connectors is None:
+            from .connectors.client import AsyncConnectorsClient  # noqa: E402
+
+            self._connectors = AsyncConnectorsClient(client_wrapper=self._client_wrapper)
+        return self._connectors
 
     @property
     def documents(self):

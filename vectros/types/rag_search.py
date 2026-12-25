@@ -19,7 +19,7 @@ class RagSearch(UniversalBaseModel):
 
     mode: typing.Optional[RagSearchMode] = pydantic.Field(default=None)
     """
-    Retrieval mode: `HYBRID` combines keyword and semantic search, `SEMANTIC` uses vector similarity only, `TEXT` uses keyword (BM25) matching only. Defaults to `HYBRID`.
+    Retrieval mode: `HYBRID` combines keyword and semantic search, `SEMANTIC` uses vector similarity only, `TEXT` uses keyword (BM25) matching only. Defaults to `HYBRID`. The keyword part uses the beginning of the question, up to 64 different words.
     """
 
     limit: typing.Optional[int] = pydantic.Field(default=None)
@@ -29,7 +29,7 @@ class RagSearch(UniversalBaseModel):
 
     filters: typing.Optional[typing.Dict[str, FilterValue]] = pydantic.Field(default=None)
     """
-    Field filters to apply to your indexed content, as a map of field name to required value.
+    Field filters to apply to your indexed content, as a map of field name to required value. A filter on `context_id` or `tenant_id` is a `400`: retrieval covers what the credential can read.
     """
 
     user_id: typing_extensions.Annotated[

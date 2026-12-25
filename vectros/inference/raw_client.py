@@ -120,7 +120,7 @@ class RawInferenceClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> typing.Iterator[HttpResponse[typing.Iterator[ChatStreamEvent]]]:
         """
-        Streams a model response as Server-Sent Events (SSE). Send the full conversation history in the `messages` array; a message with role `system` is extracted and used as the system prompt. On a pre-paid account, token cost is debited from your inference balance; usage-billed accounts accrue it for post-billing. A request routed through your own `providerAlias` incurs no Vectros token cost. A per-call platform fee is charged to your monthly credit allowance, except when the call fails before any output is streamed: 0.2 credits for a call of up to 60 seconds, then 1 credit per 5 minutes of the call's duration. Requires the `inference:r` scope.
+        Streams a model response as Server-Sent Events (SSE). Send the full conversation history in the `messages` array; a message with role `system` is extracted and used as the system prompt. On a pre-paid account, token cost is debited from your inference balance; usage-billed accounts accrue it for post-billing. A request routed through your own `providerAlias` incurs no Vectros token cost. A per-call platform fee is charged to your monthly credit allowance, except when the call fails before any output is streamed: 0.2 credits for a call of up to 30 seconds, then 2 credits per 5 minutes of the call's duration. Requires the `inference:r` scope.
 
         Parameters
         ----------
@@ -131,22 +131,22 @@ class RawInferenceClient:
             Model alias to use, from the list returned by `GET /v1/models`. Defaults to `claude-haiku-5-5`. `claude-haiku-4-5` remains available: name it to use that model. When `providerAlias` is set, this instead names the MODEL on that BYO provider's own id space (opaque to Vectros) — falls back to the provider config's own default model when omitted.
 
         max_tokens : typing.Optional[int]
-            Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
+            Maximum number of tokens to generate. Defaults to 2048; a value below 1 is refused with a 400, and one above the maximum of 8192 is lowered to it.
 
         temperature : typing.Optional[float]
-            Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
 
         top_p : typing.Optional[float]
-            Top-p (nucleus) sampling. Ignored when `temperature` is greater than 0, and for a model that does not accept sampling settings.
+            Top-p (nucleus) sampling, between 0.0 and 1.0. Ignored when `temperature` is greater than 0, and for a model that does not accept sampling settings.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting. Configure data residency under Data Residency and Region settings in the developer portal.
 
         provider_alias : typing.Optional[str]
-            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform — this field is entirely additive.
+            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform.
 
         reasoning : typing.Optional[ChatRequestReasoning]
-            Whether to receive the model's reasoning. `omit` (the default) leaves the stream exactly as it was: reasoning is not sent. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
+            Whether to receive the model's reasoning. `omit` (the default) sends no reasoning. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -345,19 +345,19 @@ class RawInferenceClient:
             Model alias to use, from the list returned by `GET /v1/models`. Defaults to `claude-haiku-5-5`. `claude-haiku-4-5` remains available: name it to use that model. When `providerAlias` is set, this instead names the MODEL on that BYO provider's own id space (opaque to Vectros) — falls back to the provider config's own default model when omitted.
 
         max_tokens : typing.Optional[int]
-            Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
+            Maximum number of tokens to generate. Defaults to 2048; a value below 1 is refused with a 400, and one above the maximum of 8192 is lowered to it.
 
         temperature : typing.Optional[float]
-            Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature, between 0.0 and 1.0. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting.
 
         provider_alias : typing.Optional[str]
-            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform — this field is entirely additive.
+            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform.
 
         reasoning : typing.Optional[DocumentAskRequestReasoning]
-            Whether to receive the model's reasoning. `omit` (the default) leaves the stream exactly as it was: reasoning is not sent. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
+            Whether to receive the model's reasoning. `omit` (the default) sends no reasoning. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -565,19 +565,19 @@ class RawInferenceClient:
         search : typing.Optional[RagSearch]
 
         max_tokens : typing.Optional[int]
-            Maximum number of tokens to generate. Defaults to 1024; the maximum is 4096.
+            Maximum number of tokens to generate. Defaults to 1024; a value below 1 is refused with a 400, and one above the maximum of 4096 is lowered to it.
 
         temperature : typing.Optional[float]
-            Sampling temperature. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature, between 0.0 and 1.0. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting.
 
         provider_alias : typing.Optional[str]
-            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform — this field is entirely additive.
+            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform.
 
         reasoning : typing.Optional[RagRequestReasoning]
-            Whether to receive the model's reasoning. `omit` (the default) leaves the stream exactly as it was: reasoning is not sent. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
+            Whether to receive the model's reasoning. `omit` (the default) sends no reasoning. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -838,7 +838,7 @@ class AsyncRawInferenceClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> typing.AsyncIterator[AsyncHttpResponse[typing.AsyncIterator[ChatStreamEvent]]]:
         """
-        Streams a model response as Server-Sent Events (SSE). Send the full conversation history in the `messages` array; a message with role `system` is extracted and used as the system prompt. On a pre-paid account, token cost is debited from your inference balance; usage-billed accounts accrue it for post-billing. A request routed through your own `providerAlias` incurs no Vectros token cost. A per-call platform fee is charged to your monthly credit allowance, except when the call fails before any output is streamed: 0.2 credits for a call of up to 60 seconds, then 1 credit per 5 minutes of the call's duration. Requires the `inference:r` scope.
+        Streams a model response as Server-Sent Events (SSE). Send the full conversation history in the `messages` array; a message with role `system` is extracted and used as the system prompt. On a pre-paid account, token cost is debited from your inference balance; usage-billed accounts accrue it for post-billing. A request routed through your own `providerAlias` incurs no Vectros token cost. A per-call platform fee is charged to your monthly credit allowance, except when the call fails before any output is streamed: 0.2 credits for a call of up to 30 seconds, then 2 credits per 5 minutes of the call's duration. Requires the `inference:r` scope.
 
         Parameters
         ----------
@@ -849,22 +849,22 @@ class AsyncRawInferenceClient:
             Model alias to use, from the list returned by `GET /v1/models`. Defaults to `claude-haiku-5-5`. `claude-haiku-4-5` remains available: name it to use that model. When `providerAlias` is set, this instead names the MODEL on that BYO provider's own id space (opaque to Vectros) — falls back to the provider config's own default model when omitted.
 
         max_tokens : typing.Optional[int]
-            Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
+            Maximum number of tokens to generate. Defaults to 2048; a value below 1 is refused with a 400, and one above the maximum of 8192 is lowered to it.
 
         temperature : typing.Optional[float]
-            Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
 
         top_p : typing.Optional[float]
-            Top-p (nucleus) sampling. Ignored when `temperature` is greater than 0, and for a model that does not accept sampling settings.
+            Top-p (nucleus) sampling, between 0.0 and 1.0. Ignored when `temperature` is greater than 0, and for a model that does not accept sampling settings.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting. Configure data residency under Data Residency and Region settings in the developer portal.
 
         provider_alias : typing.Optional[str]
-            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform — this field is entirely additive.
+            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform.
 
         reasoning : typing.Optional[ChatRequestReasoning]
-            Whether to receive the model's reasoning. `omit` (the default) leaves the stream exactly as it was: reasoning is not sent. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
+            Whether to receive the model's reasoning. `omit` (the default) sends no reasoning. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -1063,19 +1063,19 @@ class AsyncRawInferenceClient:
             Model alias to use, from the list returned by `GET /v1/models`. Defaults to `claude-haiku-5-5`. `claude-haiku-4-5` remains available: name it to use that model. When `providerAlias` is set, this instead names the MODEL on that BYO provider's own id space (opaque to Vectros) — falls back to the provider config's own default model when omitted.
 
         max_tokens : typing.Optional[int]
-            Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192.
+            Maximum number of tokens to generate. Defaults to 2048; a value below 1 is refused with a 400, and one above the maximum of 8192 is lowered to it.
 
         temperature : typing.Optional[float]
-            Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature, between 0.0 and 1.0. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting.
 
         provider_alias : typing.Optional[str]
-            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform — this field is entirely additive.
+            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform.
 
         reasoning : typing.Optional[DocumentAskRequestReasoning]
-            Whether to receive the model's reasoning. `omit` (the default) leaves the stream exactly as it was: reasoning is not sent. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
+            Whether to receive the model's reasoning. `omit` (the default) sends no reasoning. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -1283,19 +1283,19 @@ class AsyncRawInferenceClient:
         search : typing.Optional[RagSearch]
 
         max_tokens : typing.Optional[int]
-            Maximum number of tokens to generate. Defaults to 1024; the maximum is 4096.
+            Maximum number of tokens to generate. Defaults to 1024; a value below 1 is refused with a 400, and one above the maximum of 4096 is lowered to it.
 
         temperature : typing.Optional[float]
-            Sampling temperature. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default.
+            Sampling temperature, between 0.0 and 1.0. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
 
         allow_global_region : typing.Optional[bool]
             Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting.
 
         provider_alias : typing.Optional[str]
-            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform — this field is entirely additive.
+            Route this request through a BYO (bring-your-own) model provider config instead of the platform — the alias of a provider config your account has activated (a customer-supplied Anthropic key or OpenAI-compatible endpoint). Requires the corresponding risk waiver on your account and, if the account has accepted the Business Associate Agreement in the developer portal (or Vectros cannot establish whether it has), a current attestation on that provider config; otherwise, or if the alias is unknown or inactive, the request is rejected with 403. The request is sent to the endpoint on that config: `allowGlobalRegion` and your residency settings do not apply, and the provider determines where it is processed. If neither `model` nor the config's default model is set, the request is rejected with 400. When omitted, the request is served by the platform.
 
         reasoning : typing.Optional[RagRequestReasoning]
-            Whether to receive the model's reasoning. `omit` (the default) leaves the stream exactly as it was: reasoning is not sent. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
+            Whether to receive the model's reasoning. `omit` (the default) sends no reasoning. `stream` sends it as `reasoning_delta` events ahead of the `content_delta` events of the answer, for a model that reasons; a model that does not reason sends none. Reasoning counts against `maxTokens` and is billed as output whether or not you receive it, and `done` is unchanged. Vectros does not log or store the reasoning. The reasoning can quote your documents or messages, so treat it as you treat the answer. Applies to platform-hosted models; a request routed through `providerAlias` ignores it.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.

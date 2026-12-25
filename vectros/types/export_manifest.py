@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .export_manifest_format import ExportManifestFormat
 
 
 class ExportManifest(UniversalBaseModel):
@@ -22,9 +21,9 @@ class ExportManifest(UniversalBaseModel):
             description="Schema version of the manifest and payload, for forward-compatible parsing. It is bumped whenever the exported row schema changes, so branch your parsing logic on this value.",
         ),
     ] = None
-    format: typing.Optional[ExportManifestFormat] = pydantic.Field(default=None)
+    format: typing.Optional[str] = pydantic.Field(default=None)
     """
-    Serialization format of the payload. NDJSON (newline-delimited JSON, one row per line) is the only supported format.
+    Serialization format of the payload: `ndjson` (newline-delimited JSON, one row per line).
     """
 
     size_bytes: typing_extensions.Annotated[
@@ -134,6 +133,22 @@ class ExportManifest(UniversalBaseModel):
         pydantic.Field(
             alias="externalizedPayloads",
             description="How many exported records and documents have a payload stored outside the table (storage profile `LARGE_PAYLOAD`, or a `STANDARD` payload of 4 KB or more). Each counts as at least 8,000 bytes in the export's charge.",
+        ),
+    ] = None
+    rows_excluded_from_person_export: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="rowsExcludedFromPersonExport"),
+        pydantic.Field(
+            alias="rowsExcludedFromPersonExport",
+            description="For a subject export only: how many of the person's records, documents, folders and references were left out because their schema, or for untyped documents and folders their app context, is excluded from person-level exports. `manifest.json` names each schema with its count. 0 when the request set `includeExcludedFromPersonExport`.",
+        ),
+    ] = None
+    included_excluded_from_person_export: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="includedExcludedFromPersonExport"),
+        pydantic.Field(
+            alias="includedExcludedFromPersonExport",
+            description="For a subject export only: true when the request set `includeExcludedFromPersonExport`, so data excluded from person-level exports was exported anyway.",
         ),
     ] = None
     manifest_sha256: typing_extensions.Annotated[

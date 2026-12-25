@@ -11,7 +11,7 @@ from .resolved_scope import ResolvedScope
 
 class TokenExchangeResponse(UniversalBaseModel):
     """
-    RFC 8693 token-exchange success response.
+    Token-exchange success response, modelled on RFC 8693.
     """
 
     access_token: typing.Optional[str] = pydantic.Field(default=None)

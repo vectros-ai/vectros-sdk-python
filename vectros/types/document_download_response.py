@@ -36,7 +36,7 @@ class DocumentDownloadResponse(UniversalBaseModel):
         FieldMetadata(alias="fileType"),
         pydantic.Field(
             alias="fileType",
-            description="The media type the file was uploaded with (the document's `fileType`): the uploader's declaration, not checked against the file's content.",
+            description="The media type the file was uploaded with (the document's `fileType`): the uploader's declaration, not checked against the file's content. For a document of a `PUBLIC_MEDIA` type, the media type of the processed image the link returns.",
         ),
     ] = None
 

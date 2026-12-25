@@ -7,7 +7,6 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .acting_via_response import ActingViaResponse
-from .read_access_log_response_action import ReadAccessLogResponseAction
 from .read_access_subject import ReadAccessSubject
 
 
@@ -41,9 +40,9 @@ class ReadAccessLogResponse(UniversalBaseModel):
             description="The credential (API key / scoped token key id) that performed the read — the actor.",
         ),
     ] = None
-    action: typing.Optional[ReadAccessLogResponseAction] = pydantic.Field(default=None)
+    action: typing.Optional[str] = pydantic.Field(default=None)
     """
-    What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, and a create that returned one that already existed), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject).
+    What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, and a create that returned one that already existed), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject), or `aggregate` (a count or aggregate over a record type: one entry per call, naming no subject, with the record type as `resourceType` and the match, owner filter and aggregates, by field name and never by value, as `resourceId`).
     """
 
     resource_type: typing_extensions.Annotated[
@@ -70,20 +69,12 @@ class ReadAccessLogResponse(UniversalBaseModel):
             description="True only if at least one sensitive field was actually returned unmasked in this read — not merely that the caller's token carried scope to read sensitive fields. The revealed value itself is never recorded.",
         ),
     ] = None
-    audit_disposition: typing_extensions.Annotated[
-        typing.Optional[str],
-        FieldMetadata(alias="auditDisposition"),
-        pydantic.Field(
-            alias="auditDisposition",
-            description="The retention disposition this row was recorded under: `retain`, `retain-redacted`, or `delete`.",
-        ),
-    ] = None
     retain_until: typing_extensions.Annotated[
         typing.Optional[str],
         FieldMetadata(alias="retainUntil"),
         pydantic.Field(
             alias="retainUntil",
-            description="The earliest this row may be disposed of, recorded at write time (ISO-8601 UTC). The retention purge removes a row only when your current retention disposition is `delete` and its retention time has passed; a row is also removed when its app context or account is deleted. Null when no retention duration was set at write time; such a row is then held to at least the platform default (about 7 years) if you later choose `delete`.",
+            description="The earliest this row may be disposed of, recorded at write time (ISO-8601 UTC). The retention purge removes a row once its retention time has passed, unless your retention setting keeps records (`retain`); a row is also removed when its app context or account is deleted. Null when no retention duration was set at write time; such a row is then held to at least the platform default (about 7 years).",
         ),
     ] = None
     recipient_ref: typing_extensions.Annotated[

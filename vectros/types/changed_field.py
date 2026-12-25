@@ -19,12 +19,12 @@ class ChangedField(UniversalBaseModel):
     """
 
     source_val: typing_extensions.Annotated[
-        typing.Optional[typing.Dict[str, typing.Any]],
+        typing.Optional[typing.Any],
         FieldMetadata(alias="sourceVal"),
         pydantic.Field(alias="sourceVal", description="Field value before the change (type depends on the field)."),
     ] = None
     target_val: typing_extensions.Annotated[
-        typing.Optional[typing.Dict[str, typing.Any]],
+        typing.Optional[typing.Any],
         FieldMetadata(alias="targetVal"),
         pydantic.Field(alias="targetVal", description="Field value after the change (type depends on the field)."),
     ] = None

@@ -10,12 +10,12 @@ from ..core.serialization import FieldMetadata
 
 class ActingViaResponse(UniversalBaseModel):
     """
-    The automated execution through which a call was made on behalf of the credential that authorized it, such as a tool call made by an agent run. Present only for calls made by such an execution; absent for calls made directly with a credential. It does not replace the credential: the caller named on the same entry remains the party whose authority the call used.
+    The automated execution through which a call was made on behalf of the credential that authorized it, such as a tool call made by an agent run, or a call made through one of your hosted MCP connectors. Present only for calls made by such an execution; absent for calls made directly with a credential. It does not replace the credential: the caller named on the same entry remains the party whose authority the call used.
     """
 
     kind: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The kind of execution: `agent-run`, a run of a stored agent; or `script`, a script version a record type's `writePolicy` admitted for this write. This is an open set: new kinds may be added without notice, so treat an unrecognized value as a valid kind you do not interpret.
+    The kind of execution: `agent-run`, a run of a stored agent; `script`, a script version a record type's `writePolicy` admitted for this write; or `mcp-connector`, a session of one of your hosted MCP connectors (one sign-in and its refreshes). This is an open set: new kinds may be added without notice, so treat an unrecognized value as a valid kind you do not interpret.
     """
 
     actor_id: typing_extensions.Annotated[
@@ -23,7 +23,7 @@ class ActingViaResponse(UniversalBaseModel):
         FieldMetadata(alias="actorId"),
         pydantic.Field(
             alias="actorId",
-            description="Identifier of the definition that acted. For `agent-run`, the ID of the stored agent; for `script`, the script's name and version (`name@version`).",
+            description="Identifier of the definition that acted. For `agent-run`, the ID of the stored agent; for `script`, the script's name and version (`name@version`); for `mcp-connector`, the ID of the connector.",
         ),
     ] = None
     run_id: typing_extensions.Annotated[
@@ -31,12 +31,12 @@ class ActingViaResponse(UniversalBaseModel):
         FieldMetadata(alias="runId"),
         pydantic.Field(
             alias="runId",
-            description="Identifier of the execution that made the call. For `agent-run`, the ID of the run; for `script`, the ID of the script execution. Treat it as opaque: for other kinds it may be a composite reference.",
+            description="Identifier of the execution that made the call. For `agent-run`, the ID of the run; for `script`, the ID of the script execution; for `mcp-connector`, the ID of the connector session. Treat it as opaque: for other kinds it may be a composite reference.",
         ),
     ] = None
     tool: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The tool the execution called to make this call, when it made it through a tool. For `agent-run`, the name of the tool the run called. For `script`, the script version's `seal`.
+    The tool the execution called to make this call, when it made it through a tool. For `agent-run`, the name of the tool the run called. For `script`, the script version's `seal`. For `mcp-connector`, the name of the MCP tool the connected client called; absent for a call the connector made outside any one tool.
     """
 
     if IS_PYDANTIC_V2:

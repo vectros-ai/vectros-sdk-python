@@ -28,6 +28,22 @@ class GeocodingSection(UniversalBaseModel):
         FieldMetadata(alias="creditsMilli"),
         pydantic.Field(alias="creditsMilli", description="credits in milli-credit precision (exact)"),
     ] = None
+    lookups_today_live: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="lookupsTodayLive"),
+        pydantic.Field(
+            alias="lookupsTodayLive",
+            description="Addresses the geocoding provider has looked up so far today (UTC) in the live environment, counted against `limits.geocodeLookupsPerDay`. Absent for a token confined to one app context, and when the count could not be read.",
+        ),
+    ] = None
+    lookups_today_test: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="lookupsTodayTest"),
+        pydantic.Field(
+            alias="lookupsTodayTest",
+            description="Addresses the geocoding provider has looked up so far today (UTC) in the test environment, counted against `limits.geocodeLookupsPerDay`. Absent for a token confined to one app context, and when the count could not be read.",
+        ),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

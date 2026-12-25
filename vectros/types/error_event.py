@@ -24,7 +24,7 @@ class ErrorEvent(UniversalBaseModel):
 
     code: str = pydantic.Field()
     """
-    A stable, machine-readable error code (for example, `inference_error`).
+    A stable, machine-readable error code (for example, `inference_error`). New values may be added in any release: handle one you do not know as a general failure.
     """
 
     if IS_PYDANTIC_V2:

@@ -7,8 +7,6 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .export_manifest import ExportManifest
-from .export_request_response_scope import ExportRequestResponseScope
-from .export_request_response_status import ExportRequestResponseStatus
 from .export_volume import ExportVolume
 
 
@@ -25,12 +23,12 @@ class ExportRequestResponse(UniversalBaseModel):
             description="Opaque identifier for the export job. Pass this to `GET /v1/admin/export/{id}` to poll for status and, once complete, the download URL.",
         ),
     ] = None
-    status: typing.Optional[ExportRequestResponseStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     Current status of the job. `accepted` immediately after submission, then `processing` while the export runs, then either `completed` (the download URL and manifest are populated) or `failed` (see `failureReason`).
     """
 
-    scope: typing.Optional[ExportRequestResponseScope] = pydantic.Field(default=None)
+    scope: typing.Optional[str] = pydantic.Field(default=None)
     """
     Echoes the scope you requested: `tenant` for a full export of your account, or `subject` for a single end-subject's data.
     """
@@ -69,7 +67,7 @@ class ExportRequestResponse(UniversalBaseModel):
         FieldMetadata(alias="downloadUrl"),
         pydantic.Field(
             alias="downloadUrl",
-            description="Short-lived presigned URL for the export's `manifest.json`, which lists every volume and every file in it with its size and SHA-256. Present once `status` is `completed` and while the export is kept (7 days); null otherwise. Treat it as a secret — anyone with the URL can download it until it expires.",
+            description="Short-lived presigned URL for the export's `manifest.json`, which lists every volume and every file in it with its size and SHA-256. Present once `status` is `completed` and while the export is available (7 days); null otherwise. Treat it as a secret — anyone with the URL can download it until it expires.",
         ),
     ] = None
     expires_at: typing_extensions.Annotated[
@@ -85,13 +83,13 @@ class ExportRequestResponse(UniversalBaseModel):
         FieldMetadata(alias="failureReason"),
         pydantic.Field(
             alias="failureReason",
-            description="Reason the export failed, when `status` is `failed`: `size_limit_exceeded` (past the plan's export size), `time_limit_exceeded` (still running 2 days after it was accepted), `account_not_active` (the account was suspended or closed while it ran) or `internal_error` (a platform failure: not counted toward the daily number of exports). A failed export is never charged. Null otherwise.",
+            description="Reason the export failed, when `status` is `failed`: `size_limit_exceeded` (past the plan's export size), `time_limit_exceeded` (still running 2 days after it was accepted), `account_not_active` (the account was suspended or closed while it ran) or `internal_error` (a platform failure: not counted toward the daily number of exports). A failed export is never charged. `revoked_after_erasure`: this export contains data that was erased or deleted after the export started. Start a new export. A `completed` export with this reason keeps its status but no longer returns download URLs; one still running is `failed` with it. Null otherwise.",
         ),
     ] = None
     manifest: typing.Optional[ExportManifest] = None
     volumes: typing.Optional[typing.List[ExportVolume]] = pydantic.Field(default=None)
     """
-    The export's volumes, each with its own short-lived download URL. Present once `status` is `completed` and while the export is kept (7 days).
+    The export's volumes, each with its own short-lived download URL. Present once `status` is `completed` and while the export is available (7 days).
     """
 
     if IS_PYDANTIC_V2:

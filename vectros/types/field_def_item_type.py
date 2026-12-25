@@ -2,4 +2,4 @@
 
 import typing
 
-FieldDefItemType = typing.Union[typing.Literal["string", "number", "boolean", "date", "instant"], typing.Any]
+FieldDefItemType = typing.Union[typing.Literal["string", "number", "boolean", "date", "instant", "object"], typing.Any]

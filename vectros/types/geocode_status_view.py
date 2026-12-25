@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .geocode_status_view_status import GeocodeStatusViewStatus
 
 
 class GeocodeStatusView(UniversalBaseModel):
@@ -14,7 +13,7 @@ class GeocodeStatusView(UniversalBaseModel):
     How a geo field's coordinates were obtained.
     """
 
-    status: typing.Optional[GeocodeStatusViewStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     SUPPLIED: you sent the coordinates with this address. PENDING: the address is being geocoded; the field is empty until it is done (`reason` DAILY_LIMIT: the tenant's daily geocoding limit is reached, and it is retried on a later day). OK: the field holds the address's coordinates. NOT_FOUND: the address could not be located; it is tried again when the address changes. LOW_CONFIDENCE: the address was found only as an uncertain match, so the field gets no coordinates; it is tried again when the address changes, or on request (`POST /v1/records/{id}/geocode`). FAILED: no coordinates could be obtained; `reason` says why.
     """

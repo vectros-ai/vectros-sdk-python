@@ -6,8 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .user_response_status import UserResponseStatus
-from .user_response_type import UserResponseType
 
 
 class UserResponse(UniversalBaseModel):
@@ -37,14 +35,14 @@ class UserResponse(UniversalBaseModel):
     The user's email address.
     """
 
-    status: typing.Optional[UserResponseStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     The user's lifecycle status. `ACTIVE` and `SUSPENDED` apply to normal users; `PENDING` marks an invited user who has not yet completed acceptance.
     """
 
-    type: typing.Optional[UserResponseType] = pydantic.Field(default=None)
+    type: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The kind of user: `HUMAN` for a real person, or `SERVICE` for a bot, agent, or automated integration. Users created before this field existed are reported as `HUMAN`.
+    The kind of user: `HUMAN` for a real person, or `SERVICE` for a bot, agent, or automated integration.
     """
 
     payload: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)

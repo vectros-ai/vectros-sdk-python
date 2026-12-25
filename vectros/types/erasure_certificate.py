@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .erasure_certificate_audit_disposition import ErasureCertificateAuditDisposition
 from .erasure_context_result import ErasureContextResult
 
 
@@ -20,7 +19,7 @@ class ErasureCertificate(UniversalBaseModel):
         FieldMetadata(alias="contextsSwept"),
         pydantic.Field(
             alias="contextsSwept",
-            description="The contexts that were actually swept. When you omit or leave the request's context scope empty, this lists every context of your account, whether or not the subject held data in it. Any context not listed here was not erased.",
+            description="The contexts that were actually swept. When you omit the request's `contextScope`, this lists every context of your account, whether or not the subject held data in it. Any context not listed here was not erased.",
         ),
     ] = None
     per_context: typing_extensions.Annotated[
@@ -36,7 +35,7 @@ class ErasureCertificate(UniversalBaseModel):
         FieldMetadata(alias="danglingReferences"),
         pydantic.Field(
             alias="danglingReferences",
-            description="Number of rows that referenced the erased subject through a reverse-indexed `reference` field, counted before the erasure ran (including any such rows that the same request then deleted); it can include a row that references another subject of a different type holding the same value. Reverse indexing is a schema setting the public API does not offer, so this is 0 for schemas created through it; a plain `reference` field, or an id copied into a text field, is not counted. This is a report for your own diagnosis: erasure does not change records it does not solely own, so nothing is repaired for you.",
+            description="Number of rows that referenced the erased subject through a reverse-indexed `reference` field, counted before the erasure ran (including any such rows that the same request then deleted); it can include a row that references another subject of a different type holding the same value. Reverse indexing is a schema setting the public API does not offer, so this is 0 for schemas created through it; a plain `reference` field, or an id copied into a text field, is not counted. This is a report for your own diagnosis: erasure does not change the rows it keeps, so nothing is repaired for you.",
         ),
     ] = None
     shared_rows_skipped: typing_extensions.Annotated[
@@ -44,15 +43,15 @@ class ErasureCertificate(UniversalBaseModel):
         FieldMetadata(alias="sharedRowsSkipped"),
         pydantic.Field(
             alias="sharedRowsSkipped",
-            description="Number of rows the subject owned together with another owner scope or principal. These are kept and counted here, not erased: erasure removes only rows the subject solely owns.",
+            description="Number of rows the subject owned together with another owner scope or principal. These are kept and counted here, not erased. A co-owned record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`) is erased, and is counted as deleted instead.",
         ),
     ] = None
     audit_disposition: typing_extensions.Annotated[
-        typing.Optional[ErasureCertificateAuditDisposition],
+        typing.Optional[str],
         FieldMetadata(alias="auditDisposition"),
         pydantic.Field(
             alias="auditDisposition",
-            description="The audit-trail disposition that was applied, echoing the request. `purge` means the audit records of the erased rows were removed; stored audit payloads are deleted asynchronously and follow shortly after the request completes, and a delete that cannot complete is retried and raised to Vectros operations, so a completed request does not by itself prove every payload is already gone.",
+            description="The audit-trail disposition that was applied, echoing the request: `retain-redacted` or `purge`. `purge` means the audit records of the erased rows and their stored audit payloads were removed before the request completed.",
         ),
     ] = None
     identity_retained: typing_extensions.Annotated[

@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .user_exists_response_status import UserExistsResponseStatus
 
 
 class UserExistsResponse(UniversalBaseModel):
@@ -16,7 +15,7 @@ class UserExistsResponse(UniversalBaseModel):
 
     exists: bool = pydantic.Field()
     """
-    Whether a user with the given email holds an access profile in the given app context.
+    Whether a user with the given email holds an active access profile in the given app context.
     """
 
     user_id: typing_extensions.Annotated[
@@ -26,9 +25,9 @@ class UserExistsResponse(UniversalBaseModel):
             alias="userId", description="The matching user's Vectros-assigned UUID. Present only when `exists` is true."
         ),
     ] = None
-    status: typing.Optional[UserExistsResponseStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The matching user's lifecycle status. Present only when `exists` is true.
+    The matching user's lifecycle status: `ACTIVE`, `SUSPENDED` or `PENDING`. Present only when `exists` is true.
     """
 
     if IS_PYDANTIC_V2:

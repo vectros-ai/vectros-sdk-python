@@ -17,6 +17,9 @@ class SearchSection(UniversalBaseModel):
     """
 
     queries: typing.Optional[QueryCounts] = None
+    public_queries: typing_extensions.Annotated[
+        typing.Optional[QueryCounts], FieldMetadata(alias="publicQueries"), pydantic.Field(alias="publicQueries")
+    ] = None
     ingest: typing.Optional[IngestCounts] = None
     index_storage_bytes: typing_extensions.Annotated[
         typing.Optional[StorageBytesSearch],

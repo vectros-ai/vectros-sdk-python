@@ -51,6 +51,11 @@ class LimitsSection(UniversalBaseModel):
         FieldMetadata(alias="requestsPerMinute"),
         pydantic.Field(alias="requestsPerMinute"),
     ] = None
+    geocode_lookups_per_day: typing_extensions.Annotated[
+        typing.Optional[LimitInForce],
+        FieldMetadata(alias="geocodeLookupsPerDay"),
+        pydantic.Field(alias="geocodeLookupsPerDay"),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .public_view_window_state_def_status import PublicViewWindowStateDefStatus
 
 
 class PublicViewWindowStateDef(UniversalBaseModel):
@@ -14,7 +13,7 @@ class PublicViewWindowStateDef(UniversalBaseModel):
     Read-only: whether a public search of the type can be bounded by publish time.
     """
 
-    status: typing.Optional[PublicViewWindowStateDefStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     `ready`: a public search can take `publishedAfter` and `publishedBefore`. `preparing`: the type's existing records are being re-indexed with their publish time in the background; until it finishes such a search answers `400` `PUBLIC_SEARCH_WINDOW_NOT_READY`. `unavailable`: it is not being prepared now; saving the schema starts the preparation again, and one stopped at the account's monthly credit limit (`stoppedAtLimit`) also continues when the next billing period starts.
     """

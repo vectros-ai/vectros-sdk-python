@@ -8,9 +8,6 @@ from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .geocode_status_view import GeocodeStatusView
 from .index_failure import IndexFailure
-from .record_response_index_mode import RecordResponseIndexMode
-from .record_response_index_status import RecordResponseIndexStatus
-from .record_response_status import RecordResponseStatus
 
 
 class RecordResponse(UniversalBaseModel):
@@ -46,7 +43,7 @@ class RecordResponse(UniversalBaseModel):
         FieldMetadata(alias="schemaVersion"),
         pydantic.Field(
             alias="schemaVersion",
-            description="The version of the governing schema at the moment this record was written. The schema version increments on every schema edit, but a record keeps the version it was stamped with at write time even after the schema evolves — so you always know which schema shape the payload conforms to. Null for a record created without a schema.",
+            description="The version of the governing schema at the moment this record was written. The schema version increments on every schema edit, but a record keeps the version it was stamped with at write time even after the schema evolves — so you always know which schema shape the payload conforms to.",
         ),
     ] = None
     external_id: typing_extensions.Annotated[
@@ -86,7 +83,7 @@ class RecordResponse(UniversalBaseModel):
             description="True when THIS response returned only a PARTIAL payload — a large record's bulk fields are omitted from `payload` because you did not request them (a list or lookup without `includePayload=true`). Unlike `payloadExternalized` (which is also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete. To get the full payload, fetch the record by id (`GET /v1/records/{id}`) or pass `includePayload=true`. To UPDATE such a record, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear the omitted fields unless you pass `?allowClear=true`. It is also true when the full payload could not be read for this response (a list, lookup or batch get with `includePayload=true`, a by-id read, or a create that returns an existing record); read the record by id again to get it. Null (omitted) when the payload is complete.",
         ),
     ] = None
-    status: typing.Optional[RecordResponseStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     Record lifecycle status. `ACTIVE` records are live and searchable; `ARCHIVED` records are retracted from search and recall while kept stored, retrievable by id, findable by structured-field lookup, and listed by `GET /v1/records` (set `status` back to `ACTIVE` to restore).
     """
@@ -113,7 +110,7 @@ class RecordResponse(UniversalBaseModel):
     """
 
     index_status: typing_extensions.Annotated[
-        typing.Optional[RecordResponseIndexStatus],
+        typing.Optional[str],
         FieldMetadata(alias="indexStatus"),
         pydantic.Field(
             alias="indexStatus",
@@ -124,7 +121,7 @@ class RecordResponse(UniversalBaseModel):
         typing.Optional[IndexFailure], FieldMetadata(alias="indexFailure"), pydantic.Field(alias="indexFailure")
     ] = None
     index_mode: typing_extensions.Annotated[
-        typing.Optional[RecordResponseIndexMode],
+        typing.Optional[str],
         FieldMetadata(alias="indexMode"),
         pydantic.Field(
             alias="indexMode",
@@ -169,7 +166,7 @@ class RecordResponse(UniversalBaseModel):
         FieldMetadata(alias="expiresAt"),
         pydantic.Field(
             alias="expiresAt",
-            description="The record's absolute expiry as an ISO-8601 UTC timestamp, when a TTL is set — the record is automatically deleted at (or shortly after) this time. Null when the record has no expiry.",
+            description="The record's absolute expiry as an ISO-8601 UTC timestamp, when a TTL is set — the record is automatically deleted some time after that moment. Null when the record has no expiry.",
         ),
     ] = None
     public_id: typing_extensions.Annotated[

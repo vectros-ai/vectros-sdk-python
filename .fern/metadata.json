@@ -5,7 +5,7 @@
   "generatorConfig": {
     "package_name": "vectros"
   },
-  "originGitCommit": "63a6bce796ee26defa4471498502ffba773dbe23",
+  "originGitCommit": "9d9d76ecf9aad470e48b7a7bca478c9a90a0f504",
   "originGitCommitIsDirty": true,
   "invokedBy": "ci",
   "ciProvider": "gitlab"

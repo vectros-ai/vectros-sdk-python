@@ -22,7 +22,7 @@ class AccessProfileResponse(UniversalBaseModel):
 
     id: typing.Optional[str] = pydantic.Field(default=None)
     """
-    Opaque identifier for this profile. Also serves as the pagination cursor.
+    Opaque identifier for this profile. To page through the list, pass a page's `nextCursor` as `startFrom`, not this value.
     """
 
     context_id: typing_extensions.Annotated[
@@ -69,7 +69,7 @@ class AccessProfileResponse(UniversalBaseModel):
     ] = None
     assumable: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)
     """
-    Which values, per `scope:<namespace>`, a holder of this profile may assume via `POST /v1/auth/token/assume`. Only meaningful when `scopes` (not `roleId`) is set — see `assumable`'s own request-field doc. Absent when the profile grants no assumption of anything (the common case, and always the case for a role-referencing profile — the grant lives on the Role instead).
+    Which values, per `scope:<namespace>`, a holder of this profile may assume via `POST /v1/auth/token/assume`. Only meaningful when `scopes` (not `roleIds`) is set — see `AccessProfileRequest.assumable`. Absent when the profile grants no assumption of anything (the common case, and always the case for a role-referencing profile — the grant lives on the Role instead).
     """
 
     status: typing.Optional[str] = pydantic.Field(default=None)
@@ -97,7 +97,7 @@ class AccessProfileResponse(UniversalBaseModel):
         FieldMetadata(alias="identityProjection"),
         pydantic.Field(
             alias="identityProjection",
-            description="Read-only IdP-asserted identity fields projected onto this profile, for the subset of golden identity claim names your app context declares via `identityProjectionClaims`. Updated each time this principal signs in to this app context through its identity provider, to the declared names the provider asserts at that sign-in: a changed value is updated, and a name no longer asserted is removed. A name your context stops declaring is left out of every read of the profile at once, for every principal, whether or not they sign in again (its version history, which records past states with every value redacted, is not narrowed). A declared name's value changes only at a sign-in: a principal who never signs in to this app context again keeps the values the profile was given for the names still declared. An invited member has none until they accept and sign in. It cannot be modified via PUT/PATCH on this endpoint (platform-write-only). Absent when your context declares no projection, when none of the declared names have a captured value for this principal, or before this principal's first successful sign-in. **Returned to any caller who can read this profile at all (the same `profiles:r` grant this whole response is already gated behind) — it is NOT additionally gated the way `email` on this same response is.** Declaring `identityProjectionClaims` is itself the opt-in control (requires your platform provisioning credential to set), so declare only names you intend every `profiles:r` holder in this context to see.",
+            description="Read-only IdP-asserted identity fields projected onto this profile, for the subset of identity claim names your app context declares via `identityProjectionClaims`. Updated each time this principal signs in to this app context through its identity provider, to the declared names the provider asserts at that sign-in: a changed value is updated, and a name no longer asserted is removed. A name your context stops declaring is left out of every read of the profile at once, for every principal, whether or not they sign in again (its version history, which records past states with every value redacted, is not narrowed). A declared name's value changes only at a sign-in: a principal who never signs in to this app context again keeps the values the profile was given for the names still declared. An invited member has none until they accept and sign in. It cannot be set or changed through this API. Absent when your context declares no projection, when none of the declared names have a captured value for this principal, or before this principal's first successful sign-in. **Returned to any caller who can read this profile at all (the same `profiles:r` grant this whole response is already gated behind) — it is NOT additionally gated the way `email` on this same response is.** Declaring `identityProjectionClaims` is itself the opt-in control (it takes a root API key or the provisioning capability to set), so declare only names you intend every `profiles:r` holder in this context to see.",
         ),
     ] = None
     scope_size: typing_extensions.Annotated[

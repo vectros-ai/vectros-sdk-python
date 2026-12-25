@@ -26,7 +26,7 @@ class RunToolCall(UniversalBaseModel):
 
     outcome: typing.Optional[str] = pydantic.Field(default=None)
     """
-    How the call ended: `OK`, `TOOL_ERROR`, `UNKNOWN` (a change whose result was lost: check before repeating it) `ABANDONED` (it never finished) or `NOT_STARTED` (a script tool refused before it ran, for example by a rate or credit limit: nothing ran); absent while it runs. A call the run refused is not listed. Other values may be added.
+    How the call ended: `OK`, `TOOL_ERROR`, `UNKNOWN` (a change whose result was lost: check before repeating it), `ABANDONED` (it never finished) or `NOT_STARTED` (a script tool refused before it ran, for example by a rate or credit limit: nothing ran); absent while it runs. A call the run refused is not listed. Other values may be added.
     """
 
     at: typing.Optional[str] = pydantic.Field(default=None)

@@ -7,7 +7,6 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .truncation_warning_event_event import TruncationWarningEventEvent
-from .truncation_warning_event_reason import TruncationWarningEventReason
 
 
 class TruncationWarningEvent(UniversalBaseModel):
@@ -51,7 +50,7 @@ class TruncationWarningEvent(UniversalBaseModel):
             description="How many of the dropped results had no groundable text to include at all, independent of budget. 0 if none were.",
         ),
     ]
-    reason: TruncationWarningEventReason = pydantic.Field()
+    reason: str = pydantic.Field()
     """
     A single human-readable summary of why results were dropped: `context_window_budget` (only the budget reason applied), `no_groundable_content` (only the no-content reason applied), or `context_window_budget_and_no_content` (both applied). A caller wanting exact attribution should read `truncatedCount`/`noContentCount` directly rather than parse this field.
     """

@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .deletion_certificate_pending_store import DeletionCertificatePendingStore
 
 
 class DeletionCertificatePending(UniversalBaseModel):
@@ -14,7 +13,7 @@ class DeletionCertificatePending(UniversalBaseModel):
     A delete that was started and not yet confirmed when the certificate was issued.
     """
 
-    store: typing.Optional[DeletionCertificatePendingStore] = pydantic.Field(default=None)
+    store: typing.Optional[str] = pydantic.Field(default=None)
     """
     `searchIndex` (the search index storage) or `vectorIndex` (the vector index and the text passages kept for retrieval).
     """

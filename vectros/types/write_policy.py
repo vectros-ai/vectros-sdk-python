@@ -9,7 +9,7 @@ from .write_policy_operation import WritePolicyOperation
 
 class WritePolicy(UniversalBaseModel):
     """
-    A record type's write fence. Each operation you list is admitted only through the script versions in its `via`; an operation you leave out is not fenced.
+    A record type's write fence. Each operation you list is admitted only through the script versions in its `via`; an operation you leave out is not fenced. A create or update that sets an expiry (`expiresAt`) schedules a deletion, so on a type whose delete is fenced it must be admitted for delete too.
     """
 
     create: typing.Optional[WritePolicyOperation] = None

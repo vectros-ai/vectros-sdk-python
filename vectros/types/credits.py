@@ -29,7 +29,7 @@ class Credits(UniversalBaseModel):
     ] = None
     limit: typing.Optional[int] = pydantic.Field(default=None)
     """
-    The monthly credit limit that applied this period: your plan's limit, or a limit set for your account, adjusted for a plan change during the period. Requests past it are refused unless overage applies (see `admissionLimit`); where a limit is set for your account, requests made with a scoped token are held to the higher of it and your plan's limit. For a closed month it is the limit that held in that month once the month's billing is final (normally within a week of its end); until then, and for months before this behaviour, it is computed from today's plan. For a token confined to some app contexts it is your plan's limit, or the limit set for your account, without the plan-change adjustment. Null when the account has no monthly limit.
+    The monthly credit limit that applied this period: your plan's limit, or a limit set for your account, adjusted for a plan change during the period. Requests past it are refused unless overage applies (see `admissionLimit`); where a limit is set for your account, requests made with a scoped token are held to the higher of it and your plan's limit. For a closed month it is the limit that held in that month once the month's billing is final (normally within a week of its end); until then, and for earlier months with no recorded limit, it is computed from today's plan. For a token confined to some app contexts it is your plan's limit, or the limit set for your account, without the plan-change adjustment. Null when the account has no monthly limit.
     """
 
     remaining: typing.Optional[int] = pydantic.Field(default=None)
@@ -55,7 +55,7 @@ class Credits(UniversalBaseModel):
     ] = None
     overage: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Credits of overage for the period. With self-service overage it is the overage billed, at most your monthly budget, in whole credits rounded up as billed; for the current month it is what has been billed so far, so `used` can be past `limit` by more than it while recent usage is still being billed. With an overage agreement it is the usage past `includedCredits`, up to `admissionLimit` (without an upper bound when `admissionLimit` is null). Zero without overage. Not reported (null) to a token confined to some app contexts.
+    Credits of overage for the period. With self-service overage it is the overage billed, up to your monthly budget, which requests already in flight can exceed by a small amount, in whole credits rounded up as billed; for the current month it is what has been billed so far, so `used` can be past `limit` by more than it while recent usage is still being billed. With an overage agreement it is the usage past `includedCredits`, up to `admissionLimit` (without an upper bound when `admissionLimit` is null). Zero without overage. Not reported (null) to a token confined to some app contexts.
     """
 
     breakdown: typing.Optional[CreditBreakdown] = None

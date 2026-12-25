@@ -30,7 +30,7 @@ class UserRequest(UniversalBaseModel):
 
     status: typing.Optional[UserRequestStatus] = pydantic.Field(default=None)
     """
-    The user's lifecycle status. `ACTIVE` users can be used normally; `SUSPENDED` users are retained and cannot be issued new credentials, and any credentials they already hold stop working shortly after (already-issued scoped API keys stop authenticating within minutes; already-issued tokens run out their remaining lifetime and cannot be renewed). `PENDING` is a server-managed state for invitations awaiting acceptance and cannot be set on this endpoint: send only `ACTIVE` or `SUSPENDED`. The account owner's user can never be set to `SUSPENDED`. (A pending user becomes `ACTIVE` by sending status=ACTIVE together with `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true`.)
+    The user's lifecycle status. `ACTIVE` users can be used normally; `SUSPENDED` users are retained and cannot be issued new credentials, and any credentials they already hold stop working shortly after (already-issued scoped API keys and scoped tokens bound to the user are refused within minutes, and accepted again within minutes of the user being set back to `ACTIVE`; a run that stopped meanwhile does not resume). `PENDING` is a server-managed state for invitations awaiting acceptance and cannot be set on this endpoint: send only `ACTIVE` or `SUSPENDED`. The account owner's user can never be set to `SUSPENDED`. (A pending user becomes `ACTIVE` by sending status=ACTIVE together with `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true`.)
     """
 
     type: typing.Optional[UserRequestType] = pydantic.Field(default=None)
@@ -40,7 +40,7 @@ class UserRequest(UniversalBaseModel):
 
     payload: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)
     """
-    Arbitrary key-value attributes to store on the user, useful for carrying additional data from your own system.
+    Arbitrary key-value attributes to store on the user, useful for carrying additional data from your own system. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
     """
 
     schema_id: typing_extensions.Annotated[
@@ -48,7 +48,7 @@ class UserRequest(UniversalBaseModel):
         FieldMetadata(alias="schemaId"),
         pydantic.Field(
             alias="schemaId",
-            description="Optional ID of a record schema (created via POST /v1/schemas) that drives payload validation and lookup indexing. When set, the schema must belong to your account, the payload is validated against the schema's fields on save, and the schema's lookup fields become queryable via GET /v1/users (using `type`, `field`, and a lookup mode). When omitted, the payload is free-form and no lookup rows are written.",
+            description="Optional ID of a record schema (created via POST /v1/schemas) that drives payload validation and lookup indexing. When set, the schema must belong to your account, the payload is validated against the schema's fields on save, and the schema's lookup fields become queryable via GET /v1/users (using `type`, `field`, and a lookup mode). When omitted, the payload is free-form and no lookup rows are written. It can only change to a schema that marks as sensitive every field the current schema marks as sensitive; otherwise the update is refused with a `400`.",
         ),
     ] = None
     invite_token: typing_extensions.Annotated[
@@ -64,7 +64,7 @@ class UserRequest(UniversalBaseModel):
         FieldMetadata(alias="externalSubject"),
         pydantic.Field(
             alias="externalSubject",
-            description="The user's identifier in your own authentication system (for example, a Cognito sub or Auth0 user ID). Required to activate a pending invitation; ignored on subsequent updates. Treat it as immutable once the user is activated. **This is NOT an authentication binding, and setting it here does not enable sign-in anywhere** — not the Vectros DevPortal/Admin App/web apps, and not `/v1/auth/token/exchange` either. Those are granted only by the invitee authenticating themselves (accepting the emailed invitation link, or redeeming `inviteToken` directly at the token-exchange endpoint with their own credential). A subject stored through `PUT /v1/users/{id}` does not make the person a member of your account: it is ignored for the tenant claims in sign-in tokens, the developer portal's memberships list and tenant switching, and an ownership transfer. To give such a person access, delete the user and invite them again; accepting the invitation binds the subject and counts it. It is stored exactly as you send it, with no normalization — it does NOT automatically match or deduplicate against an identity that later authenticates via token exchange, which computes its own internal value from the verified credential rather than reading this field. Use `externalId` (above) for your own correlation/bookkeeping needs; treat this field as informational unless you have a specific, verified reason to set it.",
+            description="The user's identifier in your own authentication system (for example, a Cognito sub or Auth0 user ID). Required to activate a pending invitation; ignored on subsequent updates. Treat it as immutable once the user is activated. **This is NOT an authentication binding, and setting it here does not enable sign-in anywhere** — not the Vectros developer portal, not any other Vectros app, and not `/v1/auth/token/exchange` either. Those are granted only by the invitee authenticating themselves (accepting the emailed invitation link, or redeeming `inviteToken` directly at the token-exchange endpoint with their own credential). A subject stored through `PUT /v1/users/{id}` does not make the person a member of your account: it is ignored for the tenant claims in sign-in tokens, the developer portal's memberships list and tenant switching, and an ownership transfer. To give such a person access, delete the user and invite them again; accepting the invitation binds the subject and counts it. It is stored exactly as you send it, with no normalization — it does NOT automatically match or deduplicate against an identity that later authenticates via token exchange, which computes its own internal value from the verified credential rather than reading this field. Use `externalId` (above) for your own correlation/bookkeeping needs; treat this field as informational unless you have a specific, verified reason to set it.",
         ),
     ] = None
     email_verified_attestation: typing_extensions.Annotated[

@@ -38,14 +38,6 @@ class PublicViewDef(UniversalBaseModel):
         FieldMetadata(alias="windowState"),
         pydantic.Field(alias="windowState"),
     ] = None
-    owned_by: typing_extensions.Annotated[
-        typing.Optional[typing.List[str]],
-        FieldMetadata(alias="ownedBy"),
-        pydantic.Field(
-            alias="ownedBy",
-            description="Ownership dimensions that own each record: `userId` or `scope:<namespace>` (an entity-backed namespace; at most two). Every record must carry a value for each, and a subject erasure of any of them deletes the record.",
-        ),
-    ] = None
     publish_when: typing_extensions.Annotated[
         typing.Optional[PublishWhenDef], FieldMetadata(alias="publishWhen"), pydantic.Field(alias="publishWhen")
     ] = None
@@ -75,7 +67,7 @@ class PublicViewDef(UniversalBaseModel):
         FieldMetadata(alias="purgeListsOnChange"),
         pydantic.Field(
             alias="purgeListsOnChange",
-            description="Optional, default false: also purge a published record's cached answers when it changes while it stays public, not only when it is taken down. These change purges are charged to the public budget and capped at 30 paths an hour for each `ownedBy` owner and 300 an hour for each tenant (the live and the test environment count separately); a take-down is never capped; past the cap, or once the budget is spent, a change shows when its cached copy expires.",
+            description="Optional, default false: also purge a published record's cached answers when it changes while it stays public, not only when it is taken down. These change purges are charged to the public budget and capped at 30 paths an hour for each `erasedWith` owner and 300 an hour for each tenant (the live and the test environment count separately); a take-down is never capped; past the cap, or once the budget is spent, a change shows when its cached copy expires.",
         ),
     ] = None
 

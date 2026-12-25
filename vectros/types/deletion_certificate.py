@@ -7,7 +7,6 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .deletion_certificate_initiator import DeletionCertificateInitiator
-from .deletion_certificate_kind import DeletionCertificateKind
 from .deletion_certificate_pending import DeletionCertificatePending
 from .deletion_certificate_residual import DeletionCertificateResidual
 from .deletion_certificate_tenant import DeletionCertificateTenant
@@ -28,7 +27,7 @@ class DeletionCertificate(UniversalBaseModel):
         FieldMetadata(alias="certificateId"),
         pydantic.Field(alias="certificateId", description="The certificate's identifier."),
     ] = None
-    kind: typing.Optional[DeletionCertificateKind] = pydantic.Field(default=None)
+    kind: typing.Optional[str] = pydantic.Field(default=None)
     """
     `subject_erasure`, `context_deletion` or `account_deletion`.
     """

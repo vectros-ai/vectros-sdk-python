@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .app_context_response_status import AppContextResponseStatus
 
 
 class AppContextResponse(UniversalBaseModel):
@@ -21,7 +20,7 @@ class AppContextResponse(UniversalBaseModel):
 
     id: typing.Optional[str] = pydantic.Field(default=None)
     """
-    Opaque composite identifier for this app context. Use it as the pagination cursor (pass it as `startFrom` to page through results); for everything else, refer to the app context by its `contextId`.
+    Opaque composite identifier for this app context. Refer to the app context by its `contextId`. To page through the list, pass a page's `nextCursor` as `startFrom`, not this value.
     """
 
     context_id: typing_extensions.Annotated[
@@ -61,7 +60,7 @@ class AppContextResponse(UniversalBaseModel):
             alias="lastModified", description="When the app context was last modified, as an ISO-8601 UTC timestamp."
         ),
     ] = None
-    status: typing.Optional[AppContextResponseStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     Lifecycle status of the app context: `active` under normal operation; `purging` while an asynchronous delete is draining the context's data; `deleted` once that teardown completes. After you call DELETE on an app context (which returns 202 and drains asynchronously), poll this field to observe when the teardown has finished.
     """
@@ -114,6 +113,46 @@ class AppContextResponse(UniversalBaseModel):
             description="The days a self-requested account deletion waits before it runs (0 to 30). Absent means the default, 7.",
         ),
     ] = None
+    exclude_untyped_from_person_export: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="excludeUntypedFromPersonExport"),
+        pydantic.Field(
+            alias="excludeUntypedFromPersonExport",
+            description="True when this context's untyped documents and folders are left out of person-level exports. Absent means they are included.",
+        ),
+    ] = None
+    allow_self_export: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="allowSelfExport"),
+        pydantic.Field(
+            alias="allowSelfExport",
+            description="Whether end users can export their own data from this context's app (`/v1/me/export`). Absent means off.",
+        ),
+    ] = None
+    self_export_masks_sensitive: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="selfExportMasksSensitive"),
+        pydantic.Field(
+            alias="selfExportMasksSensitive",
+            description="True when an end user's own export masks their sensitive fields. Absent means they are shown.",
+        ),
+    ] = None
+    self_export_ready_email: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="selfExportReadyEmail"),
+        pydantic.Field(
+            alias="selfExportReadyEmail",
+            description="False when Vectros does not email an end user that their own export is ready. Absent means it does.",
+        ),
+    ] = None
+    self_export_ready_email_optional: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="selfExportReadyEmailOptional"),
+        pydantic.Field(
+            alias="selfExportReadyEmailOptional",
+            description="True when a request to `POST /v1/me/export` may turn off the ready email for that one export. Absent means it may not.",
+        ),
+    ] = None
     recovery_window_days: typing_extensions.Annotated[
         typing.Optional[int],
         FieldMetadata(alias="recoveryWindowDays"),
@@ -127,7 +166,7 @@ class AppContextResponse(UniversalBaseModel):
         FieldMetadata(alias="identityProjectionClaims"),
         pydantic.Field(
             alias="identityProjectionClaims",
-            description="The golden IdP-asserted identity claim names projected, read-only, onto access profiles in this context. Each time a member signs in to this app context, their profile here is brought in line with this list and with the claims the identity provider asserts at that sign-in; an invited member has none until they accept and sign in. Absent when no projection is declared.",
+            description="The identity claim names, asserted by your identity provider, that are projected, read-only, onto access profiles in this context. Each time a member signs in to this app context, their profile here is brought in line with this list and with the claims the identity provider asserts at that sign-in; an invited member has none until they accept and sign in. Absent when no projection is declared.",
         ),
     ] = None
 

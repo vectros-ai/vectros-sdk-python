@@ -7,7 +7,6 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .erasure_certificate import ErasureCertificate
-from .self_erasure_response_status import SelfErasureResponseStatus
 
 
 class SelfErasureResponse(UniversalBaseModel):
@@ -20,7 +19,7 @@ class SelfErasureResponse(UniversalBaseModel):
         FieldMetadata(alias="requestId"),
         pydantic.Field(alias="requestId", description="The request's identifier."),
     ] = None
-    status: typing.Optional[SelfErasureResponseStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     `scheduled` while the waiting period runs (the user can still cancel), then `accepted` and `processing` while the deletion runs, then `completed` (with a certificate) or `failed`; `cancelled` when the user cancelled before it started.
     """
@@ -52,7 +51,7 @@ class SelfErasureResponse(UniversalBaseModel):
         FieldMetadata(alias="scheduledNotice"),
         pydantic.Field(
             alias="scheduledNotice",
-            description="What became of the email telling the user the deletion was scheduled: `sent`, `rejected` (the mail service refused it, so it was not delivered), `uncertain`, `no_address` (the identity provider supplied no verified email) or `no_sender_configured`. Absent until it has been attempted.",
+            description="What became of the email telling the user the deletion was scheduled: `sent`, `rejected` (the mail service refused it, so it was not delivered), `uncertain`, `no_address` (the identity provider supplied no verified email), `daily_limit` (a daily limit on these emails was reached, so none was sent), `account_suspended` (the app's account was suspended, so none was sent) or `no_sender_configured`. Absent until it has been attempted.",
         ),
     ] = None
     completed_notice: typing_extensions.Annotated[

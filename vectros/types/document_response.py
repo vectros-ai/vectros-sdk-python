@@ -8,9 +8,6 @@ from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .document_extraction import DocumentExtraction
 from .document_media import DocumentMedia
-from .document_response_index_mode import DocumentResponseIndexMode
-from .document_response_index_status import DocumentResponseIndexStatus
-from .document_response_status import DocumentResponseStatus
 from .index_failure import IndexFailure
 
 
@@ -39,16 +36,16 @@ class DocumentResponse(UniversalBaseModel):
         FieldMetadata(alias="externalId"),
         pydantic.Field(
             alias="externalId",
-            description="Your own stable identifier for this document (immutable, and unique within your context). Null if the document was created without one.",
+            description="Your own stable identifier for this document (immutable, and unique within your context among documents of the same type). Null if the document was created without one.",
         ),
     ] = None
-    status: typing.Optional[DocumentResponseStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     Lifecycle status you control. `ACTIVE` (the default) means the document is live and returned in search/recall; `ARCHIVED` means you have soft-retracted it — it is pulled from search but kept and recoverable (set it back to `ACTIVE` to restore). Set via the document update endpoint. Distinct from `indexStatus`, which reports the processing pipeline.
     """
 
     index_status: typing_extensions.Annotated[
-        typing.Optional[DocumentResponseIndexStatus],
+        typing.Optional[str],
         FieldMetadata(alias="indexStatus"),
         pydantic.Field(
             alias="indexStatus",
@@ -61,7 +58,7 @@ class DocumentResponse(UniversalBaseModel):
     extraction: typing.Optional[DocumentExtraction] = None
     media: typing.Optional[DocumentMedia] = None
     index_mode: typing_extensions.Annotated[
-        typing.Optional[DocumentResponseIndexMode],
+        typing.Optional[str],
         FieldMetadata(alias="indexMode"),
         pydantic.Field(
             alias="indexMode",
@@ -99,7 +96,7 @@ class DocumentResponse(UniversalBaseModel):
         FieldMetadata(alias="payloadPartial"),
         pydantic.Field(
             alias="payloadPartial",
-            description="True when THIS response returned only a PARTIAL structured payload — a large document's bulk fields are omitted from `payload` because you did not request them (a list or lookup without `includePayload=true`). Unlike `payloadExternalized` (also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete: fetch the full payload with a by-id GET or `includePayload=true`. To UPDATE such a document, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear them unless you pass `?allowClear=true`. Null when the payload is complete. It is also true when the full payload could not be read for this response (a by-id read, or a create that returns an existing document); read the document by id again to get it. (The document's text/body is always preserved on a `PUT` that omits `text`.)",
+            description="True when THIS response returned only a PARTIAL structured payload — a large document's bulk fields are omitted from `payload` because a list or lookup response does not carry them. Unlike `payloadExternalized` (also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete: fetch the full payload with a by-id GET. To UPDATE such a document, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear them unless you pass `?allowClear=true`. Null when the payload is complete. It is also true when the full payload could not be read for this response (a by-id read, or a create that returns an existing document); read the document by id again to get it. (The document's text/body is always preserved on a `PUT` that omits `text`.)",
         ),
     ] = None
     schema_id: typing_extensions.Annotated[
@@ -151,7 +148,7 @@ class DocumentResponse(UniversalBaseModel):
         FieldMetadata(alias="detectedType"),
         pydantic.Field(
             alias="detectedType",
-            description="The media type detected from the file's content when its text was extracted, which decides whether text is extracted from it at all. It can differ from `fileType`. Absent until extraction has run, for text-ingested documents, and for files extracted before this field existed.",
+            description="The media type detected from the file's content when its text was extracted, which decides whether text is extracted from it at all. It can differ from `fileType`. Absent until extraction has run, for text-ingested documents, and for some older files.",
         ),
     ] = None
     file_size: typing_extensions.Annotated[

@@ -61,22 +61,24 @@ header. Three credential types are accepted:
 
 Keep API keys server-side only. For untrusted runtimes, mint a short-lived
 scoped token on your backend and pass it as `token`. See the
-[authentication guide](https://docs.vectros.ai) for the full pattern.
+[authentication guide](https://docs.vectros.ai/guides/identity-access/how-to) for the full pattern.
 
 ## What you can do
 
 - **Hybrid search & RAG** — `client.search`, `client.inference` — vector + keyword
   search and grounded document Q&A over your indexed corpus.
 - **Documents & folders** — `client.documents`, `client.folders` — ingest,
-  organize, retrieve, and look documents up by field.
+  organize, retrieve, and look documents up by field; restore an earlier
+  version.
 - **Structured records** — `client.records` — create, read, update (full and
-  partial), delete, and look records up by indexed field.
+  partial), delete, and look records up by indexed field; write in batches, compute
+  aggregates, and restore an earlier version.
 - **Schemas** — `client.schemas` — define and evolve record/document schemas.
 - **Scripts** — `client.scripts` — push, list, retrieve and delete versioned script
   object source, and **execute** a stored script synchronously as one atomic
   transaction. Each push creates a new immutable version; a stored version
   cannot be edited (the update call is always refused).
-- **Triggers** — `client.triggers` — declare, list, retrieve, reconcile, and
+- **Triggers** — `client.triggers` — declare, list, retrieve, update, and
   delete async trigger rules ("when a schema record fires this event, invoke
   this script version under this grant"), and list the trigger executions that
   failed. The rule fires: a matching record write runs the script asynchronously
@@ -86,8 +88,14 @@ scoped token on your backend and pass it as `token`. See the
   does, read it back, or cancel it.
 - **Identity & access** — `client.identity`, `client.auth` — manage users and
   namespaced identity entities (`org` and `client` are reserved names,
-  registered the same way as any other namespace); mint and revoke scoped
-  credentials.
+  registered the same way as any other namespace); set up app contexts, roles, access
+  profiles and trusted sign-in issuers; mint and revoke scoped credentials.
+- **Public reads** — `client.public` — read the published fields of records whose type is public, with a
+  publishable app key and no sign-in.
+- **Connectors** — `client.connectors` — create and manage the hosted MCP connector of an app context, and end
+  its sessions.
+- **Erasure & export** — `client.compliance` — erase one person's or entity's data and read the resulting
+  certificate, or export your data.
 
 ## Full API reference
 

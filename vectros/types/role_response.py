@@ -22,7 +22,7 @@ class RoleResponse(UniversalBaseModel):
 
     id: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The role's globally unique identifier, composed from your account, the app context, and the role ID. Pass this value as the pagination cursor to fetch the next page.
+    The role's globally unique identifier, composed from your account, the app context, and the role ID. To page through the list, pass a page's `nextCursor` as `startFrom`, not this value.
     """
 
     context_id: typing_extensions.Annotated[

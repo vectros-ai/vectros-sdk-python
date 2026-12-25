@@ -7,8 +7,6 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .data_scope import DataScope
-from .ping_response_environment import PingResponseEnvironment
-from .ping_response_principal_type import PingResponsePrincipalType
 
 
 class PingResponse(UniversalBaseModel):
@@ -26,13 +24,13 @@ class PingResponse(UniversalBaseModel):
         FieldMetadata(alias="tenantId"),
         pydantic.Field(alias="tenantId", description="Identifier of the account this credential authenticates under."),
     ]
-    environment: PingResponseEnvironment = pydantic.Field()
+    environment: str = pydantic.Field()
     """
-    The environment that served this response.
+    The environment that served this response: `staging` or `production`.
     """
 
     principal_type: typing_extensions.Annotated[
-        PingResponsePrincipalType,
+        str,
         FieldMetadata(alias="principalType"),
         pydantic.Field(
             alias="principalType",

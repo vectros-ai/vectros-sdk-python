@@ -24,6 +24,7 @@ from ..types.model_data_version_page import ModelDataVersionPage
 from ..types.public_view_def import PublicViewDef
 from ..types.public_view_republish_response import PublicViewRepublishResponse
 from ..types.render_hint_def import RenderHintDef
+from ..types.schema_backfill import SchemaBackfill
 from ..types.schema_page import SchemaPage
 from ..types.schema_request_allowed_surfaces_item import SchemaRequestAllowedSurfacesItem
 from ..types.schema_request_file_profile import SchemaRequestFileProfile
@@ -32,6 +33,7 @@ from ..types.schema_request_stemming import SchemaRequestStemming
 from ..types.schema_request_storage_profile import SchemaRequestStorageProfile
 from ..types.schema_response import SchemaResponse
 from ..types.write_policy import WritePolicy
+from .types.schema_backfill_request_kinds_item import SchemaBackfillRequestKindsItem
 from pydantic import ValidationError
 
 # this is used as the default value for optional parameters
@@ -54,7 +56,7 @@ class RawSchemasClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[SchemaPage]:
         """
-        Returns a paginated list of the record schemas defined in your account. Filter by `userId` or `scope` to scope to an owner, by `surface` to list the types bindable to one surface, or by `recordType` to resolve the single schema for a type directly. Filtering by `surface=user` lists your account-wide identity schemas regardless of the calling context (a `user`-surfaced schema always has one tenant-wide home). Filtering by `surface=entity` reads your own app context's entity schemas AND the tenant-wide home together, newest first, through a single cursor — an entity schema may live in either home depending on where its namespace is placed (see `POST /v1/namespaces`). Filtering by `record` or `document` lists within the calling context only. Requires the `schemas:r` scope.
+        Returns a paginated list of the record schemas defined in your account. Filter by `userId` or `scope` to scope to an owner, by `surface` to list the types bindable to one surface, or by `recordType` to resolve the single schema for a type directly. Filtering by `surface=user` lists your account-wide identity schemas regardless of the calling context (a `user`-surfaced schema always has one tenant-wide home). Filtering by `surface=entity` returns your own app context's entity schemas first, then the tenant-wide home's, through a single cursor — an entity schema may live in either home depending on where its namespace is placed (see `POST /v1/namespaces`). Every other listing covers the calling context only. Requires the `schemas:r` scope.
 
         Parameters
         ----------
@@ -65,7 +67,7 @@ class RawSchemasClient:
             Filter to schemas carrying this scope value, as a single `namespace:value` entry — for example `org:6ba7b810-9dad-11d1-80b4-00c04fd430c8` or `group:eng-team`. `org` and `client` are reserved namespace names; others are namespaces you registered yourself. Resolve a namespace's UUID from your own identifier with `GET /v1/entities/{namespace}?externalId=`.
 
         surface : typing.Optional[str]
-            Filter to schemas bindable to this surface: `record`, `document`, `user`, or `entity` — identity entities in any namespace (`org`, `client`, or one you registered) bind under the single `entity` surface. Returns only schemas whose allowed surfaces include the given one — useful for listing, say, document types separately from record types. `user` is fully account-wide: filtering by it lists your account's identity schemas regardless of the calling context, since a `user`-surfaced schema always has one tenant-wide home. `entity` is NOT account-wide in the same sense: an entity schema is homed in whichever app context its namespace is placed in (or the tenant-wide home for a tenant-placed namespace), so filtering by `entity` reads your own context's entity schemas together with the tenant-wide ones — a different caller context can see a different result. `record` and `document` list within the calling context only.
+            Filter to schemas bindable to this surface: `record`, `document`, `user`, or `entity` — identity entities in any namespace (`org`, `client`, or one you registered) bind under the single `entity` surface. Returns only schemas whose allowed surfaces include the given one — useful for listing, say, document types separately from record types. `user` is fully account-wide: filtering by it lists your account's identity schemas regardless of the calling context, since a `user`-surfaced schema always has one tenant-wide home. `entity` is NOT account-wide in the same sense. An entity schema is homed in the app context of the credential that created it. A schema created with a root API key is tenant-wide and visible from every context. So filtering by `entity` reads your own context's entity schemas together with the tenant-wide ones — a different caller context can see a different result. `record` and `document` list within the calling context only.
 
         record_type : typing.Optional[str]
             Resolve the single schema for this record type — the natural handle for a schema, and the direct alternative to remembering its opaque id. Returns a one-element page, or an empty page if no such schema exists. Resolved in the calling context for record and document types; combine with `surface=user` to resolve an account-wide identity schema, or `surface=entity` to resolve one from your own context plus the tenant-wide home (see the `surface` parameter). A type name may have several schemas in one context — a shared base, plus per-owner variants declared via `basedOn` — and resolution shadows by ownership: your own `userId`- or `scope`-owned variant wins if you have one, otherwise the shared base. For a scoped credential the owner is always your own token identity; `userId`/`scope` here only apply as an explicit owner selector for a root API key (a scoped credential's own identity always governs resolution, and a `scope` filter still narrows the result afterward regardless of credential type).
@@ -162,6 +164,7 @@ class RawSchemasClient:
         capabilities: typing.Optional[typing.Dict[str, bool]] = OMIT,
         index_mode: typing.Optional[SchemaRequestIndexMode] = OMIT,
         storage_profile: typing.Optional[SchemaRequestStorageProfile] = OMIT,
+        start_backfill: typing.Optional[bool] = OMIT,
         file_profile: typing.Optional[SchemaRequestFileProfile] = OMIT,
         media_kinds: typing.Optional[typing.Sequence[str]] = OMIT,
         max_bytes: typing.Optional[int] = OMIT,
@@ -172,45 +175,50 @@ class RawSchemasClient:
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
+        exclude_from_person_export: typing.Optional[bool] = OMIT,
         stemming: typing.Optional[SchemaRequestStemming] = OMIT,
         public_view: typing.Optional[PublicViewDef] = OMIT,
+        erased_with: typing.Optional[typing.Sequence[str]] = OMIT,
         write_policy: typing.Optional[WritePolicy] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[SchemaResponse]:
         """
-        Defines a new record type with optional field definitions, validation rules, and lookup indexes. Idempotent by `typeName` within the same ownership scope: re-creating an existing `typeName` returns the existing schema rather than failing. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing schema was returned) tells the two apart. To reconcile an existing schema to the submitted shape instead of returning it unchanged, set `?upsert=true` (this also requires the `schemas:u` scope; only legal schema changes are applied — migration-locked changes are rejected). Requires the `schemas:c` scope to create. Being returned the existing schema on a collision is a read of that schema's data and additionally requires the `schemas:r` scope — a credential holding `schemas:c` alone receives a `400` ("already in use") on collision instead of the schema.
+        Defines a new record type with optional field definitions, validation rules, and lookup indexes. Idempotent by `typeName` within the same ownership scope: re-creating an existing `typeName` returns the existing schema rather than failing. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing schema was returned) tells the two apart. To reconcile an existing schema to the submitted shape instead of returning it unchanged, set `?upsert=true` (this also requires the `schemas:u` scope; only legal schema changes are applied — migration-locked changes are rejected). Requires the `schemas:c` scope to create. Being returned the existing schema on a collision is a read of that schema's data and additionally requires the `schemas:r` scope — a credential holding `schemas:c` alone receives a `400` ("already in use") on collision instead of the schema. A `basedOn` variant that applies to a scope (one that declares `scopes`, or that takes a scope from your credential when you leave `scopes` out) governs every caller in that scope who has no variant of their own, so creating one requires `schemas:u` as well as `schemas:c`; a variant owned only by a `userId` requires only `schemas:c`. A variant of a public record type also requires the public-publish capability, because it publishes its records.
 
         Parameters
         ----------
         upsert : typing.Optional[bool]
-            When `true`, if a schema with the same `typeName` already exists it is reconciled to the submitted shape (additive fields, lookups, renderHints, and `active` are applied) instead of being returned unchanged; `typeName` and migration-locked lookup attributes (`rangeEnabled`/`sortBy`/`sensitive`) cannot be changed and a request to do so is rejected. A re-applied upsert whose declared shape is unchanged is a no-op (no schema-version bump). Defaults to `false`. Requires the `schemas:u` scope.
+            When `true`, if a schema with the same `typeName` already exists it is reconciled to the submitted shape under the same rules as `PUT /v1/schemas/{id}` (what you omit is kept, and a supplied `fields`, `lookupFields`, `renderHints` or `capabilities` replaces the stored one whole) instead of being returned unchanged; `typeName` and migration-locked lookup attributes (`rangeEnabled`/`sortBy`/`sensitive`) cannot be changed and a request to do so is rejected. A re-applied upsert whose declared shape is unchanged is a no-op (no schema-version bump). Defaults to `false`. Requires the `schemas:u` scope.
 
         type_name : typing.Optional[str]
             Unique type identifier for this schema. Required when creating; immutable after creation, so it is ignored on update.
 
         display_name : typing.Optional[str]
-            Human-readable display name for this type, shown in UIs. Required when creating; on update, omit it to keep the current name.
+            Human-readable display name for this type, shown in UIs. Required when creating; on update, omit it to keep the current name. At most 4,000 characters.
 
         description : typing.Optional[str]
-            Optional description of what this schema is for.
+            Optional description of what this schema is for. At most 4,000 characters.
 
         fields : typing.Optional[typing.Sequence[FieldDef]]
-            Field definitions used to validate record payloads. Omit for a bare schema that performs no payload validation.
+            Field definitions used to validate record payloads. Omit for a bare schema that performs no payload validation. At most 500 top-level fields; nested fields are not counted.
 
         lookup_fields : typing.Optional[typing.Sequence[LookupDef]]
             Payload fields to index for direct lookup queries. Maximum 10 lookup fields.
 
         render_hints : typing.Optional[typing.Dict[str, RenderHintDef]]
-            UI rendering hints keyed by field id.
+            UI rendering hints keyed by field id. Each text (`label`, `section`, `helpText`) has at most 4,000 characters.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
 
         storage_profile : typing.Optional[SchemaRequestStorageProfile]
             Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are externalized to S3, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: always externalize to S3, which lifts the 400 KB item-size ceiling. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
+
+        start_backfill : typing.Optional[bool]
+            `true` to start a backfill of the existing records when this save leaves the schema owing one, with webhooks off. Use `POST /v1/schemas/{id}/backfill` for a dry run or other options. Default `false`: the save starts no backfill. It starts none while another backfill runs, at your monthly credit limit, or while the app context is being deleted; `backfill.latest` shows the latest run.
 
         file_profile : typing.Optional[SchemaRequestFileProfile]
             Makes this a public-media type: a document type for images. The only value is `PUBLIC_MEDIA`. A public-media type must have `allowedSurfaces` exactly `["document"]` and is never indexed (`indexMode` is `NONE`, the default for this type). Its documents are created only by `POST /v1/documents/upload`, cannot be created from text or retyped, and their file cannot be replaced once uploaded. Once set, the profile cannot be removed; it cannot be added to a schema that already has documents or variants.
@@ -225,7 +233,7 @@ class RawSchemasClient:
             With `fileProfile: PUBLIC_MEDIA`: the file types this type declares. A subset of `image/jpeg`, `image/png`, `image/webp` and `image/gif`, which is also the default. An upload of this type whose `fileType` is not one of them is refused at upload start (`MEDIA_FORMAT_NOT_ACCEPTED`).
 
         allowed_surfaces : typing.Optional[typing.Sequence[SchemaRequestAllowedSurfacesItem]]
-            Which typed surfaces may bind this schema by its id: `record`, `document`, `user`, or `entity`. Required when creating, and must be non-empty; on update, omit it to keep the current surfaces. Identity entities in ANY namespace — `org`, `client`, or one you registered, such as `team` — bind under the single `entity` surface; use the schema's `typeName` to distinguish them, not the surface. A schema may list several surfaces (for a shared type usable on both records and documents). This drives surface-scoped schema listing (`GET /v1/schemas?surface=`) and is enforced at bind time — for example, a document cannot bind a record-only schema. A `user`-surfaced schema is control-plane managed and can only be created, updated, or deleted with a root API key — a user is tenant-global, so its schema has one tenant-wide home. An `entity`-surfaced schema, by contrast, is writable by an ordinary scoped credential holding `schemas:c`/`u`/`d`, and is homed in that credential's own app context. `record`/`document` schemas are unaffected either way — any credential holding the matching scope may write them, as before.
+            Which typed surfaces may bind this schema by its id: `record`, `document`, `user`, or `entity`. Required when creating, and must be non-empty; on update, omit it to keep the current surfaces. Identity entities in ANY namespace — `org`, `client`, or one you registered, such as `team` — bind under the single `entity` surface; use the schema's `typeName` to distinguish them, not the surface. A schema may list several surfaces (for a shared type usable on both records and documents). This drives surface-scoped schema listing (`GET /v1/schemas?surface=`) and is enforced at bind time — for example, a document cannot bind a record-only schema. A `user`-surfaced schema is control-plane managed and can only be created, updated, or deleted with a root API key — a user is tenant-global, so its schema has one tenant-wide home. An `entity`-surfaced schema, by contrast, is writable by an ordinary scoped credential holding `schemas:c`/`u`/`d`, and is homed in that credential's own app context. In the `default` app context, which also holds your account's tenant-wide identity schemas, a credential confined to that context can write one only when it is the account owner's. `record`/`document` schemas can be written by any credential holding the matching scope.
 
         active : typing.Optional[bool]
             Whether this schema is active. An inactive schema rejects creation of new records of its type.
@@ -242,10 +250,16 @@ class RawSchemasClient:
         recovery_window_days : typing.Optional[int]
             How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
 
+        exclude_from_person_export : typing.Optional[bool]
+            When true, this type's records and documents are left out of person-level exports: a subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`, and the manifest names the type with the number of items left out. A variant of the type follows it. Tenant and app-context exports are not affected. Changing it needs a root API key or the CLI bootstrap's provisioning capability. On update, omit to keep it; send null or false to include the type again.
+
         stemming : typing.Optional[SchemaRequestStemming]
             How this type's text is indexed for keyword search: `en` adds an English stemmed, accent-folded copy, so a search with `stemming` finds other forms of a word; `none` indexes the text exactly. Search storage counts the copy: about 0.8 times the size of English text, none for text with no Latin letters. Omitted, the account's default applies, then `en`. On update, omit it to keep it; null removes it.
 
         public_view : typing.Optional[PublicViewDef]
+
+        erased_with : typing.Optional[typing.Sequence[str]]
+            The ownership dimensions a record or typed document of this type is erased with: `userId` and/or `scope:<namespace>` entries (an entity-backed namespace), at most three entries of which at most two are namespaces. Erasing the subject of any one of them deletes the record or document, even when it also carries another owner. A new record or document must carry a value for each, and an update cannot remove one. Required on a public type, so it cannot be removed while the type has a public view. Declared on a base schema only; its variants follow it. On update, omit to keep it; send null or an empty list to remove it.
 
         write_policy : typing.Optional[WritePolicy]
 
@@ -279,6 +293,7 @@ class RawSchemasClient:
                 "capabilities": capabilities,
                 "indexMode": index_mode,
                 "storageProfile": storage_profile,
+                "startBackfill": start_backfill,
                 "fileProfile": file_profile,
                 "mediaKinds": media_kinds,
                 "maxBytes": max_bytes,
@@ -289,10 +304,12 @@ class RawSchemasClient:
                 "scopes": scopes,
                 "basedOn": based_on,
                 "recoveryWindowDays": recovery_window_days,
+                "excludeFromPersonExport": exclude_from_person_export,
                 "stemming": stemming,
                 "publicView": convert_and_respect_annotation_metadata(
                     object_=public_view, annotation=PublicViewDef, direction="write"
                 ),
+                "erasedWith": erased_with,
                 "writePolicy": convert_and_respect_annotation_metadata(
                     object_=write_policy, annotation=WritePolicy, direction="write"
                 ),
@@ -488,6 +505,7 @@ class RawSchemasClient:
         capabilities: typing.Optional[typing.Dict[str, bool]] = OMIT,
         index_mode: typing.Optional[SchemaRequestIndexMode] = OMIT,
         storage_profile: typing.Optional[SchemaRequestStorageProfile] = OMIT,
+        start_backfill: typing.Optional[bool] = OMIT,
         file_profile: typing.Optional[SchemaRequestFileProfile] = OMIT,
         media_kinds: typing.Optional[typing.Sequence[str]] = OMIT,
         max_bytes: typing.Optional[int] = OMIT,
@@ -498,8 +516,10 @@ class RawSchemasClient:
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
+        exclude_from_person_export: typing.Optional[bool] = OMIT,
         stemming: typing.Optional[SchemaRequestStemming] = OMIT,
         public_view: typing.Optional[PublicViewDef] = OMIT,
+        erased_with: typing.Optional[typing.Sequence[str]] = OMIT,
         write_policy: typing.Optional[WritePolicy] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[SchemaResponse]:
@@ -515,28 +535,31 @@ class RawSchemasClient:
             Unique type identifier for this schema. Required when creating; immutable after creation, so it is ignored on update.
 
         display_name : typing.Optional[str]
-            Human-readable display name for this type, shown in UIs. Required when creating; on update, omit it to keep the current name.
+            Human-readable display name for this type, shown in UIs. Required when creating; on update, omit it to keep the current name. At most 4,000 characters.
 
         description : typing.Optional[str]
-            Optional description of what this schema is for.
+            Optional description of what this schema is for. At most 4,000 characters.
 
         fields : typing.Optional[typing.Sequence[FieldDef]]
-            Field definitions used to validate record payloads. Omit for a bare schema that performs no payload validation.
+            Field definitions used to validate record payloads. Omit for a bare schema that performs no payload validation. At most 500 top-level fields; nested fields are not counted.
 
         lookup_fields : typing.Optional[typing.Sequence[LookupDef]]
             Payload fields to index for direct lookup queries. Maximum 10 lookup fields.
 
         render_hints : typing.Optional[typing.Dict[str, RenderHintDef]]
-            UI rendering hints keyed by field id.
+            UI rendering hints keyed by field id. Each text (`label`, `section`, `helpText`) has at most 4,000 characters.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
 
         storage_profile : typing.Optional[SchemaRequestStorageProfile]
             Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are externalized to S3, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: always externalize to S3, which lifts the 400 KB item-size ceiling. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
+
+        start_backfill : typing.Optional[bool]
+            `true` to start a backfill of the existing records when this save leaves the schema owing one, with webhooks off. Use `POST /v1/schemas/{id}/backfill` for a dry run or other options. Default `false`: the save starts no backfill. It starts none while another backfill runs, at your monthly credit limit, or while the app context is being deleted; `backfill.latest` shows the latest run.
 
         file_profile : typing.Optional[SchemaRequestFileProfile]
             Makes this a public-media type: a document type for images. The only value is `PUBLIC_MEDIA`. A public-media type must have `allowedSurfaces` exactly `["document"]` and is never indexed (`indexMode` is `NONE`, the default for this type). Its documents are created only by `POST /v1/documents/upload`, cannot be created from text or retyped, and their file cannot be replaced once uploaded. Once set, the profile cannot be removed; it cannot be added to a schema that already has documents or variants.
@@ -551,7 +574,7 @@ class RawSchemasClient:
             With `fileProfile: PUBLIC_MEDIA`: the file types this type declares. A subset of `image/jpeg`, `image/png`, `image/webp` and `image/gif`, which is also the default. An upload of this type whose `fileType` is not one of them is refused at upload start (`MEDIA_FORMAT_NOT_ACCEPTED`).
 
         allowed_surfaces : typing.Optional[typing.Sequence[SchemaRequestAllowedSurfacesItem]]
-            Which typed surfaces may bind this schema by its id: `record`, `document`, `user`, or `entity`. Required when creating, and must be non-empty; on update, omit it to keep the current surfaces. Identity entities in ANY namespace — `org`, `client`, or one you registered, such as `team` — bind under the single `entity` surface; use the schema's `typeName` to distinguish them, not the surface. A schema may list several surfaces (for a shared type usable on both records and documents). This drives surface-scoped schema listing (`GET /v1/schemas?surface=`) and is enforced at bind time — for example, a document cannot bind a record-only schema. A `user`-surfaced schema is control-plane managed and can only be created, updated, or deleted with a root API key — a user is tenant-global, so its schema has one tenant-wide home. An `entity`-surfaced schema, by contrast, is writable by an ordinary scoped credential holding `schemas:c`/`u`/`d`, and is homed in that credential's own app context. `record`/`document` schemas are unaffected either way — any credential holding the matching scope may write them, as before.
+            Which typed surfaces may bind this schema by its id: `record`, `document`, `user`, or `entity`. Required when creating, and must be non-empty; on update, omit it to keep the current surfaces. Identity entities in ANY namespace — `org`, `client`, or one you registered, such as `team` — bind under the single `entity` surface; use the schema's `typeName` to distinguish them, not the surface. A schema may list several surfaces (for a shared type usable on both records and documents). This drives surface-scoped schema listing (`GET /v1/schemas?surface=`) and is enforced at bind time — for example, a document cannot bind a record-only schema. A `user`-surfaced schema is control-plane managed and can only be created, updated, or deleted with a root API key — a user is tenant-global, so its schema has one tenant-wide home. An `entity`-surfaced schema, by contrast, is writable by an ordinary scoped credential holding `schemas:c`/`u`/`d`, and is homed in that credential's own app context. In the `default` app context, which also holds your account's tenant-wide identity schemas, a credential confined to that context can write one only when it is the account owner's. `record`/`document` schemas can be written by any credential holding the matching scope.
 
         active : typing.Optional[bool]
             Whether this schema is active. An inactive schema rejects creation of new records of its type.
@@ -568,10 +591,16 @@ class RawSchemasClient:
         recovery_window_days : typing.Optional[int]
             How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
 
+        exclude_from_person_export : typing.Optional[bool]
+            When true, this type's records and documents are left out of person-level exports: a subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`, and the manifest names the type with the number of items left out. A variant of the type follows it. Tenant and app-context exports are not affected. Changing it needs a root API key or the CLI bootstrap's provisioning capability. On update, omit to keep it; send null or false to include the type again.
+
         stemming : typing.Optional[SchemaRequestStemming]
             How this type's text is indexed for keyword search: `en` adds an English stemmed, accent-folded copy, so a search with `stemming` finds other forms of a word; `none` indexes the text exactly. Search storage counts the copy: about 0.8 times the size of English text, none for text with no Latin letters. Omitted, the account's default applies, then `en`. On update, omit it to keep it; null removes it.
 
         public_view : typing.Optional[PublicViewDef]
+
+        erased_with : typing.Optional[typing.Sequence[str]]
+            The ownership dimensions a record or typed document of this type is erased with: `userId` and/or `scope:<namespace>` entries (an entity-backed namespace), at most three entries of which at most two are namespaces. Erasing the subject of any one of them deletes the record or document, even when it also carries another owner. A new record or document must carry a value for each, and an update cannot remove one. Required on a public type, so it cannot be removed while the type has a public view. Declared on a base schema only; its variants follow it. On update, omit to keep it; send null or an empty list to remove it.
 
         write_policy : typing.Optional[WritePolicy]
 
@@ -602,6 +631,7 @@ class RawSchemasClient:
                 "capabilities": capabilities,
                 "indexMode": index_mode,
                 "storageProfile": storage_profile,
+                "startBackfill": start_backfill,
                 "fileProfile": file_profile,
                 "mediaKinds": media_kinds,
                 "maxBytes": max_bytes,
@@ -612,10 +642,12 @@ class RawSchemasClient:
                 "scopes": scopes,
                 "basedOn": based_on,
                 "recoveryWindowDays": recovery_window_days,
+                "excludeFromPersonExport": exclude_from_person_export,
                 "stemming": stemming,
                 "publicView": convert_and_respect_annotation_metadata(
                     object_=public_view, annotation=PublicViewDef, direction="write"
                 ),
+                "erasedWith": erased_with,
                 "writePolicy": convert_and_respect_annotation_metadata(
                     object_=write_policy, annotation=WritePolicy, direction="write"
                 ),
@@ -724,7 +756,7 @@ class RawSchemasClient:
 
     def delete_schema(self, id: str, *, request_options: typing.Optional[RequestOptions] = None) -> HttpResponse[None]:
         """
-        Permanently deletes a record schema. The request is refused with 409 if records of this type still exist — delete those records first, since every record must reference a live schema. The same applies to documents bound to this schema (for a schema declaring the `document` surface) — delete those documents first. A lineage base (a schema other schemas declare `basedOn`) also cannot be deleted while any such variant still exists — delete the variant schema(s) first. It is likewise refused while any trigger rule fires off this schema — delete those trigger rules first — and, for a schema declaring the `user` or `entity` surface, while any user or entity bound to it still exists. Requires the `schemas:d` scope.
+        Permanently deletes a record schema. The request is refused with 409 if records of this type still exist — delete those records first, since every record must reference a live schema. A customization (`basedOn` with an owner) is refused only while records bound to it exist; in a type with more than 10,000 records the check cannot finish, and it then counts as in use. The same applies to documents bound to this schema (for a schema declaring the `document` surface) — delete those documents first. A lineage base (a schema other schemas declare `basedOn`) also cannot be deleted while any such variant still exists — delete the variant schema(s) first. It is likewise refused while any trigger rule fires off this schema — delete those trigger rules first — and, for a schema declaring the `user` or `entity` surface, while any user or entity bound to it still exists. Requires the `schemas:d` scope.
 
         Parameters
         ----------
@@ -781,6 +813,324 @@ class RawSchemasClient:
                 )
             if _response.status_code == 409:
                 raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    def get_backfill(
+        self, id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> HttpResponse[SchemaBackfill]:
+        """
+        The latest backfill or dry run of this schema, and its progress. `status` is absent when none has run. Requires the `schemas:r` scope.
+
+        Parameters
+        ----------
+        id : str
+            The id of the schema.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        HttpResponse[SchemaBackfill]
+            The latest backfill or dry run.
+        """
+        _response = self._client_wrapper.httpx_client.request(
+            f"v1/schemas/{encode_path_param(id)}/backfill",
+            method="GET",
+            request_options=request_options,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SchemaBackfill,
+                    parse_obj_as(
+                        type_=SchemaBackfill,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    def backfill(
+        self,
+        id: str,
+        *,
+        dry_run: typing.Optional[bool] = OMIT,
+        kinds: typing.Optional[typing.Sequence[SchemaBackfillRequestKindsItem]] = OMIT,
+        webhooks: typing.Optional[bool] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> HttpResponse[SchemaBackfill]:
+        """
+        Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. Each record changed is charged once (see Pricing), within your monthly credit limit. Checking records is free today; a later release may charge for it. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
+
+        Parameters
+        ----------
+        id : str
+            The id of the schema.
+
+        dry_run : typing.Optional[bool]
+            `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation. The price leaves out the charge for text over 2 KB. Checking records is free today; a later release may charge for it. Default `false`.
+
+        kinds : typing.Optional[typing.Sequence[SchemaBackfillRequestKindsItem]]
+            Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes.
+
+        webhooks : typing.Optional[bool]
+            `true` to send a `record.indexed` webhook for each record the backfill indexes, to the subscriptions that receive that event. Each delivery attempt is charged at the usual webhook price. Default `false`: a backfill sends no webhooks, and fires no triggers.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        HttpResponse[SchemaBackfill]
+            The backfill, or dry run, is running.
+        """
+        _response = self._client_wrapper.httpx_client.request(
+            f"v1/schemas/{encode_path_param(id)}/backfill",
+            method="POST",
+            json={
+                "dryRun": dry_run,
+                "kinds": kinds,
+                "webhooks": webhooks,
+            },
+            headers={
+                "content-type": "application/json",
+            },
+            request_options=request_options,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SchemaBackfill,
+                    parse_obj_as(
+                        type_=SchemaBackfill,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    def stop_backfill(
+        self, id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> HttpResponse[SchemaBackfill]:
+        """
+        Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Run a new backfill to continue: records already done are not changed again. Requires the `schemas:u` scope.
+
+        Parameters
+        ----------
+        id : str
+            The id of the schema.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        HttpResponse[SchemaBackfill]
+            The backfill, stopped.
+        """
+        _response = self._client_wrapper.httpx_client.request(
+            f"v1/schemas/{encode_path_param(id)}/backfill",
+            method="DELETE",
+            request_options=request_options,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SchemaBackfill,
+                    parse_obj_as(
+                        type_=SchemaBackfill,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -964,6 +1314,17 @@ class RawSchemasClient:
                         ),
                     ),
                 )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 404:
                 raise NotFoundError(
                     headers=dict(_response.headers),
@@ -1109,7 +1470,7 @@ class AsyncRawSchemasClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[SchemaPage]:
         """
-        Returns a paginated list of the record schemas defined in your account. Filter by `userId` or `scope` to scope to an owner, by `surface` to list the types bindable to one surface, or by `recordType` to resolve the single schema for a type directly. Filtering by `surface=user` lists your account-wide identity schemas regardless of the calling context (a `user`-surfaced schema always has one tenant-wide home). Filtering by `surface=entity` reads your own app context's entity schemas AND the tenant-wide home together, newest first, through a single cursor — an entity schema may live in either home depending on where its namespace is placed (see `POST /v1/namespaces`). Filtering by `record` or `document` lists within the calling context only. Requires the `schemas:r` scope.
+        Returns a paginated list of the record schemas defined in your account. Filter by `userId` or `scope` to scope to an owner, by `surface` to list the types bindable to one surface, or by `recordType` to resolve the single schema for a type directly. Filtering by `surface=user` lists your account-wide identity schemas regardless of the calling context (a `user`-surfaced schema always has one tenant-wide home). Filtering by `surface=entity` returns your own app context's entity schemas first, then the tenant-wide home's, through a single cursor — an entity schema may live in either home depending on where its namespace is placed (see `POST /v1/namespaces`). Every other listing covers the calling context only. Requires the `schemas:r` scope.
 
         Parameters
         ----------
@@ -1120,7 +1481,7 @@ class AsyncRawSchemasClient:
             Filter to schemas carrying this scope value, as a single `namespace:value` entry — for example `org:6ba7b810-9dad-11d1-80b4-00c04fd430c8` or `group:eng-team`. `org` and `client` are reserved namespace names; others are namespaces you registered yourself. Resolve a namespace's UUID from your own identifier with `GET /v1/entities/{namespace}?externalId=`.
 
         surface : typing.Optional[str]
-            Filter to schemas bindable to this surface: `record`, `document`, `user`, or `entity` — identity entities in any namespace (`org`, `client`, or one you registered) bind under the single `entity` surface. Returns only schemas whose allowed surfaces include the given one — useful for listing, say, document types separately from record types. `user` is fully account-wide: filtering by it lists your account's identity schemas regardless of the calling context, since a `user`-surfaced schema always has one tenant-wide home. `entity` is NOT account-wide in the same sense: an entity schema is homed in whichever app context its namespace is placed in (or the tenant-wide home for a tenant-placed namespace), so filtering by `entity` reads your own context's entity schemas together with the tenant-wide ones — a different caller context can see a different result. `record` and `document` list within the calling context only.
+            Filter to schemas bindable to this surface: `record`, `document`, `user`, or `entity` — identity entities in any namespace (`org`, `client`, or one you registered) bind under the single `entity` surface. Returns only schemas whose allowed surfaces include the given one — useful for listing, say, document types separately from record types. `user` is fully account-wide: filtering by it lists your account's identity schemas regardless of the calling context, since a `user`-surfaced schema always has one tenant-wide home. `entity` is NOT account-wide in the same sense. An entity schema is homed in the app context of the credential that created it. A schema created with a root API key is tenant-wide and visible from every context. So filtering by `entity` reads your own context's entity schemas together with the tenant-wide ones — a different caller context can see a different result. `record` and `document` list within the calling context only.
 
         record_type : typing.Optional[str]
             Resolve the single schema for this record type — the natural handle for a schema, and the direct alternative to remembering its opaque id. Returns a one-element page, or an empty page if no such schema exists. Resolved in the calling context for record and document types; combine with `surface=user` to resolve an account-wide identity schema, or `surface=entity` to resolve one from your own context plus the tenant-wide home (see the `surface` parameter). A type name may have several schemas in one context — a shared base, plus per-owner variants declared via `basedOn` — and resolution shadows by ownership: your own `userId`- or `scope`-owned variant wins if you have one, otherwise the shared base. For a scoped credential the owner is always your own token identity; `userId`/`scope` here only apply as an explicit owner selector for a root API key (a scoped credential's own identity always governs resolution, and a `scope` filter still narrows the result afterward regardless of credential type).
@@ -1217,6 +1578,7 @@ class AsyncRawSchemasClient:
         capabilities: typing.Optional[typing.Dict[str, bool]] = OMIT,
         index_mode: typing.Optional[SchemaRequestIndexMode] = OMIT,
         storage_profile: typing.Optional[SchemaRequestStorageProfile] = OMIT,
+        start_backfill: typing.Optional[bool] = OMIT,
         file_profile: typing.Optional[SchemaRequestFileProfile] = OMIT,
         media_kinds: typing.Optional[typing.Sequence[str]] = OMIT,
         max_bytes: typing.Optional[int] = OMIT,
@@ -1227,45 +1589,50 @@ class AsyncRawSchemasClient:
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
+        exclude_from_person_export: typing.Optional[bool] = OMIT,
         stemming: typing.Optional[SchemaRequestStemming] = OMIT,
         public_view: typing.Optional[PublicViewDef] = OMIT,
+        erased_with: typing.Optional[typing.Sequence[str]] = OMIT,
         write_policy: typing.Optional[WritePolicy] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[SchemaResponse]:
         """
-        Defines a new record type with optional field definitions, validation rules, and lookup indexes. Idempotent by `typeName` within the same ownership scope: re-creating an existing `typeName` returns the existing schema rather than failing. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing schema was returned) tells the two apart. To reconcile an existing schema to the submitted shape instead of returning it unchanged, set `?upsert=true` (this also requires the `schemas:u` scope; only legal schema changes are applied — migration-locked changes are rejected). Requires the `schemas:c` scope to create. Being returned the existing schema on a collision is a read of that schema's data and additionally requires the `schemas:r` scope — a credential holding `schemas:c` alone receives a `400` ("already in use") on collision instead of the schema.
+        Defines a new record type with optional field definitions, validation rules, and lookup indexes. Idempotent by `typeName` within the same ownership scope: re-creating an existing `typeName` returns the existing schema rather than failing. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing schema was returned) tells the two apart. To reconcile an existing schema to the submitted shape instead of returning it unchanged, set `?upsert=true` (this also requires the `schemas:u` scope; only legal schema changes are applied — migration-locked changes are rejected). Requires the `schemas:c` scope to create. Being returned the existing schema on a collision is a read of that schema's data and additionally requires the `schemas:r` scope — a credential holding `schemas:c` alone receives a `400` ("already in use") on collision instead of the schema. A `basedOn` variant that applies to a scope (one that declares `scopes`, or that takes a scope from your credential when you leave `scopes` out) governs every caller in that scope who has no variant of their own, so creating one requires `schemas:u` as well as `schemas:c`; a variant owned only by a `userId` requires only `schemas:c`. A variant of a public record type also requires the public-publish capability, because it publishes its records.
 
         Parameters
         ----------
         upsert : typing.Optional[bool]
-            When `true`, if a schema with the same `typeName` already exists it is reconciled to the submitted shape (additive fields, lookups, renderHints, and `active` are applied) instead of being returned unchanged; `typeName` and migration-locked lookup attributes (`rangeEnabled`/`sortBy`/`sensitive`) cannot be changed and a request to do so is rejected. A re-applied upsert whose declared shape is unchanged is a no-op (no schema-version bump). Defaults to `false`. Requires the `schemas:u` scope.
+            When `true`, if a schema with the same `typeName` already exists it is reconciled to the submitted shape under the same rules as `PUT /v1/schemas/{id}` (what you omit is kept, and a supplied `fields`, `lookupFields`, `renderHints` or `capabilities` replaces the stored one whole) instead of being returned unchanged; `typeName` and migration-locked lookup attributes (`rangeEnabled`/`sortBy`/`sensitive`) cannot be changed and a request to do so is rejected. A re-applied upsert whose declared shape is unchanged is a no-op (no schema-version bump). Defaults to `false`. Requires the `schemas:u` scope.
 
         type_name : typing.Optional[str]
             Unique type identifier for this schema. Required when creating; immutable after creation, so it is ignored on update.
 
         display_name : typing.Optional[str]
-            Human-readable display name for this type, shown in UIs. Required when creating; on update, omit it to keep the current name.
+            Human-readable display name for this type, shown in UIs. Required when creating; on update, omit it to keep the current name. At most 4,000 characters.
 
         description : typing.Optional[str]
-            Optional description of what this schema is for.
+            Optional description of what this schema is for. At most 4,000 characters.
 
         fields : typing.Optional[typing.Sequence[FieldDef]]
-            Field definitions used to validate record payloads. Omit for a bare schema that performs no payload validation.
+            Field definitions used to validate record payloads. Omit for a bare schema that performs no payload validation. At most 500 top-level fields; nested fields are not counted.
 
         lookup_fields : typing.Optional[typing.Sequence[LookupDef]]
             Payload fields to index for direct lookup queries. Maximum 10 lookup fields.
 
         render_hints : typing.Optional[typing.Dict[str, RenderHintDef]]
-            UI rendering hints keyed by field id.
+            UI rendering hints keyed by field id. Each text (`label`, `section`, `helpText`) has at most 4,000 characters.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
 
         storage_profile : typing.Optional[SchemaRequestStorageProfile]
             Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are externalized to S3, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: always externalize to S3, which lifts the 400 KB item-size ceiling. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
+
+        start_backfill : typing.Optional[bool]
+            `true` to start a backfill of the existing records when this save leaves the schema owing one, with webhooks off. Use `POST /v1/schemas/{id}/backfill` for a dry run or other options. Default `false`: the save starts no backfill. It starts none while another backfill runs, at your monthly credit limit, or while the app context is being deleted; `backfill.latest` shows the latest run.
 
         file_profile : typing.Optional[SchemaRequestFileProfile]
             Makes this a public-media type: a document type for images. The only value is `PUBLIC_MEDIA`. A public-media type must have `allowedSurfaces` exactly `["document"]` and is never indexed (`indexMode` is `NONE`, the default for this type). Its documents are created only by `POST /v1/documents/upload`, cannot be created from text or retyped, and their file cannot be replaced once uploaded. Once set, the profile cannot be removed; it cannot be added to a schema that already has documents or variants.
@@ -1280,7 +1647,7 @@ class AsyncRawSchemasClient:
             With `fileProfile: PUBLIC_MEDIA`: the file types this type declares. A subset of `image/jpeg`, `image/png`, `image/webp` and `image/gif`, which is also the default. An upload of this type whose `fileType` is not one of them is refused at upload start (`MEDIA_FORMAT_NOT_ACCEPTED`).
 
         allowed_surfaces : typing.Optional[typing.Sequence[SchemaRequestAllowedSurfacesItem]]
-            Which typed surfaces may bind this schema by its id: `record`, `document`, `user`, or `entity`. Required when creating, and must be non-empty; on update, omit it to keep the current surfaces. Identity entities in ANY namespace — `org`, `client`, or one you registered, such as `team` — bind under the single `entity` surface; use the schema's `typeName` to distinguish them, not the surface. A schema may list several surfaces (for a shared type usable on both records and documents). This drives surface-scoped schema listing (`GET /v1/schemas?surface=`) and is enforced at bind time — for example, a document cannot bind a record-only schema. A `user`-surfaced schema is control-plane managed and can only be created, updated, or deleted with a root API key — a user is tenant-global, so its schema has one tenant-wide home. An `entity`-surfaced schema, by contrast, is writable by an ordinary scoped credential holding `schemas:c`/`u`/`d`, and is homed in that credential's own app context. `record`/`document` schemas are unaffected either way — any credential holding the matching scope may write them, as before.
+            Which typed surfaces may bind this schema by its id: `record`, `document`, `user`, or `entity`. Required when creating, and must be non-empty; on update, omit it to keep the current surfaces. Identity entities in ANY namespace — `org`, `client`, or one you registered, such as `team` — bind under the single `entity` surface; use the schema's `typeName` to distinguish them, not the surface. A schema may list several surfaces (for a shared type usable on both records and documents). This drives surface-scoped schema listing (`GET /v1/schemas?surface=`) and is enforced at bind time — for example, a document cannot bind a record-only schema. A `user`-surfaced schema is control-plane managed and can only be created, updated, or deleted with a root API key — a user is tenant-global, so its schema has one tenant-wide home. An `entity`-surfaced schema, by contrast, is writable by an ordinary scoped credential holding `schemas:c`/`u`/`d`, and is homed in that credential's own app context. In the `default` app context, which also holds your account's tenant-wide identity schemas, a credential confined to that context can write one only when it is the account owner's. `record`/`document` schemas can be written by any credential holding the matching scope.
 
         active : typing.Optional[bool]
             Whether this schema is active. An inactive schema rejects creation of new records of its type.
@@ -1297,10 +1664,16 @@ class AsyncRawSchemasClient:
         recovery_window_days : typing.Optional[int]
             How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
 
+        exclude_from_person_export : typing.Optional[bool]
+            When true, this type's records and documents are left out of person-level exports: a subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`, and the manifest names the type with the number of items left out. A variant of the type follows it. Tenant and app-context exports are not affected. Changing it needs a root API key or the CLI bootstrap's provisioning capability. On update, omit to keep it; send null or false to include the type again.
+
         stemming : typing.Optional[SchemaRequestStemming]
             How this type's text is indexed for keyword search: `en` adds an English stemmed, accent-folded copy, so a search with `stemming` finds other forms of a word; `none` indexes the text exactly. Search storage counts the copy: about 0.8 times the size of English text, none for text with no Latin letters. Omitted, the account's default applies, then `en`. On update, omit it to keep it; null removes it.
 
         public_view : typing.Optional[PublicViewDef]
+
+        erased_with : typing.Optional[typing.Sequence[str]]
+            The ownership dimensions a record or typed document of this type is erased with: `userId` and/or `scope:<namespace>` entries (an entity-backed namespace), at most three entries of which at most two are namespaces. Erasing the subject of any one of them deletes the record or document, even when it also carries another owner. A new record or document must carry a value for each, and an update cannot remove one. Required on a public type, so it cannot be removed while the type has a public view. Declared on a base schema only; its variants follow it. On update, omit to keep it; send null or an empty list to remove it.
 
         write_policy : typing.Optional[WritePolicy]
 
@@ -1334,6 +1707,7 @@ class AsyncRawSchemasClient:
                 "capabilities": capabilities,
                 "indexMode": index_mode,
                 "storageProfile": storage_profile,
+                "startBackfill": start_backfill,
                 "fileProfile": file_profile,
                 "mediaKinds": media_kinds,
                 "maxBytes": max_bytes,
@@ -1344,10 +1718,12 @@ class AsyncRawSchemasClient:
                 "scopes": scopes,
                 "basedOn": based_on,
                 "recoveryWindowDays": recovery_window_days,
+                "excludeFromPersonExport": exclude_from_person_export,
                 "stemming": stemming,
                 "publicView": convert_and_respect_annotation_metadata(
                     object_=public_view, annotation=PublicViewDef, direction="write"
                 ),
+                "erasedWith": erased_with,
                 "writePolicy": convert_and_respect_annotation_metadata(
                     object_=write_policy, annotation=WritePolicy, direction="write"
                 ),
@@ -1543,6 +1919,7 @@ class AsyncRawSchemasClient:
         capabilities: typing.Optional[typing.Dict[str, bool]] = OMIT,
         index_mode: typing.Optional[SchemaRequestIndexMode] = OMIT,
         storage_profile: typing.Optional[SchemaRequestStorageProfile] = OMIT,
+        start_backfill: typing.Optional[bool] = OMIT,
         file_profile: typing.Optional[SchemaRequestFileProfile] = OMIT,
         media_kinds: typing.Optional[typing.Sequence[str]] = OMIT,
         max_bytes: typing.Optional[int] = OMIT,
@@ -1553,8 +1930,10 @@ class AsyncRawSchemasClient:
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
+        exclude_from_person_export: typing.Optional[bool] = OMIT,
         stemming: typing.Optional[SchemaRequestStemming] = OMIT,
         public_view: typing.Optional[PublicViewDef] = OMIT,
+        erased_with: typing.Optional[typing.Sequence[str]] = OMIT,
         write_policy: typing.Optional[WritePolicy] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[SchemaResponse]:
@@ -1570,28 +1949,31 @@ class AsyncRawSchemasClient:
             Unique type identifier for this schema. Required when creating; immutable after creation, so it is ignored on update.
 
         display_name : typing.Optional[str]
-            Human-readable display name for this type, shown in UIs. Required when creating; on update, omit it to keep the current name.
+            Human-readable display name for this type, shown in UIs. Required when creating; on update, omit it to keep the current name. At most 4,000 characters.
 
         description : typing.Optional[str]
-            Optional description of what this schema is for.
+            Optional description of what this schema is for. At most 4,000 characters.
 
         fields : typing.Optional[typing.Sequence[FieldDef]]
-            Field definitions used to validate record payloads. Omit for a bare schema that performs no payload validation.
+            Field definitions used to validate record payloads. Omit for a bare schema that performs no payload validation. At most 500 top-level fields; nested fields are not counted.
 
         lookup_fields : typing.Optional[typing.Sequence[LookupDef]]
             Payload fields to index for direct lookup queries. Maximum 10 lookup fields.
 
         render_hints : typing.Optional[typing.Dict[str, RenderHintDef]]
-            UI rendering hints keyed by field id.
+            UI rendering hints keyed by field id. Each text (`label`, `section`, `helpText`) has at most 4,000 characters.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
 
         storage_profile : typing.Optional[SchemaRequestStorageProfile]
             Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are externalized to S3, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: always externalize to S3, which lifts the 400 KB item-size ceiling. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
+
+        start_backfill : typing.Optional[bool]
+            `true` to start a backfill of the existing records when this save leaves the schema owing one, with webhooks off. Use `POST /v1/schemas/{id}/backfill` for a dry run or other options. Default `false`: the save starts no backfill. It starts none while another backfill runs, at your monthly credit limit, or while the app context is being deleted; `backfill.latest` shows the latest run.
 
         file_profile : typing.Optional[SchemaRequestFileProfile]
             Makes this a public-media type: a document type for images. The only value is `PUBLIC_MEDIA`. A public-media type must have `allowedSurfaces` exactly `["document"]` and is never indexed (`indexMode` is `NONE`, the default for this type). Its documents are created only by `POST /v1/documents/upload`, cannot be created from text or retyped, and their file cannot be replaced once uploaded. Once set, the profile cannot be removed; it cannot be added to a schema that already has documents or variants.
@@ -1606,7 +1988,7 @@ class AsyncRawSchemasClient:
             With `fileProfile: PUBLIC_MEDIA`: the file types this type declares. A subset of `image/jpeg`, `image/png`, `image/webp` and `image/gif`, which is also the default. An upload of this type whose `fileType` is not one of them is refused at upload start (`MEDIA_FORMAT_NOT_ACCEPTED`).
 
         allowed_surfaces : typing.Optional[typing.Sequence[SchemaRequestAllowedSurfacesItem]]
-            Which typed surfaces may bind this schema by its id: `record`, `document`, `user`, or `entity`. Required when creating, and must be non-empty; on update, omit it to keep the current surfaces. Identity entities in ANY namespace — `org`, `client`, or one you registered, such as `team` — bind under the single `entity` surface; use the schema's `typeName` to distinguish them, not the surface. A schema may list several surfaces (for a shared type usable on both records and documents). This drives surface-scoped schema listing (`GET /v1/schemas?surface=`) and is enforced at bind time — for example, a document cannot bind a record-only schema. A `user`-surfaced schema is control-plane managed and can only be created, updated, or deleted with a root API key — a user is tenant-global, so its schema has one tenant-wide home. An `entity`-surfaced schema, by contrast, is writable by an ordinary scoped credential holding `schemas:c`/`u`/`d`, and is homed in that credential's own app context. `record`/`document` schemas are unaffected either way — any credential holding the matching scope may write them, as before.
+            Which typed surfaces may bind this schema by its id: `record`, `document`, `user`, or `entity`. Required when creating, and must be non-empty; on update, omit it to keep the current surfaces. Identity entities in ANY namespace — `org`, `client`, or one you registered, such as `team` — bind under the single `entity` surface; use the schema's `typeName` to distinguish them, not the surface. A schema may list several surfaces (for a shared type usable on both records and documents). This drives surface-scoped schema listing (`GET /v1/schemas?surface=`) and is enforced at bind time — for example, a document cannot bind a record-only schema. A `user`-surfaced schema is control-plane managed and can only be created, updated, or deleted with a root API key — a user is tenant-global, so its schema has one tenant-wide home. An `entity`-surfaced schema, by contrast, is writable by an ordinary scoped credential holding `schemas:c`/`u`/`d`, and is homed in that credential's own app context. In the `default` app context, which also holds your account's tenant-wide identity schemas, a credential confined to that context can write one only when it is the account owner's. `record`/`document` schemas can be written by any credential holding the matching scope.
 
         active : typing.Optional[bool]
             Whether this schema is active. An inactive schema rejects creation of new records of its type.
@@ -1623,10 +2005,16 @@ class AsyncRawSchemasClient:
         recovery_window_days : typing.Optional[int]
             How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
 
+        exclude_from_person_export : typing.Optional[bool]
+            When true, this type's records and documents are left out of person-level exports: a subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`, and the manifest names the type with the number of items left out. A variant of the type follows it. Tenant and app-context exports are not affected. Changing it needs a root API key or the CLI bootstrap's provisioning capability. On update, omit to keep it; send null or false to include the type again.
+
         stemming : typing.Optional[SchemaRequestStemming]
             How this type's text is indexed for keyword search: `en` adds an English stemmed, accent-folded copy, so a search with `stemming` finds other forms of a word; `none` indexes the text exactly. Search storage counts the copy: about 0.8 times the size of English text, none for text with no Latin letters. Omitted, the account's default applies, then `en`. On update, omit it to keep it; null removes it.
 
         public_view : typing.Optional[PublicViewDef]
+
+        erased_with : typing.Optional[typing.Sequence[str]]
+            The ownership dimensions a record or typed document of this type is erased with: `userId` and/or `scope:<namespace>` entries (an entity-backed namespace), at most three entries of which at most two are namespaces. Erasing the subject of any one of them deletes the record or document, even when it also carries another owner. A new record or document must carry a value for each, and an update cannot remove one. Required on a public type, so it cannot be removed while the type has a public view. Declared on a base schema only; its variants follow it. On update, omit to keep it; send null or an empty list to remove it.
 
         write_policy : typing.Optional[WritePolicy]
 
@@ -1657,6 +2045,7 @@ class AsyncRawSchemasClient:
                 "capabilities": capabilities,
                 "indexMode": index_mode,
                 "storageProfile": storage_profile,
+                "startBackfill": start_backfill,
                 "fileProfile": file_profile,
                 "mediaKinds": media_kinds,
                 "maxBytes": max_bytes,
@@ -1667,10 +2056,12 @@ class AsyncRawSchemasClient:
                 "scopes": scopes,
                 "basedOn": based_on,
                 "recoveryWindowDays": recovery_window_days,
+                "excludeFromPersonExport": exclude_from_person_export,
                 "stemming": stemming,
                 "publicView": convert_and_respect_annotation_metadata(
                     object_=public_view, annotation=PublicViewDef, direction="write"
                 ),
+                "erasedWith": erased_with,
                 "writePolicy": convert_and_respect_annotation_metadata(
                     object_=write_policy, annotation=WritePolicy, direction="write"
                 ),
@@ -1781,7 +2172,7 @@ class AsyncRawSchemasClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[None]:
         """
-        Permanently deletes a record schema. The request is refused with 409 if records of this type still exist — delete those records first, since every record must reference a live schema. The same applies to documents bound to this schema (for a schema declaring the `document` surface) — delete those documents first. A lineage base (a schema other schemas declare `basedOn`) also cannot be deleted while any such variant still exists — delete the variant schema(s) first. It is likewise refused while any trigger rule fires off this schema — delete those trigger rules first — and, for a schema declaring the `user` or `entity` surface, while any user or entity bound to it still exists. Requires the `schemas:d` scope.
+        Permanently deletes a record schema. The request is refused with 409 if records of this type still exist — delete those records first, since every record must reference a live schema. A customization (`basedOn` with an owner) is refused only while records bound to it exist; in a type with more than 10,000 records the check cannot finish, and it then counts as in use. The same applies to documents bound to this schema (for a schema declaring the `document` surface) — delete those documents first. A lineage base (a schema other schemas declare `basedOn`) also cannot be deleted while any such variant still exists — delete the variant schema(s) first. It is likewise refused while any trigger rule fires off this schema — delete those trigger rules first — and, for a schema declaring the `user` or `entity` surface, while any user or entity bound to it still exists. Requires the `schemas:d` scope.
 
         Parameters
         ----------
@@ -1838,6 +2229,324 @@ class AsyncRawSchemasClient:
                 )
             if _response.status_code == 409:
                 raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    async def get_backfill(
+        self, id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> AsyncHttpResponse[SchemaBackfill]:
+        """
+        The latest backfill or dry run of this schema, and its progress. `status` is absent when none has run. Requires the `schemas:r` scope.
+
+        Parameters
+        ----------
+        id : str
+            The id of the schema.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        AsyncHttpResponse[SchemaBackfill]
+            The latest backfill or dry run.
+        """
+        _response = await self._client_wrapper.httpx_client.request(
+            f"v1/schemas/{encode_path_param(id)}/backfill",
+            method="GET",
+            request_options=request_options,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SchemaBackfill,
+                    parse_obj_as(
+                        type_=SchemaBackfill,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    async def backfill(
+        self,
+        id: str,
+        *,
+        dry_run: typing.Optional[bool] = OMIT,
+        kinds: typing.Optional[typing.Sequence[SchemaBackfillRequestKindsItem]] = OMIT,
+        webhooks: typing.Optional[bool] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> AsyncHttpResponse[SchemaBackfill]:
+        """
+        Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. Each record changed is charged once (see Pricing), within your monthly credit limit. Checking records is free today; a later release may charge for it. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
+
+        Parameters
+        ----------
+        id : str
+            The id of the schema.
+
+        dry_run : typing.Optional[bool]
+            `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation. The price leaves out the charge for text over 2 KB. Checking records is free today; a later release may charge for it. Default `false`.
+
+        kinds : typing.Optional[typing.Sequence[SchemaBackfillRequestKindsItem]]
+            Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes.
+
+        webhooks : typing.Optional[bool]
+            `true` to send a `record.indexed` webhook for each record the backfill indexes, to the subscriptions that receive that event. Each delivery attempt is charged at the usual webhook price. Default `false`: a backfill sends no webhooks, and fires no triggers.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        AsyncHttpResponse[SchemaBackfill]
+            The backfill, or dry run, is running.
+        """
+        _response = await self._client_wrapper.httpx_client.request(
+            f"v1/schemas/{encode_path_param(id)}/backfill",
+            method="POST",
+            json={
+                "dryRun": dry_run,
+                "kinds": kinds,
+                "webhooks": webhooks,
+            },
+            headers={
+                "content-type": "application/json",
+            },
+            request_options=request_options,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SchemaBackfill,
+                    parse_obj_as(
+                        type_=SchemaBackfill,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    async def stop_backfill(
+        self, id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> AsyncHttpResponse[SchemaBackfill]:
+        """
+        Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Run a new backfill to continue: records already done are not changed again. Requires the `schemas:u` scope.
+
+        Parameters
+        ----------
+        id : str
+            The id of the schema.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        AsyncHttpResponse[SchemaBackfill]
+            The backfill, stopped.
+        """
+        _response = await self._client_wrapper.httpx_client.request(
+            f"v1/schemas/{encode_path_param(id)}/backfill",
+            method="DELETE",
+            request_options=request_options,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SchemaBackfill,
+                    parse_obj_as(
+                        type_=SchemaBackfill,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -2012,6 +2721,17 @@ class AsyncRawSchemasClient:
                 )
             if _response.status_code == 402:
                 raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,

@@ -45,7 +45,7 @@ class FileUploadResponse(UniversalBaseModel):
         FieldMetadata(alias="externalId"),
         pydantic.Field(
             alias="externalId",
-            description="The stable identifier you supplied on the request, echoed back. Immutable, and unique within your account and context. Null when you did not supply one.",
+            description="The stable identifier you supplied on the request, echoed back. Immutable, and unique within your context among documents of the same type. Null when you did not supply one.",
         ),
     ] = None
     required_header_name: typing_extensions.Annotated[

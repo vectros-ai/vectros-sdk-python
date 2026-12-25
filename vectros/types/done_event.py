@@ -42,7 +42,7 @@ class DoneEvent(UniversalBaseModel):
         FieldMetadata(alias="platformCreditsCharged"),
         pydantic.Field(
             alias="platformCreditsCharged",
-            description="Credits debited from your monthly plan allowance for this call's platform fee: 0.2 credits for a call of up to 60 seconds, then 1 credit per 5 minutes of the call's duration, so a longer call is charged more. One credit equals one cent.",
+            description="Credits debited from your monthly plan allowance for this call's platform fee: 0.2 credits for a call of up to 30 seconds, then 2 credits per 5 minutes of the call's duration, so a longer call is charged more. One credit equals one cent.",
         ),
     ]
     inference_balance_cents_charged_milli: typing_extensions.Annotated[

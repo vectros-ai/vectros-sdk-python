@@ -7,8 +7,12 @@ from importlib import import_module
 
 if typing.TYPE_CHECKING:
     from .create_public_app_key_request_key_class import CreatePublicAppKeyRequestKeyClass
+    from .issuer_request_email_verified_check import IssuerRequestEmailVerifiedCheck
+    from .issuer_update_request_email_verified_check import IssuerUpdateRequestEmailVerifiedCheck
 _dynamic_imports: typing.Dict[str, str] = {
-    "CreatePublicAppKeyRequestKeyClass": ".create_public_app_key_request_key_class"
+    "CreatePublicAppKeyRequestKeyClass": ".create_public_app_key_request_key_class",
+    "IssuerRequestEmailVerifiedCheck": ".issuer_request_email_verified_check",
+    "IssuerUpdateRequestEmailVerifiedCheck": ".issuer_update_request_email_verified_check",
 }
 
 
@@ -33,4 +37,8 @@ def __dir__():
     return sorted(lazy_attrs)
 
 
-__all__ = ["CreatePublicAppKeyRequestKeyClass"]
+__all__ = [
+    "CreatePublicAppKeyRequestKeyClass",
+    "IssuerRequestEmailVerifiedCheck",
+    "IssuerUpdateRequestEmailVerifiedCheck",
+]

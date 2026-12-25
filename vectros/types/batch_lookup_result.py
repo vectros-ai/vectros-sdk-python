@@ -4,7 +4,6 @@ import typing
 
 import pydantic
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
-from .batch_lookup_result_status import BatchLookupResultStatus
 from .record_response import RecordResponse
 
 
@@ -18,7 +17,7 @@ class BatchLookupResult(UniversalBaseModel):
     The correlation id echoed from the lookup input that produced this result.
     """
 
-    status: typing.Optional[BatchLookupResultStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     The outcome for this lookup. `resolved` means exactly one match; `not_found` means no match; `ambiguous` means the field is not unique and matched more than one record.
     """

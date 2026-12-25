@@ -6,6 +6,7 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
+from .firing_source_request_event import FiringSourceRequestEvent
 
 
 class FiringSourceRequest(UniversalBaseModel):
@@ -18,7 +19,7 @@ class FiringSourceRequest(UniversalBaseModel):
         FieldMetadata(alias="schemaId"),
         pydantic.Field(alias="schemaId", description="The platform-assigned schema id this rule watches."),
     ]
-    event: str = pydantic.Field()
+    event: FiringSourceRequestEvent = pydantic.Field()
     """
     Which record lifecycle event fires this rule. The script reads it as `input.event` (`CREATE`, `UPDATE` or `DELETE`), alongside `input.schemaId`, `input.recordId` (the id `vectros.records.get` accepts), `input.userId` and `input.scope.<namespace>` (the record's stamped ownership), `input.record` (the rule's declared `fields`, from the written row — or the deleted row on DELETE) and, on UPDATE only, `input.previous` (the same fields from the row before the write).
     """

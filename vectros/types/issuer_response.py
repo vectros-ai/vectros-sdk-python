@@ -57,9 +57,17 @@ class IssuerResponse(UniversalBaseModel):
             description="The IdP's OIDC userinfo endpoint, used as a fallback email-resolution source. Absent when not configured.",
         ),
     ] = None
+    email_verified_check: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="emailVerifiedCheck"),
+        pydantic.Field(
+            alias="emailVerifiedCheck",
+            description="How the token exchange treats the IdP's `email_verified` claim: `refuse_explicit_false` (the default), `require_true` or `off`. See `IssuerRequest.emailVerifiedCheck`.",
+        ),
+    ] = None
     status: typing.Optional[str] = pydantic.Field(default=None)
     """
-    `active`, `suspended` or `pending_verification`. A suspended issuer is registered but its tokens are no longer accepted for exchange. A registration created WITHOUT `restrictedToDomain` starts as `pending_verification`: it accepts no tokens until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify`, or an operator approves it (see the `verification*` fields). A registration scoped to a verified domain is `active` at once.
+    `active`, `suspended` or `pending_verification`. A suspended issuer is registered but its tokens are no longer accepted for exchange. A registration created WITHOUT `restrictedToDomain` starts as `pending_verification`: it accepts no tokens until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify`, or Vectros approves it (see the `verification*` fields). A registration scoped to a verified domain is `active` at once.
     """
 
     created_at: typing_extensions.Annotated[
@@ -150,7 +158,7 @@ class IssuerResponse(UniversalBaseModel):
         FieldMetadata(alias="approvalDenyReason"),
         pydantic.Field(
             alias="approvalDenyReason",
-            description="Why the operator denied the request. Set only when `approvalStatus` is `denied`.",
+            description="Why Vectros denied the request. Set only when `approvalStatus` is `denied`.",
         ),
     ] = None
 

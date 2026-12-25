@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .deletion_certificate_residual_store import DeletionCertificateResidualStore
 
 
 class DeletionCertificateResidual(UniversalBaseModel):
@@ -14,7 +13,7 @@ class DeletionCertificateResidual(UniversalBaseModel):
     One place a copy can still exist after the deletion.
     """
 
-    store: typing.Optional[DeletionCertificateResidualStore] = pydantic.Field(default=None)
+    store: typing.Optional[str] = pydantic.Field(default=None)
     """
     `searchIndex` (the search index storage), `storedFileVersions` (earlier versions of stored files), `backupCopies` (the backup and recovery copies the platform keeps for a limited time and then removes automatically) or `exports` (a data export taken before a context delete or an end-subject erasure: kept for 7 days after it completes, and each of its files is deleted at most 10 days after it was written).
     """

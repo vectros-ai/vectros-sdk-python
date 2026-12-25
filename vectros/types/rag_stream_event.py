@@ -15,7 +15,6 @@ from .rag_search_result import RagSearchResult
 from .reasoning_delta_event_event import ReasoningDeltaEventEvent
 from .search_results_event_event import SearchResultsEventEvent
 from .truncation_warning_event_event import TruncationWarningEventEvent
-from .truncation_warning_event_reason import TruncationWarningEventReason
 
 
 class RagStreamEvent_SearchResults(UniversalBaseModel):
@@ -67,7 +66,7 @@ class RagStreamEvent_TruncationWarning(UniversalBaseModel):
     no_content_count: typing_extensions.Annotated[
         int, FieldMetadata(alias="noContentCount"), pydantic.Field(alias="noContentCount")
     ]
-    reason: TruncationWarningEventReason
+    reason: str
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

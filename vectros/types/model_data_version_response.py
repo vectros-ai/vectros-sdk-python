@@ -8,7 +8,6 @@ from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .acting_via_response import ActingViaResponse
 from .model_changes import ModelChanges
-from .model_data_version_response_change_type import ModelDataVersionResponseChangeType
 
 
 class ModelDataVersionResponse(UniversalBaseModel):
@@ -22,7 +21,7 @@ class ModelDataVersionResponse(UniversalBaseModel):
     """
 
     change_type: typing_extensions.Annotated[
-        typing.Optional[ModelDataVersionResponseChangeType],
+        typing.Optional[str],
         FieldMetadata(alias="changeType"),
         pydantic.Field(
             alias="changeType",

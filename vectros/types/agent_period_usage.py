@@ -43,7 +43,7 @@ class AgentPeriodUsage(UniversalBaseModel):
         FieldMetadata(alias="spentCentsMilli"),
         pydantic.Field(
             alias="spentCentsMilli",
-            description="What the runs started in the period that have ended spent on model calls, in thousandths of a US cent (counted from the release that introduced period caps).",
+            description="What the runs started in the period that have ended spent on model calls, in thousandths of a US cent.",
         ),
     ] = None
     reserved_cents_milli: typing_extensions.Annotated[

@@ -6,8 +6,16 @@ import typing
 from importlib import import_module
 
 if typing.TYPE_CHECKING:
-    from .types import CreatePublicAppKeyRequestKeyClass
-_dynamic_imports: typing.Dict[str, str] = {"CreatePublicAppKeyRequestKeyClass": ".types"}
+    from .types import (
+        CreatePublicAppKeyRequestKeyClass,
+        IssuerRequestEmailVerifiedCheck,
+        IssuerUpdateRequestEmailVerifiedCheck,
+    )
+_dynamic_imports: typing.Dict[str, str] = {
+    "CreatePublicAppKeyRequestKeyClass": ".types",
+    "IssuerRequestEmailVerifiedCheck": ".types",
+    "IssuerUpdateRequestEmailVerifiedCheck": ".types",
+}
 
 
 def __getattr__(attr_name: str) -> typing.Any:
@@ -31,4 +39,8 @@ def __dir__():
     return sorted(lazy_attrs)
 
 
-__all__ = ["CreatePublicAppKeyRequestKeyClass"]
+__all__ = [
+    "CreatePublicAppKeyRequestKeyClass",
+    "IssuerRequestEmailVerifiedCheck",
+    "IssuerUpdateRequestEmailVerifiedCheck",
+]

@@ -20,6 +20,7 @@ from ..errors.too_many_requests_error import TooManyRequestsError
 from ..types.erasure_request_response import ErasureRequestResponse
 from ..types.export_request_response import ExportRequestResponse
 from ..types.self_erasure_response import SelfErasureResponse
+from ..types.self_export_response import SelfExportResponse
 from .types.erasure_request_audit_disposition import ErasureRequestAuditDisposition
 from .types.export_request_format import ExportRequestFormat
 from .types.export_request_scope import ExportRequestScope
@@ -44,7 +45,7 @@ class RawComplianceClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[ErasureRequestResponse]:
         """
-        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. Rows co-owned with another owner scope or principal are kept; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
+        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
 
         Parameters
         ----------
@@ -58,10 +59,10 @@ class RawComplianceClient:
             Your own externalId for the subject, as an alternative to `subjectId`. Provide exactly one of `subjectId` or `externalId`.
 
         context_scope : typing.Optional[typing.Sequence[str]]
-            The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit or leave empty to erase in every context of your account: every context is swept, whether or not the subject holds data in it. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
+            The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit it to erase in every context of your account: every context is swept, whether or not the subject holds data in it. An empty list or null is refused with 400. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`, unless it is a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`): that row is erased. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
 
         audit_disposition : typing.Optional[ErasureRequestAuditDisposition]
-            How to handle the subject's audit and version-history trail. This governs only the audit data — the subject's records and documents are always erased regardless. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. Stored audit payloads are deleted asynchronously: the request completes once the audit records are removed, and the payloads follow shortly after; a payload delete that cannot complete is retried and raised to Vectros operations, so `completed` does not by itself prove every payload is already gone. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+            How to handle the subject's audit and version-history trail. This governs only the audit data — which of the subject's records and documents are erased does not depend on it. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. The request completes only when those audit records and payloads are gone; a payload delete that cannot complete is retried and raised to Vectros operations, and the request does not complete until it has worked. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -71,6 +72,9 @@ class RawComplianceClient:
         HttpResponse[ErasureRequestResponse]
             Erasure request accepted. The body carries the request id and initial status; poll the GET endpoint for the result summary.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = self._client_wrapper.httpx_client.request(
             "v1/erasure-requests",
             method="POST",
@@ -84,7 +88,7 @@ class RawComplianceClient:
             headers={
                 "content-type": "application/json",
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -121,6 +125,17 @@ class RawComplianceClient:
                 )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -259,10 +274,12 @@ class RawComplianceClient:
         format: typing.Optional[ExportRequestFormat] = OMIT,
         include_audit_history: typing.Optional[bool] = OMIT,
         reveal_sensitive: typing.Optional[bool] = OMIT,
+        include_excluded_from_person_export: typing.Optional[bool] = OMIT,
+        include_types: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[ExportRequestResponse]:
         """
-        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Requires a root API key; a scoped credential is rejected with 403.
+        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files and the text of documents created from text, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Optionally, `includeTypes` limits an export to the records and documents of the named record types; leave it out to export every type. Requires a root API key; a scoped credential is rejected with 403.
 
         Parameters
         ----------
@@ -290,6 +307,12 @@ class RawComplianceClient:
         reveal_sensitive : typing.Optional[bool]
             Whether to export the values of fields your schemas mark sensitive. Defaults to false: sensitive values are written as `[redacted]`, and the manifest lists the fields that were masked. Set true to export them in full; the export records that it revealed them. An export made without it cannot fully restore or migrate a schema with sensitive fields.
 
+        include_excluded_from_person_export : typing.Optional[bool]
+            With `scope: subject` only. Schemas can be marked `excludeFromPersonExport` (and an app context `excludeUntypedFromPersonExport`), which leaves their items out of a person's export; the manifest names each one left out with the number of items. Set true to export them anyway, for this export only: the export records that it did. Defaults to false. Setting it true on a tenant export is refused with 400.
+
+        include_types : typing.Optional[typing.Sequence[str]]
+            Optional. Export only the records and typed documents of these record types (a type's variants included), at most 50 names. Untyped documents are then left out. With `scope: subject`, folders are left out too, and a reference is listed only when a record or document of a named type holds it; the person's identity row and access profiles are always included. With `scope: tenant` (with or without `contextScope`), everything else in each app context is still exported whole: the app context itself, its schemas, folders, roles, access profiles, scripts, triggers, agents and agent versions, and its identity entities; without `contextScope` the export also still holds the identity namespaces, users, identity providers, connectors and tenant-wide identity entities. The manifest's `completenessVerified` is then false (the check counts whole app contexts). A name no exported app context has is refused with 400; so, for a subject export, is a type excluded from person exports unless `includeExcludedFromPersonExport` is true. Leave it out to export every type; an empty list is refused with 400.
+
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
 
@@ -310,6 +333,8 @@ class RawComplianceClient:
                 "format": format,
                 "includeAuditHistory": include_audit_history,
                 "revealSensitive": reveal_sensitive,
+                "includeExcludedFromPersonExport": include_excluded_from_person_export,
+                "includeTypes": include_types,
             },
             headers={
                 "content-type": "application/json",
@@ -722,13 +747,16 @@ class RawComplianceClient:
         HttpResponse[SelfErasureResponse]
             The deletion is scheduled.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = self._client_wrapper.httpx_client.request(
             "v1/me/erasure",
             method="POST",
             json={
                 "idToken": id_token,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -903,6 +931,450 @@ class RawComplianceClient:
             )
         raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
 
+    def download_self_export(
+        self,
+        id: str,
+        *,
+        id_token: str,
+        include_types: typing.Optional[typing.Sequence[str]] = OMIT,
+        ready_email: typing.Optional[bool] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> HttpResponse[SelfExportResponse]:
+        """
+        Returns links to the signed-in user's completed data export in this app: the manifest and each archive volume, valid for 5 minutes. Like starting the export, downloading it needs a fresh ID token proving the user just signed in (not the one that started the export), so an export cannot be collected with an API key alone; each download request needs its own. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+
+        Parameters
+        ----------
+        id : str
+            The export's id.
+
+        id_token : str
+            An ID token from the identity provider registered for this app, issued by a sign-in the user completed within the last 5 minutes (ask the provider to re-authenticate, for example with `max_age=0` or Firebase's `reauthenticateWithCredential`). It must name the same user as the token making this request, carry `auth_time`, and be an ID token, not an access token. Each ID token can be used once: the one that started an export cannot download it.
+
+        include_types : typing.Optional[typing.Sequence[str]]
+            Optional. When starting an export: export only your records and documents of these types (at most 50). Folders and files without a type are then left out. A type this app does not make available for export is refused with 400 (errorCode `SELF_EXPORT_TYPE_UNAVAILABLE`), and nothing is started. Leave it out to export everything; an empty list is refused with 400. Ignored when downloading.
+
+        ready_email : typing.Optional[bool]
+            Optional. When starting an export: false to send no email when this export is ready, if the app context allows it (`selfExportReadyEmailOptional`); otherwise it is ignored and the email is sent. It cannot turn the email on when the app context has it off (`selfExportReadyEmail`). Ignored when downloading.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        HttpResponse[SelfExportResponse]
+            The links.
+        """
+        _response = self._client_wrapper.httpx_client.request(
+            f"v1/me/export/{encode_path_param(id)}/download",
+            method="POST",
+            json={
+                "idToken": id_token,
+                "includeTypes": include_types,
+                "readyEmail": ready_email,
+            },
+            headers={
+                "content-type": "application/json",
+            },
+            request_options=request_options,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SelfExportResponse,
+                    parse_obj_as(
+                        type_=SelfExportResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    def get_latest_self_export(
+        self, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> HttpResponse[SelfExportResponse]:
+        """
+        Returns the signed-in user's most recent data export in this app, in any status, so the app can show its progress and offer the download. Carries no download links. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+
+        Parameters
+        ----------
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        HttpResponse[SelfExportResponse]
+            The latest export.
+        """
+        _response = self._client_wrapper.httpx_client.request(
+            "v1/me/export",
+            method="GET",
+            request_options=request_options,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SelfExportResponse,
+                    parse_obj_as(
+                        type_=SelfExportResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    def request_self_export(
+        self,
+        *,
+        id_token: str,
+        include_types: typing.Optional[typing.Sequence[str]] = OMIT,
+        ready_email: typing.Optional[bool] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> HttpResponse[SelfExportResponse]:
+        """
+        Starts an export of the signed-in user's own data in this app: the records, documents and folders that deleting their account would remove from this app context, their profile and their access to this app. Data that account deletion would keep because it also belongs to someone else, and data the app leaves out of a person's export, is not included; the export then says that some data was withheld. Sensitive fields are included unless the app masks them (`selfExportMasksSensitive`). When the export is ready, the user is emailed at the verified email in the ID token, unless the app turned the email off (`selfExportReadyEmail: false` on the app context, or `readyEmail: false` in this request where the app context allows it; `readyNotice` `turned_off`); when the token carries no email, none is sent (`readyNotice` `no_address`). Without an email the app polls `GET /v1/me/export`. The user downloads it with `POST /v1/me/export/{id}/download` within 24 hours. One export per user per app every 24 hours. Requires the user's own scoped token, a fresh ID token proving they just signed in, and exporting turned on for this app (`allowSelfExport` on the app context). Optionally, `includeTypes` limits the export to the user's records and documents of the named types; folders and documents without a type are then left out. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
+
+        Parameters
+        ----------
+        id_token : str
+            An ID token from the identity provider registered for this app, issued by a sign-in the user completed within the last 5 minutes (ask the provider to re-authenticate, for example with `max_age=0` or Firebase's `reauthenticateWithCredential`). It must name the same user as the token making this request, carry `auth_time`, and be an ID token, not an access token. Each ID token can be used once: the one that started an export cannot download it.
+
+        include_types : typing.Optional[typing.Sequence[str]]
+            Optional. When starting an export: export only your records and documents of these types (at most 50). Folders and files without a type are then left out. A type this app does not make available for export is refused with 400 (errorCode `SELF_EXPORT_TYPE_UNAVAILABLE`), and nothing is started. Leave it out to export everything; an empty list is refused with 400. Ignored when downloading.
+
+        ready_email : typing.Optional[bool]
+            Optional. When starting an export: false to send no email when this export is ready, if the app context allows it (`selfExportReadyEmailOptional`); otherwise it is ignored and the email is sent. It cannot turn the email on when the app context has it off (`selfExportReadyEmail`). Ignored when downloading.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        HttpResponse[SelfExportResponse]
+            The export has started.
+        """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
+        _response = self._client_wrapper.httpx_client.request(
+            "v1/me/export",
+            method="POST",
+            json={
+                "idToken": id_token,
+                "includeTypes": include_types,
+                "readyEmail": ready_email,
+            },
+            request_options=_request_options_with_retries_disabled,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SelfExportResponse,
+                    parse_obj_as(
+                        type_=SelfExportResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    def get_self_export(
+        self, id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> HttpResponse[SelfExportResponse]:
+        """
+        Returns one of the signed-in user's own data exports in this app, in any status. Carries no download links. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+
+        Parameters
+        ----------
+        id : str
+            The export's id.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        HttpResponse[SelfExportResponse]
+            The export.
+        """
+        _response = self._client_wrapper.httpx_client.request(
+            f"v1/me/export/{encode_path_param(id)}",
+            method="GET",
+            request_options=request_options,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SelfExportResponse,
+                    parse_obj_as(
+                        type_=SelfExportResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
 
 class AsyncRawComplianceClient:
     def __init__(self, *, client_wrapper: AsyncClientWrapper):
@@ -919,7 +1391,7 @@ class AsyncRawComplianceClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[ErasureRequestResponse]:
         """
-        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. Rows co-owned with another owner scope or principal are kept; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
+        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
 
         Parameters
         ----------
@@ -933,10 +1405,10 @@ class AsyncRawComplianceClient:
             Your own externalId for the subject, as an alternative to `subjectId`. Provide exactly one of `subjectId` or `externalId`.
 
         context_scope : typing.Optional[typing.Sequence[str]]
-            The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit or leave empty to erase in every context of your account: every context is swept, whether or not the subject holds data in it. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
+            The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit it to erase in every context of your account: every context is swept, whether or not the subject holds data in it. An empty list or null is refused with 400. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`, unless it is a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`): that row is erased. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
 
         audit_disposition : typing.Optional[ErasureRequestAuditDisposition]
-            How to handle the subject's audit and version-history trail. This governs only the audit data — the subject's records and documents are always erased regardless. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. Stored audit payloads are deleted asynchronously: the request completes once the audit records are removed, and the payloads follow shortly after; a payload delete that cannot complete is retried and raised to Vectros operations, so `completed` does not by itself prove every payload is already gone. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+            How to handle the subject's audit and version-history trail. This governs only the audit data — which of the subject's records and documents are erased does not depend on it. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. The request completes only when those audit records and payloads are gone; a payload delete that cannot complete is retried and raised to Vectros operations, and the request does not complete until it has worked. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -946,6 +1418,9 @@ class AsyncRawComplianceClient:
         AsyncHttpResponse[ErasureRequestResponse]
             Erasure request accepted. The body carries the request id and initial status; poll the GET endpoint for the result summary.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = await self._client_wrapper.httpx_client.request(
             "v1/erasure-requests",
             method="POST",
@@ -959,7 +1434,7 @@ class AsyncRawComplianceClient:
             headers={
                 "content-type": "application/json",
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -996,6 +1471,17 @@ class AsyncRawComplianceClient:
                 )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,
@@ -1134,10 +1620,12 @@ class AsyncRawComplianceClient:
         format: typing.Optional[ExportRequestFormat] = OMIT,
         include_audit_history: typing.Optional[bool] = OMIT,
         reveal_sensitive: typing.Optional[bool] = OMIT,
+        include_excluded_from_person_export: typing.Optional[bool] = OMIT,
+        include_types: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[ExportRequestResponse]:
         """
-        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Requires a root API key; a scoped credential is rejected with 403.
+        Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files and the text of documents created from text, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Optionally, `includeTypes` limits an export to the records and documents of the named record types; leave it out to export every type. Requires a root API key; a scoped credential is rejected with 403.
 
         Parameters
         ----------
@@ -1165,6 +1653,12 @@ class AsyncRawComplianceClient:
         reveal_sensitive : typing.Optional[bool]
             Whether to export the values of fields your schemas mark sensitive. Defaults to false: sensitive values are written as `[redacted]`, and the manifest lists the fields that were masked. Set true to export them in full; the export records that it revealed them. An export made without it cannot fully restore or migrate a schema with sensitive fields.
 
+        include_excluded_from_person_export : typing.Optional[bool]
+            With `scope: subject` only. Schemas can be marked `excludeFromPersonExport` (and an app context `excludeUntypedFromPersonExport`), which leaves their items out of a person's export; the manifest names each one left out with the number of items. Set true to export them anyway, for this export only: the export records that it did. Defaults to false. Setting it true on a tenant export is refused with 400.
+
+        include_types : typing.Optional[typing.Sequence[str]]
+            Optional. Export only the records and typed documents of these record types (a type's variants included), at most 50 names. Untyped documents are then left out. With `scope: subject`, folders are left out too, and a reference is listed only when a record or document of a named type holds it; the person's identity row and access profiles are always included. With `scope: tenant` (with or without `contextScope`), everything else in each app context is still exported whole: the app context itself, its schemas, folders, roles, access profiles, scripts, triggers, agents and agent versions, and its identity entities; without `contextScope` the export also still holds the identity namespaces, users, identity providers, connectors and tenant-wide identity entities. The manifest's `completenessVerified` is then false (the check counts whole app contexts). A name no exported app context has is refused with 400; so, for a subject export, is a type excluded from person exports unless `includeExcludedFromPersonExport` is true. Leave it out to export every type; an empty list is refused with 400.
+
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
 
@@ -1185,6 +1679,8 @@ class AsyncRawComplianceClient:
                 "format": format,
                 "includeAuditHistory": include_audit_history,
                 "revealSensitive": reveal_sensitive,
+                "includeExcludedFromPersonExport": include_excluded_from_person_export,
+                "includeTypes": include_types,
             },
             headers={
                 "content-type": "application/json",
@@ -1597,13 +2093,16 @@ class AsyncRawComplianceClient:
         AsyncHttpResponse[SelfErasureResponse]
             The deletion is scheduled.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = await self._client_wrapper.httpx_client.request(
             "v1/me/erasure",
             method="POST",
             json={
                 "idToken": id_token,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -1721,6 +2220,450 @@ class AsyncRawComplianceClient:
                     SelfErasureResponse,
                     parse_obj_as(
                         type_=SelfErasureResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    async def download_self_export(
+        self,
+        id: str,
+        *,
+        id_token: str,
+        include_types: typing.Optional[typing.Sequence[str]] = OMIT,
+        ready_email: typing.Optional[bool] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> AsyncHttpResponse[SelfExportResponse]:
+        """
+        Returns links to the signed-in user's completed data export in this app: the manifest and each archive volume, valid for 5 minutes. Like starting the export, downloading it needs a fresh ID token proving the user just signed in (not the one that started the export), so an export cannot be collected with an API key alone; each download request needs its own. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+
+        Parameters
+        ----------
+        id : str
+            The export's id.
+
+        id_token : str
+            An ID token from the identity provider registered for this app, issued by a sign-in the user completed within the last 5 minutes (ask the provider to re-authenticate, for example with `max_age=0` or Firebase's `reauthenticateWithCredential`). It must name the same user as the token making this request, carry `auth_time`, and be an ID token, not an access token. Each ID token can be used once: the one that started an export cannot download it.
+
+        include_types : typing.Optional[typing.Sequence[str]]
+            Optional. When starting an export: export only your records and documents of these types (at most 50). Folders and files without a type are then left out. A type this app does not make available for export is refused with 400 (errorCode `SELF_EXPORT_TYPE_UNAVAILABLE`), and nothing is started. Leave it out to export everything; an empty list is refused with 400. Ignored when downloading.
+
+        ready_email : typing.Optional[bool]
+            Optional. When starting an export: false to send no email when this export is ready, if the app context allows it (`selfExportReadyEmailOptional`); otherwise it is ignored and the email is sent. It cannot turn the email on when the app context has it off (`selfExportReadyEmail`). Ignored when downloading.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        AsyncHttpResponse[SelfExportResponse]
+            The links.
+        """
+        _response = await self._client_wrapper.httpx_client.request(
+            f"v1/me/export/{encode_path_param(id)}/download",
+            method="POST",
+            json={
+                "idToken": id_token,
+                "includeTypes": include_types,
+                "readyEmail": ready_email,
+            },
+            headers={
+                "content-type": "application/json",
+            },
+            request_options=request_options,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SelfExportResponse,
+                    parse_obj_as(
+                        type_=SelfExportResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    async def get_latest_self_export(
+        self, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> AsyncHttpResponse[SelfExportResponse]:
+        """
+        Returns the signed-in user's most recent data export in this app, in any status, so the app can show its progress and offer the download. Carries no download links. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+
+        Parameters
+        ----------
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        AsyncHttpResponse[SelfExportResponse]
+            The latest export.
+        """
+        _response = await self._client_wrapper.httpx_client.request(
+            "v1/me/export",
+            method="GET",
+            request_options=request_options,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SelfExportResponse,
+                    parse_obj_as(
+                        type_=SelfExportResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    async def request_self_export(
+        self,
+        *,
+        id_token: str,
+        include_types: typing.Optional[typing.Sequence[str]] = OMIT,
+        ready_email: typing.Optional[bool] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> AsyncHttpResponse[SelfExportResponse]:
+        """
+        Starts an export of the signed-in user's own data in this app: the records, documents and folders that deleting their account would remove from this app context, their profile and their access to this app. Data that account deletion would keep because it also belongs to someone else, and data the app leaves out of a person's export, is not included; the export then says that some data was withheld. Sensitive fields are included unless the app masks them (`selfExportMasksSensitive`). When the export is ready, the user is emailed at the verified email in the ID token, unless the app turned the email off (`selfExportReadyEmail: false` on the app context, or `readyEmail: false` in this request where the app context allows it; `readyNotice` `turned_off`); when the token carries no email, none is sent (`readyNotice` `no_address`). Without an email the app polls `GET /v1/me/export`. The user downloads it with `POST /v1/me/export/{id}/download` within 24 hours. One export per user per app every 24 hours. Requires the user's own scoped token, a fresh ID token proving they just signed in, and exporting turned on for this app (`allowSelfExport` on the app context). Optionally, `includeTypes` limits the export to the user's records and documents of the named types; folders and documents without a type are then left out. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
+
+        Parameters
+        ----------
+        id_token : str
+            An ID token from the identity provider registered for this app, issued by a sign-in the user completed within the last 5 minutes (ask the provider to re-authenticate, for example with `max_age=0` or Firebase's `reauthenticateWithCredential`). It must name the same user as the token making this request, carry `auth_time`, and be an ID token, not an access token. Each ID token can be used once: the one that started an export cannot download it.
+
+        include_types : typing.Optional[typing.Sequence[str]]
+            Optional. When starting an export: export only your records and documents of these types (at most 50). Folders and files without a type are then left out. A type this app does not make available for export is refused with 400 (errorCode `SELF_EXPORT_TYPE_UNAVAILABLE`), and nothing is started. Leave it out to export everything; an empty list is refused with 400. Ignored when downloading.
+
+        ready_email : typing.Optional[bool]
+            Optional. When starting an export: false to send no email when this export is ready, if the app context allows it (`selfExportReadyEmailOptional`); otherwise it is ignored and the email is sent. It cannot turn the email on when the app context has it off (`selfExportReadyEmail`). Ignored when downloading.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        AsyncHttpResponse[SelfExportResponse]
+            The export has started.
+        """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
+        _response = await self._client_wrapper.httpx_client.request(
+            "v1/me/export",
+            method="POST",
+            json={
+                "idToken": id_token,
+                "includeTypes": include_types,
+                "readyEmail": ready_email,
+            },
+            request_options=_request_options_with_retries_disabled,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SelfExportResponse,
+                    parse_obj_as(
+                        type_=SelfExportResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 403:
+                raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    async def get_self_export(
+        self, id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> AsyncHttpResponse[SelfExportResponse]:
+        """
+        Returns one of the signed-in user's own data exports in this app, in any status. Carries no download links. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+
+        Parameters
+        ----------
+        id : str
+            The export's id.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        AsyncHttpResponse[SelfExportResponse]
+            The export.
+        """
+        _response = await self._client_wrapper.httpx_client.request(
+            f"v1/me/export/{encode_path_param(id)}",
+            method="GET",
+            request_options=request_options,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    SelfExportResponse,
+                    parse_obj_as(
+                        type_=SelfExportResponse,  # type: ignore
                         object_=_response.json(),
                     ),
                 )

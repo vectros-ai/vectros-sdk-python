@@ -25,7 +25,7 @@ class LogEntry(UniversalBaseModel):
 
     resource: str = pydantic.Field()
     """
-    Top-level resource the call targeted, derived from the request path — for example `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `rag`, `chat`, `ask`, `erasure-requests`, or `export`. Rows may also carry values that are not filterable via the `resource` query parameter, and `clients`/`orgs` appear on rows written before those identity surfaces were folded into `entities`.
+    Top-level resource the call targeted, derived from the request path — for example `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `rag`, `chat`, `ask`, `erasure-requests`, or `export`. Rows may also carry values that are not filterable via the `resource` query parameter.
     """
 
     context_id: typing_extensions.Annotated[
@@ -33,7 +33,7 @@ class LogEntry(UniversalBaseModel):
         FieldMetadata(alias="contextId"),
         pydantic.Field(
             alias="contextId",
-            description="The app context the request operated under — the context partition the credential carried. `*` for a root/cross-context caller. Null for older log lines or for entry points that are not context-scoped.",
+            description="The app context the request operated under — the context partition the credential carried. `*` for a root/cross-context caller. Null when the call was not made within an app context.",
         ),
     ] = None
     status: int = pydantic.Field()
@@ -82,7 +82,7 @@ class LogEntry(UniversalBaseModel):
         FieldMetadata(alias="delegationChain"),
         pydantic.Field(
             alias="delegationChain",
-            description="A JSON-encoded record of who delegated the credential that made this call, present only when the request was made under a key minted via the `delegate-mint` capability (see `POST /v1/admin/keys/scoped`). Null for the overwhelming majority of calls, which carry no delegation.",
+            description="A JSON-encoded record of who delegated the credential that made this call. Present when the call was made with a scoped API key that was created for another principal (by a root API key, in the Developer Portal, or with the `delegate-mint` capability) or by a scoped token, or with a key that such a key created for its own principal. Null otherwise.",
         ),
     ] = None
 

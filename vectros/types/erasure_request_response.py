@@ -8,8 +8,6 @@ from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .deletion_certificate import DeletionCertificate
 from .erasure_certificate import ErasureCertificate
-from .erasure_request_response_failure_code import ErasureRequestResponseFailureCode
-from .erasure_request_response_status import ErasureRequestResponseStatus
 
 
 class ErasureRequestResponse(UniversalBaseModel):
@@ -25,7 +23,7 @@ class ErasureRequestResponse(UniversalBaseModel):
             description="Opaque identifier for the erasure request. Pass this to `GET /v1/erasure-requests/{id}` to poll for status and, once complete, the result.",
         ),
     ] = None
-    status: typing.Optional[ErasureRequestResponseStatus] = pydantic.Field(default=None)
+    status: typing.Optional[str] = pydantic.Field(default=None)
     """
     Current status of the job. `accepted` immediately after submission, then `processing` while the erasure runs, then either `completed` (`certificate` and `deletionCertificate` are populated) or `failed` (see `failureReason`).
     """
@@ -68,7 +66,7 @@ class ErasureRequestResponse(UniversalBaseModel):
         ),
     ] = None
     failure_code: typing_extensions.Annotated[
-        typing.Optional[ErasureRequestResponseFailureCode],
+        typing.Optional[str],
         FieldMetadata(alias="failureCode"),
         pydantic.Field(
             alias="failureCode",
@@ -81,7 +79,7 @@ class ErasureRequestResponse(UniversalBaseModel):
         FieldMetadata(alias="deletionCertificate"),
         pydantic.Field(
             alias="deletionCertificate",
-            description="The deletion certificate of this erasure. Present once the request has completed; absent on requests that completed before deletion certificates existed. It lists identifiers, times and counts only, never the erased content. Keep a copy as your evidence of the deletion; its `fingerprint` lets you check that your copy is unchanged.",
+            description="The deletion certificate of this erasure. Present once the request has completed; absent when no certificate was issued. It lists identifiers, times and counts only, never the erased content. Keep a copy as your evidence of the deletion; its `fingerprint` lets you check that your copy is unchanged.",
         ),
     ] = None
 

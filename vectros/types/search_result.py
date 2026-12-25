@@ -6,7 +6,6 @@ import pydantic
 import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
-from .search_result_source_type import SearchResultSourceType
 
 
 class SearchResult(UniversalBaseModel):
@@ -27,12 +26,12 @@ class SearchResult(UniversalBaseModel):
         FieldMetadata(alias="externalId"),
         pydantic.Field(
             alias="externalId",
-            description="The `externalId` you supplied for the source item at ingestion, if any. Null when the item was ingested without one, or when the source item was indexed before this field existed and hasn't been updated or reindexed since.",
+            description="The `externalId` you supplied for the source item at ingestion, if any. Null when the item was ingested without one, or when its search entry does not hold it yet; updating or reindexing the item adds it.",
         ),
     ] = None
     score: typing.Optional[float] = pydantic.Field(default=None)
     """
-    The primary sort key — a higher value means a more relevant result — but its SCALE depends on `mode`. In HYBRID mode this is a Reciprocal Rank Fusion (RRF) value: 1/(60+rank) per leg the result appears in, summed across legs, so it is small and tightly clustered (a hit ranked top on one leg scores ~0.016; ranked top on both, ~0.033) and is NOT a 0-1 confidence — don't threshold against it as one. In TEXT- or SEMANTIC-only mode, this is that engine's own native score (roughly a 0-1 cosine similarity for SEMANTIC) on a genuinely different scale — never compare scores across modes.
+    The primary sort key — a higher value means a more relevant result — but its SCALE depends on `mode`. In HYBRID mode this is a Reciprocal Rank Fusion (RRF) value: 1/(60+rank) per leg the result appears in, summed across legs, so it is small and tightly clustered (a hit ranked top on one leg scores ~0.016; ranked top on both, ~0.033) and is NOT a 0-1 confidence — don't threshold against it as one. In SEMANTIC mode it is roughly a 0-1 cosine similarity. In TEXT mode it is derived from the result's rank, the same value as `textScore`. Never compare scores across modes.
     """
 
     text_score: typing_extensions.Annotated[
@@ -73,7 +72,7 @@ class SearchResult(UniversalBaseModel):
     """
 
     source_type: typing_extensions.Annotated[
-        typing.Optional[SearchResultSourceType],
+        typing.Optional[str],
         FieldMetadata(alias="sourceType"),
         pydantic.Field(
             alias="sourceType",

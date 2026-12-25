@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class WritePolicyEntry(UniversalBaseModel):
     """
-    The script versions that may make this write. An empty list fences the operation shut.
+    One admitted script version, and how it may be running when it writes.
     """
 
     script: str = pydantic.Field()

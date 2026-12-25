@@ -28,6 +28,10 @@ from ..types.batch_write_response import BatchWriteResponse
 from ..types.geocode_queued_response import GeocodeQueuedResponse
 from ..types.model_data_version_page import ModelDataVersionPage
 from ..types.public_view_copy_response import PublicViewCopyResponse
+from ..types.record_aggregate_match import RecordAggregateMatch
+from ..types.record_aggregate_metric import RecordAggregateMetric
+from ..types.record_aggregate_owner import RecordAggregateOwner
+from ..types.record_aggregate_response import RecordAggregateResponse
 from ..types.record_increment_limits import RecordIncrementLimits
 from ..types.record_increment_response import RecordIncrementResponse
 from ..types.record_lookup_page import RecordLookupPage
@@ -36,6 +40,7 @@ from ..types.record_request import RecordRequest
 from ..types.record_request_index_mode import RecordRequestIndexMode
 from ..types.record_request_status import RecordRequestStatus
 from ..types.record_response import RecordResponse
+from ..types.record_restore_response import RecordRestoreResponse
 from ..types.tombstone_response import TombstoneResponse
 from .types.batch_write_request_atomicity import BatchWriteRequestAtomicity
 from .types.lookup_records_request_order import LookupRecordsRequestOrder
@@ -51,18 +56,15 @@ class RawRecordsClient:
         self._client_wrapper = client_wrapper
 
     def batch_get_records(
-        self,
-        *,
-        ids: typing.Optional[typing.Sequence[str]] = OMIT,
-        request_options: typing.Optional[RequestOptions] = None,
+        self, *, ids: typing.Sequence[str], request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[BatchGetResponse]:
         """
         Fetches multiple records by ID in one call (`ids`, maximum 100). The response contains only the records you can access — any id that does not exist, belongs to another account/AppContext, or is outside your token's scope is silently omitted, with no per-id existence signal, matching the not-found behavior of the single-record GET. Payloads are hydrated the same way a by-id GET hydrates them (payloads externalized to object storage are rehydrated for this response). Requires the `records:r` scope (and, for a scoped token, `records:r:<type>` per record type).
 
         Parameters
         ----------
-        ids : typing.Optional[typing.Sequence[str]]
-            The record ids to fetch (maximum 100). Any id you cannot access — nonexistent or outside your account or token scope — is silently omitted from the response, so a missing id never reveals whether that record exists.
+        ids : typing.Sequence[str]
+            The record ids to fetch (required; maximum 100; an empty list returns none). Any id you cannot access — nonexistent or outside your account or token scope — is silently omitted from the response, so a missing id never reveals whether that record exists.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -271,23 +273,26 @@ class RawRecordsClient:
     def batch_write_records(
         self,
         *,
+        items: typing.Sequence[RecordRequest],
         upsert: typing.Optional[bool] = None,
         allow_clear: typing.Optional[bool] = None,
         atomicity: typing.Optional[BatchWriteRequestAtomicity] = OMIT,
-        items: typing.Optional[typing.Sequence[RecordRequest]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[BatchWriteResponse]:
         """
         Writes up to 50 records per request in `best_effort` mode and up to 50 with `atomicity: all_or_nothing`, in a single request. Each item in `items` has exactly the same shape, and goes through exactly the same validation, authorization and idempotency rules, as the body of a single `POST /v1/records` — including schema validation, `externalId` idempotency, unique-field enforcement, and the `records:c:<type>` scope check, which is applied per item against that item's own record type. A batch is not a way to write a type your credential could not write one at a time.
 
-        `atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more row per record: up to 49 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
+        `atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. When the request runs out of time, the items it did not start report `not_attempted`: nothing was written or charged for them, so send them again. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more row per record: up to 49 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
 
         Within one `all_or_nothing` batch a unique value cannot move from one record to another: an item that takes an `externalId` or `unique` value another item in the same batch releases is refused with the whole batch. Send the two writes in separate requests.
 
-        The response is HTTP 200 whenever the batch was processed at all — including when every item failed — so always inspect `results` rather than relying on the status code. Match each result to the item you sent using its `index`. Requires the `records:c` scope.
+        The response is HTTP 200 whenever the batch was processed at all — including when every item failed — so always inspect `results` rather than relying on the status code. Match each result to the item you sent using its `index`. Give every item an `externalId`: after a `504`, or when no answer arrives, some or all of the items may have been written. Send the same batch again: an item whose `externalId` was already written is not created a second time (it reports `conflict` when your credential cannot read the record), and an item without one is created again, unless a unique field refuses it. Requires the `records:c` scope.
 
         Parameters
         ----------
+        items : typing.Sequence[RecordRequest]
+            The records to write (required; an empty list writes nothing). Each item has the same shape as the body of a single create-record request (`POST /v1/records`), and goes through the same schema validation, `externalId` idempotency, unique-field enforcement and scope check — the `records:c:<type>` check being applied per item, against that item's own record type.
+
         upsert : typing.Optional[bool]
             Applies to every item, exactly as it does on a single `POST /v1/records`: when `true`, an item whose `externalId` already exists overwrites that record instead of returning it unchanged. Requires the `records:u:<type>` scope in addition to `records:c:<type>`, checked per item. Defaults to `false`.
 
@@ -295,10 +300,7 @@ class RawRecordsClient:
             Only relevant with `?upsert=true`; same meaning as on a single `POST /v1/records`. Defaults to `false`.
 
         atomicity : typing.Optional[BatchWriteRequestAtomicity]
-            Controls how the batch commits. `best_effort` (the default, maximum 50 items) commits each item independently and reports a per-item outcome, so some items can succeed while others fail. `all_or_nothing` (maximum 50 items) commits every item in one transaction: if any item fails, no record is created or updated at all and the items that were themselves fine come back with status `not_committed`. Because that transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can still be refused as too big to commit atomically even when it is within the item limit — nothing is written when that happens (each `externalId` and each `unique` lookup value is one more row: up to 49 records that each carry an `externalId` fit, about 32 when each also carries one `unique` value). Any value other than these two is rejected rather than treated as the default, so a typo can never silently downgrade a transactional batch.
-
-        items : typing.Optional[typing.Sequence[RecordRequest]]
-            The records to write. Each item has the same shape as the body of a single create-record request (`POST /v1/records`), and goes through the same schema validation, `externalId` idempotency, unique-field enforcement and scope check — the `records:c:<type>` check being applied per item, against that item's own record type.
+            Controls how the batch commits. `best_effort` (the default, maximum 50 items) commits each item independently and reports a per-item outcome, so some items can succeed while others fail or, when the request runs out of time, are `not_attempted`. `all_or_nothing` (maximum 50 items) commits every item in one transaction: if any item fails, no record is created or updated at all and the items that were themselves fine come back with status `not_committed`. Because that transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can still be refused as too big to commit atomically even when it is within the item limit — nothing is written when that happens (each `externalId` and each `unique` lookup value is one more row: up to 49 records that each carry an `externalId` fit, about 32 when each also carries one `unique` value). Any value other than these two is rejected rather than treated as the default, so a typo can never silently downgrade a transactional batch.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -308,6 +310,9 @@ class RawRecordsClient:
         HttpResponse[BatchWriteResponse]
             The batch was processed. Inspect the per-item `results` — this status does not mean every item succeeded.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = self._client_wrapper.httpx_client.request(
             "v1/records/batch",
             method="POST",
@@ -324,7 +329,7 @@ class RawRecordsClient:
             headers={
                 "content-type": "application/json",
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -410,8 +415,8 @@ class RawRecordsClient:
         scope: typing.Optional[str] = None,
         start_from: typing.Optional[str] = None,
         limit: typing.Optional[int] = None,
-        include_payload: typing.Optional[str] = None,
-        recent: typing.Optional[str] = None,
+        include_payload: typing.Optional[bool] = None,
+        recent: typing.Optional[bool] = None,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[RecordPage]:
         """
@@ -437,10 +442,10 @@ class RawRecordsClient:
         limit : typing.Optional[int]
             Maximum number of records to return per page. Allowed range 1–100; defaults to 20.
 
-        include_payload : typing.Optional[str]
+        include_payload : typing.Optional[bool]
             Set to `true` to include each record's full payload in this response, rehydrating any externally stored payloads (hydration is capped per page). Defaults to `false`, which returns only the indexed projection; fetch a full payload via `GET /v1/records/{id}`.
 
-        recent : typing.Optional[str]
+        recent : typing.Optional[bool]
             Set to `true` to return the account-wide recently-updated feed across all record types, newest first — a type-agnostic activity view. This mode is standalone: it ignores `type`, `folderId`, and the owner filters. Per-record scope still applies — you see only the record types your token may read.
 
         request_options : typing.Optional[RequestOptions]
@@ -526,12 +531,12 @@ class RawRecordsClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[RecordResponse]:
         """
-        Creates a new record of a given type. The `payload` is validated against that type's schema before the record is stored. Identify the type by sending `typeName`, `schemaId`, or both (they must agree); if you send only `schemaId`, the type is taken from that schema. Optionally supply an `externalId` to make the create idempotent — if a record with the same `externalId` already exists in your context, that existing record is returned unchanged instead of a duplicate being created. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing record was returned) tells the two apart. To overwrite an existing record's content instead of returning it unchanged, set `?upsert=true` (this also requires the `records:u:<type>` scope). Requires the `records:c:<type>` scope to create. Being returned the existing record on a collision is a read of that record's data and additionally requires the `records:r:<type>` scope — a credential holding `records:c:<type>` alone receives a `400` ("already exists") on collision instead of the record.
+        Creates a new record of a given type. The `payload` is validated against that type's schema before the record is stored. Identify the type by sending `typeName`, `schemaId`, or both (they must agree); if you send only `schemaId`, the type is taken from that schema. Optionally supply an `externalId` to make the create idempotent — if a record of the same type with the same `externalId` already exists in your context, that existing record is returned unchanged instead of a duplicate being created. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing record was returned) tells the two apart. To overwrite an existing record's content instead of returning it unchanged, set `?upsert=true` (this also requires the `records:u:<type>` scope). Requires the `records:c:<type>` scope to create. Being returned the existing record on a collision is a read of that record's data and additionally requires the `records:r:<type>` scope — a credential holding `records:c:<type>` alone receives a `400` ("already exists") on collision instead of the record.
 
         Parameters
         ----------
         upsert : typing.Optional[bool]
-            When `true`, if a record with the same `externalId` already exists its content is overwritten (the submitted `payload` and mutable fields are applied and the version is bumped) instead of being returned unchanged; the immutable `externalId`, `schemaId`/`typeName`, and ownership are never changed. A re-applied upsert whose content matches is a no-op (no version bump). Defaults to `false`. Requires the `records:u:<type>` scope in addition to `records:c:<type>`.
+            When `true`, if a record with the same `externalId` already exists its content is overwritten (the submitted `payload` and mutable fields are applied and the version is bumped) instead of being returned unchanged; the immutable `externalId` and `schemaId`/`typeName` are never changed. `userId` and `scopes`, when you send them, are applied under the same rules as `PUT /v1/records/{id}`. A re-applied upsert whose content matches is a no-op (no version bump, no charge), with one exception: when you send a value for a sensitive field without the `records:s:<type>` scope, it is always an ordinary update (charged, one more version, triggers run, a stale `expectedVersion` gives a 409). To avoid that, send the field back as `[redacted]`, which keeps the stored value, or change single fields with `PATCH`. Defaults to `false`. Requires the `records:u:<type>` scope in addition to `records:c:<type>`.
 
         allow_clear : typing.Optional[bool]
             Only relevant with `?upsert=true`, which overwrites an existing record as a full replacement. If the submitted `payload` omits (or sends as null) a stored field that a list or lookup response returns only as an indexed projection (a large record whose payload is stored externally), the overwrite is rejected unless you set `allowClear=true` to confirm that clearing those fields is intended. Use PATCH to update without clearing omitted fields. Defaults to `false`.
@@ -540,10 +545,10 @@ class RawRecordsClient:
             The record type, matching a schema's record type. Provide `typeName` or `schemaId` (at least one is required); when only `schemaId` is given, the type is resolved from the schema, and when both are given they must agree. Immutable after creation and ignored on update.
 
         schema_id : typing.Optional[str]
-            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName` (record types are unique within your account and context); supply it (and omit `typeName`) to pin a schema and resolve the type from it. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
+            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName`: the `basedOn` variant that applies to the record's owner, if there is one, otherwise the type's shared schema. Supply it (and omit `typeName`) to resolve the type from it. With a scoped credential, a new record's `schemaId` must be the schema that applies to its owner, or the create is refused with a `400`; a root API key can pin any schema of the type. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
 
         payload : typing.Optional[typing.Dict[str, typing.Any]]
-            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged.
+            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
 
         status : typing.Optional[RecordRequestStatus]
             Record lifecycle status. `ACTIVE` (the default) keeps the record live and searchable; `ARCHIVED` retracts it from search and recall (`POST /v1/search` and RAG) while keeping it stored, retrievable by id, findable by structured-field lookup, and listed by `GET /v1/records` — set it back to `ACTIVE` to re-index and restore. On update, omit to leave the current status unchanged.
@@ -564,7 +569,7 @@ class RawRecordsClient:
             Per-record override of the search-index mode. HYBRID, SEMANTIC, and TEXT index this record for search; NONE is store-only (persisted, retrievable by id, and findable by structured-field lookup, but not searchable). Optional — omit it to inherit the schema's type-level default index mode (which itself defaults to NONE when the schema declares none). When both are set, this per-record value wins. Immutable after create.
 
         expires_at : typing.Optional[str]
-            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted at (or shortly after) this time — removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
+            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted some time after that moment, so do not use the removal as a timer. It is removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
 
         expected_version : typing.Optional[int]
             Optimistic-concurrency token. Pass the `version` you last read (from a fetch or a prior write response) to make this update conditional — it is rejected with 409 VERSION_CONFLICT if the record was modified since, leaving the stored record untouched. Omit it to update whatever version is stored; an update that collides with another write to the same record while it is being applied is still rejected with `409 VERSION_CONFLICT`. Ignored when the request creates the record; with `?upsert=true` on an existing record it makes the update conditional.
@@ -829,10 +834,10 @@ class RawRecordsClient:
             The record type, matching a schema's record type. Provide `typeName` or `schemaId` (at least one is required); when only `schemaId` is given, the type is resolved from the schema, and when both are given they must agree. Immutable after creation and ignored on update.
 
         schema_id : typing.Optional[str]
-            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName` (record types are unique within your account and context); supply it (and omit `typeName`) to pin a schema and resolve the type from it. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
+            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName`: the `basedOn` variant that applies to the record's owner, if there is one, otherwise the type's shared schema. Supply it (and omit `typeName`) to resolve the type from it. With a scoped credential, a new record's `schemaId` must be the schema that applies to its owner, or the create is refused with a `400`; a root API key can pin any schema of the type. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
 
         payload : typing.Optional[typing.Dict[str, typing.Any]]
-            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged.
+            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
 
         status : typing.Optional[RecordRequestStatus]
             Record lifecycle status. `ACTIVE` (the default) keeps the record live and searchable; `ARCHIVED` retracts it from search and recall (`POST /v1/search` and RAG) while keeping it stored, retrievable by id, findable by structured-field lookup, and listed by `GET /v1/records` — set it back to `ACTIVE` to re-index and restore. On update, omit to leave the current status unchanged.
@@ -853,7 +858,7 @@ class RawRecordsClient:
             Per-record override of the search-index mode. HYBRID, SEMANTIC, and TEXT index this record for search; NONE is store-only (persisted, retrievable by id, and findable by structured-field lookup, but not searchable). Optional — omit it to inherit the schema's type-level default index mode (which itself defaults to NONE when the schema declares none). When both are set, this per-record value wins. Immutable after create.
 
         expires_at : typing.Optional[str]
-            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted at (or shortly after) this time — removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
+            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted some time after that moment, so do not use the removal as a timer. It is removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
 
         expected_version : typing.Optional[int]
             Optimistic-concurrency token. Pass the `version` you last read (from a fetch or a prior write response) to make this update conditional — it is rejected with 409 VERSION_CONFLICT if the record was modified since, leaving the stored record untouched. Omit it to update whatever version is stored; an update that collides with another write to the same record while it is being applied is still rejected with `409 VERSION_CONFLICT`. Ignored when the request creates the record; with `?upsert=true` on an existing record it makes the update conditional.
@@ -989,7 +994,7 @@ class RawRecordsClient:
 
     def delete_record(self, id: str, *, request_options: typing.Optional[RequestOptions] = None) -> HttpResponse[None]:
         """
-        Permanently deletes a record. This is a hard delete: the record is removed and a tombstone is recorded (you can later retrieve it via `GET /v1/records/{id}/tombstone`), plus an audit-trail entry when the record's type keeps version history (`capabilities.auditHistory`, on by default). Requires the `records:d:<type>` scope.
+        Permanently deletes a record. This is a hard delete: the record is removed and a tombstone is recorded (you can later retrieve it via `GET /v1/records/{id}/tombstone`), plus an audit-trail entry when the record's type keeps version history (`capabilities.auditHistory`, on by default). While that history is kept, `POST /v1/records/{id}/restore` can bring the record back as a new record, without the values of its sensitive fields. Requires the `records:d:<type>` scope.
 
         Parameters
         ----------
@@ -1104,7 +1109,7 @@ class RawRecordsClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[RecordResponse]:
         """
-        Partially updates a record using an RFC 7386 JSON Merge Patch. The `payload` object is deep-merged into the existing payload: keys you send overwrite (recursing into nested objects), a key set to null is deleted, and keys you omit are left unchanged — so you can change a single field without re-sending the rest (unlike the full-replacement PUT). Top-level fields (`status`, `folderId`, `userId`, `scopes`) are set when present and left unchanged when omitted; sending a top-level field as null is rejected (clearing a top-level field is not supported — omit it instead). `typeName`, `schemaId`, `externalId`, and `indexMode` are immutable and rejected if present. The merged result is validated against the schema. Pass `expectedVersion` to make the patch conditional (optimistic concurrency, 409 on conflict). Requires the `records:u:<type>` scope.
+        Partially updates a record using an RFC 7386 JSON Merge Patch. The `payload` object is deep-merged into the existing payload: keys you send overwrite (recursing into nested objects), a key set to null is deleted, and keys you omit are left unchanged — so you can change a single field without re-sending the rest (unlike the full-replacement PUT). Top-level fields (`status`, `folderId`, `userId`, `scopes`) are set when present and left unchanged when omitted; sending a top-level field as null is rejected (clearing a top-level field is not supported — omit it instead). Any other field except `expectedVersion` is rejected: `typeName`, `schemaId`, `externalId`, and `indexMode`, which are immutable; `expiresAt`, which you change with `PUT /v1/records/{id}`; and the fields only a response carries, such as `id` and `version`. The merged result is validated against the schema. Pass `expectedVersion` to make the patch conditional (optimistic concurrency, 409 on conflict). Requires the `records:u:<type>` scope.
 
         Parameters
         ----------
@@ -1115,10 +1120,10 @@ class RawRecordsClient:
             The record type, matching a schema's record type. Provide `typeName` or `schemaId` (at least one is required); when only `schemaId` is given, the type is resolved from the schema, and when both are given they must agree. Immutable after creation and ignored on update.
 
         schema_id : typing.Optional[str]
-            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName` (record types are unique within your account and context); supply it (and omit `typeName`) to pin a schema and resolve the type from it. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
+            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName`: the `basedOn` variant that applies to the record's owner, if there is one, otherwise the type's shared schema. Supply it (and omit `typeName`) to resolve the type from it. With a scoped credential, a new record's `schemaId` must be the schema that applies to its owner, or the create is refused with a `400`; a root API key can pin any schema of the type. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
 
         payload : typing.Optional[typing.Dict[str, typing.Any]]
-            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged.
+            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
 
         status : typing.Optional[RecordRequestStatus]
             Record lifecycle status. `ACTIVE` (the default) keeps the record live and searchable; `ARCHIVED` retracts it from search and recall (`POST /v1/search` and RAG) while keeping it stored, retrievable by id, findable by structured-field lookup, and listed by `GET /v1/records` — set it back to `ACTIVE` to re-index and restore. On update, omit to leave the current status unchanged.
@@ -1139,7 +1144,7 @@ class RawRecordsClient:
             Per-record override of the search-index mode. HYBRID, SEMANTIC, and TEXT index this record for search; NONE is store-only (persisted, retrievable by id, and findable by structured-field lookup, but not searchable). Optional — omit it to inherit the schema's type-level default index mode (which itself defaults to NONE when the schema declares none). When both are set, this per-record value wins. Immutable after create.
 
         expires_at : typing.Optional[str]
-            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted at (or shortly after) this time — removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
+            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted some time after that moment, so do not use the removal as a timer. It is removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
 
         expected_version : typing.Optional[int]
             Optimistic-concurrency token. Pass the `version` you last read (from a fetch or a prior write response) to make this update conditional — it is rejected with 409 VERSION_CONFLICT if the record was modified since, leaving the stored record untouched. Omit it to update whatever version is stored; an update that collides with another write to the same record while it is being applied is still rejected with `409 VERSION_CONFLICT`. Ignored when the request creates the record; with `?upsert=true` on an existing record it makes the update conditional.
@@ -1270,6 +1275,141 @@ class RawRecordsClient:
             )
         raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
 
+    def aggregate_records(
+        self,
+        *,
+        type: str,
+        match: typing.Optional[RecordAggregateMatch] = OMIT,
+        owner: typing.Optional[RecordAggregateOwner] = OMIT,
+        metrics: typing.Optional[typing.Sequence[RecordAggregateMetric]] = OMIT,
+        group_by: typing.Optional[str] = OMIT,
+        max_examined: typing.Optional[int] = OMIT,
+        start_from: typing.Optional[str] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> HttpResponse[RecordAggregateResponse]:
+        """
+        Counts the records of a type, optionally narrowed by a lookup match (the same fields and rules as `POST /v1/records/lookup`) or by owner (`userId`, `scope`, as on `GET /v1/records`), and can compute `sum`, `min`, `max` and `avg` of a field and a count grouped by a field in the same call. Only records you can read are counted, exactly the records paging the equivalent lookup or list would return.
+
+        One call examines at most 10,000 records, 20 MB of data or 10 seconds, whichever comes first. When it stops before the end, `complete` is false, `count` is a lower bound, and `nextCursor` continues the aggregate: pass it back as `startFrom` with the rest of the request unchanged, and combine the results (counts and sums add, take the smallest `min` and the largest `max`, recompute `avg` from `sum` and `valueCount`; group counts add exactly while every call's `groups.complete` is true). The result is exact or a stated lower bound, never an estimate. It is not a snapshot: a record written while an aggregate is being continued can be counted twice or not at all, since each call counts the records as it reads them.
+
+        A field you aggregate or group by must be kept inline by the type's schema (a lookup field, a `sortBy` target, or a field marked `filterable` or `inline`), and must not be sensitive. Each call is billed as one read for each started 1,000 records it examines or each started 1 MB of data it processes, whichever is larger, and at least one. With an `owner` filter, the records examined include the owner's records of other types. Requires the `records:r:<type>` scope.
+
+        Parameters
+        ----------
+        type : str
+            The record type to aggregate over (for example, `invoice`).
+
+        match : typing.Optional[RecordAggregateMatch]
+
+        owner : typing.Optional[RecordAggregateOwner]
+
+        metrics : typing.Optional[typing.Sequence[RecordAggregateMetric]]
+            The aggregates to compute. The count of matching records is always returned; list `sum`, `min`, `max` or `avg` metrics here to compute them too.
+
+        group_by : typing.Optional[str]
+            A field to group the count by. The response then carries the count for each value of the field, up to 100 values, largest first.
+
+        max_examined : typing.Optional[int]
+            The most records this call examines before it stops and returns a cursor to continue from. 1 to 10,000; defaults to 10,000. Not applied to a token whose read is limited to some records, which always examines up to 10,000.
+
+        start_from : typing.Optional[str]
+            Continuation cursor: pass the `nextCursor` returned by the previous call, with every other field unchanged, to continue an incomplete aggregate. Omit it to start from the beginning.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        HttpResponse[RecordAggregateResponse]
+            The aggregate: exact, or a lower bound with a cursor to continue from.
+        """
+        _response = self._client_wrapper.httpx_client.request(
+            "v1/records/aggregate",
+            method="POST",
+            json={
+                "type": type,
+                "match": convert_and_respect_annotation_metadata(
+                    object_=match, annotation=RecordAggregateMatch, direction="write"
+                ),
+                "owner": convert_and_respect_annotation_metadata(
+                    object_=owner, annotation=RecordAggregateOwner, direction="write"
+                ),
+                "metrics": convert_and_respect_annotation_metadata(
+                    object_=metrics, annotation=typing.Sequence[RecordAggregateMetric], direction="write"
+                ),
+                "groupBy": group_by,
+                "maxExamined": max_examined,
+                "startFrom": start_from,
+            },
+            headers={
+                "content-type": "application/json",
+            },
+            request_options=request_options,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    RecordAggregateResponse,
+                    parse_obj_as(
+                        type_=RecordAggregateResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
     def lookup_records(
         self,
         *,
@@ -1284,7 +1424,7 @@ class RawRecordsClient:
         sort_to: typing.Optional[str] = None,
         start_from: typing.Optional[str] = None,
         limit: typing.Optional[int] = None,
-        include_payload: typing.Optional[str] = None,
+        include_payload: typing.Optional[bool] = None,
         order: typing.Optional[LookupRecordsRequestOrder] = None,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[RecordLookupPage]:
@@ -1336,7 +1476,7 @@ class RawRecordsClient:
         limit : typing.Optional[int]
             Maximum number of records to return per page. Allowed range 1–100; defaults to 20.
 
-        include_payload : typing.Optional[str]
+        include_payload : typing.Optional[bool]
             Set to `true` to include each record's full payload, rehydrating any payloads stored externally (capped per page). Defaults to `false`, which returns only the indexed projection.
 
         order : typing.Optional[LookupRecordsRequestOrder]
@@ -1879,7 +2019,7 @@ class RawRecordsClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[ModelDataVersionPage]:
         """
-        Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope.
+        Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
 
         Parameters
         ----------
@@ -2004,6 +2144,9 @@ class RawRecordsClient:
         HttpResponse[RecordIncrementResponse]
             The increment was applied.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = self._client_wrapper.httpx_client.request(
             f"v1/records/{encode_path_param(id)}/increment",
             method="POST",
@@ -2018,7 +2161,7 @@ class RawRecordsClient:
                 "content-type": "application/json",
                 "Idempotency-Key": str(idempotency_key) if idempotency_key is not None else None,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -2139,24 +2282,183 @@ class RawRecordsClient:
             )
         raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
 
+    def restore_record_version(
+        self,
+        id: str,
+        *,
+        idempotency_key: typing.Optional[str] = None,
+        version_id: typing.Optional[str] = OMIT,
+        expected_version: typing.Optional[int] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> HttpResponse[RecordRestoreResponse]:
+        """
+        Puts a record back to an earlier state from its version history: the state it had immediately before the change recorded by the version-history entry you name (`versionId`, from `GET /v1/records/{id}/versions`). The restore is an ordinary update of the record's `payload`: it is validated against the schema, checks unique fields, runs triggers and webhooks, writes a normal version-history entry (an update whose change reason names the entry restored from) and is charged as one update. A restore never changes a record's ownership, scopes, folder, type or `externalId`. Sensitive fields are kept redacted in version history, so they cannot be restored: each keeps its current value and is listed in `notRestored`.
+
+        A record that has been deleted can be restored too, while its version history is kept: omit `versionId` to restore it as it was when it was deleted. It comes back as a NEW record, with a new `id`, created in the same app context through the normal create path (charged as one create), with the owner, scopes and `externalId` its version history records, not the folder it was in (an entry written before 0.34.0 records an organization and a client in place of scopes: they come back as its `org:` and `client:` scopes); an item that had no owner records none, and that is set as for any create. Creating it for that owner must be allowed to you, as for any create. Restoring it again from the same version returns the record already restored when it has an `externalId` (`200`; from another version, `409 RESTORED_FROM_ANOTHER_VERSION`); without one, each restore creates another copy, so send an `Idempotency-Key` to make a retry safe (short of a fault on our side right after the restore: a retry can then create a second copy). References to the old `id` are not updated. Restoring a deleted record requires the `records:c:<type>` scope as well, and access to all of that type's data (a grant limited to some of it is not enough).
+
+        Data that was erased (a right-to-erasure request, or a deleted app context or account) cannot be restored. Requires the `records:r:<type>` and `records:u:<type>` scopes. The record type's schema must have audit history enabled (the default). Restore follows the item too: any entry of the item's history can be restored by a caller who may write the item now; restoring a deleted item needs what its creation would.
+
+        Parameters
+        ----------
+        id : str
+            The id of the record to restore (for a deleted record, its old id).
+
+        idempotency_key : typing.Optional[str]
+            Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A restore repeated under the same key within 24 hours, by the same credential, receives the first attempt's response and writes nothing again, when that attempt succeeded or ended `RESTORED_ANSWER_INCOMPLETE` (also when it restored only part, listing the rest in `notRestored`: to try those again, use a new key); a refused attempt is not remembered. The body is compared byte for byte; the same key with a different request is `422`.
+
+        version_id : typing.Optional[str]
+            The `id` of an entry from the item's version history. The item is put back to the state it had immediately before that entry's change (the entry's `previousContent`). An entry that records the item's creation has no earlier state and is refused. Required for an item that exists; for a deleted item, omit it to restore the item as it was when it was deleted.
+
+        expected_version : typing.Optional[int]
+            Optional. The item's current version, from your last read. When it no longer matches, nothing is written and the request answers 409. Ignored when the item has been deleted.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        HttpResponse[RecordRestoreResponse]
+            The record was put back to the earlier state.
+        """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
+        _response = self._client_wrapper.httpx_client.request(
+            f"v1/records/{encode_path_param(id)}/restore",
+            method="POST",
+            json={
+                "versionId": version_id,
+                "expectedVersion": expected_version,
+            },
+            headers={
+                "content-type": "application/json",
+                "Idempotency-Key": str(idempotency_key) if idempotency_key is not None else None,
+            },
+            request_options=_request_options_with_retries_disabled,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    RecordRestoreResponse,
+                    parse_obj_as(
+                        type_=RecordRestoreResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return HttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 422:
+                raise UnprocessableEntityError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 500:
+                raise InternalServerError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
 
 class AsyncRawRecordsClient:
     def __init__(self, *, client_wrapper: AsyncClientWrapper):
         self._client_wrapper = client_wrapper
 
     async def batch_get_records(
-        self,
-        *,
-        ids: typing.Optional[typing.Sequence[str]] = OMIT,
-        request_options: typing.Optional[RequestOptions] = None,
+        self, *, ids: typing.Sequence[str], request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[BatchGetResponse]:
         """
         Fetches multiple records by ID in one call (`ids`, maximum 100). The response contains only the records you can access — any id that does not exist, belongs to another account/AppContext, or is outside your token's scope is silently omitted, with no per-id existence signal, matching the not-found behavior of the single-record GET. Payloads are hydrated the same way a by-id GET hydrates them (payloads externalized to object storage are rehydrated for this response). Requires the `records:r` scope (and, for a scoped token, `records:r:<type>` per record type).
 
         Parameters
         ----------
-        ids : typing.Optional[typing.Sequence[str]]
-            The record ids to fetch (maximum 100). Any id you cannot access — nonexistent or outside your account or token scope — is silently omitted from the response, so a missing id never reveals whether that record exists.
+        ids : typing.Sequence[str]
+            The record ids to fetch (required; maximum 100; an empty list returns none). Any id you cannot access — nonexistent or outside your account or token scope — is silently omitted from the response, so a missing id never reveals whether that record exists.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -2365,23 +2667,26 @@ class AsyncRawRecordsClient:
     async def batch_write_records(
         self,
         *,
+        items: typing.Sequence[RecordRequest],
         upsert: typing.Optional[bool] = None,
         allow_clear: typing.Optional[bool] = None,
         atomicity: typing.Optional[BatchWriteRequestAtomicity] = OMIT,
-        items: typing.Optional[typing.Sequence[RecordRequest]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[BatchWriteResponse]:
         """
         Writes up to 50 records per request in `best_effort` mode and up to 50 with `atomicity: all_or_nothing`, in a single request. Each item in `items` has exactly the same shape, and goes through exactly the same validation, authorization and idempotency rules, as the body of a single `POST /v1/records` — including schema validation, `externalId` idempotency, unique-field enforcement, and the `records:c:<type>` scope check, which is applied per item against that item's own record type. A batch is not a way to write a type your credential could not write one at a time.
 
-        `atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more row per record: up to 49 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
+        `atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. When the request runs out of time, the items it did not start report `not_attempted`: nothing was written or charged for them, so send them again. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more row per record: up to 49 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
 
         Within one `all_or_nothing` batch a unique value cannot move from one record to another: an item that takes an `externalId` or `unique` value another item in the same batch releases is refused with the whole batch. Send the two writes in separate requests.
 
-        The response is HTTP 200 whenever the batch was processed at all — including when every item failed — so always inspect `results` rather than relying on the status code. Match each result to the item you sent using its `index`. Requires the `records:c` scope.
+        The response is HTTP 200 whenever the batch was processed at all — including when every item failed — so always inspect `results` rather than relying on the status code. Match each result to the item you sent using its `index`. Give every item an `externalId`: after a `504`, or when no answer arrives, some or all of the items may have been written. Send the same batch again: an item whose `externalId` was already written is not created a second time (it reports `conflict` when your credential cannot read the record), and an item without one is created again, unless a unique field refuses it. Requires the `records:c` scope.
 
         Parameters
         ----------
+        items : typing.Sequence[RecordRequest]
+            The records to write (required; an empty list writes nothing). Each item has the same shape as the body of a single create-record request (`POST /v1/records`), and goes through the same schema validation, `externalId` idempotency, unique-field enforcement and scope check — the `records:c:<type>` check being applied per item, against that item's own record type.
+
         upsert : typing.Optional[bool]
             Applies to every item, exactly as it does on a single `POST /v1/records`: when `true`, an item whose `externalId` already exists overwrites that record instead of returning it unchanged. Requires the `records:u:<type>` scope in addition to `records:c:<type>`, checked per item. Defaults to `false`.
 
@@ -2389,10 +2694,7 @@ class AsyncRawRecordsClient:
             Only relevant with `?upsert=true`; same meaning as on a single `POST /v1/records`. Defaults to `false`.
 
         atomicity : typing.Optional[BatchWriteRequestAtomicity]
-            Controls how the batch commits. `best_effort` (the default, maximum 50 items) commits each item independently and reports a per-item outcome, so some items can succeed while others fail. `all_or_nothing` (maximum 50 items) commits every item in one transaction: if any item fails, no record is created or updated at all and the items that were themselves fine come back with status `not_committed`. Because that transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can still be refused as too big to commit atomically even when it is within the item limit — nothing is written when that happens (each `externalId` and each `unique` lookup value is one more row: up to 49 records that each carry an `externalId` fit, about 32 when each also carries one `unique` value). Any value other than these two is rejected rather than treated as the default, so a typo can never silently downgrade a transactional batch.
-
-        items : typing.Optional[typing.Sequence[RecordRequest]]
-            The records to write. Each item has the same shape as the body of a single create-record request (`POST /v1/records`), and goes through the same schema validation, `externalId` idempotency, unique-field enforcement and scope check — the `records:c:<type>` check being applied per item, against that item's own record type.
+            Controls how the batch commits. `best_effort` (the default, maximum 50 items) commits each item independently and reports a per-item outcome, so some items can succeed while others fail or, when the request runs out of time, are `not_attempted`. `all_or_nothing` (maximum 50 items) commits every item in one transaction: if any item fails, no record is created or updated at all and the items that were themselves fine come back with status `not_committed`. Because that transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can still be refused as too big to commit atomically even when it is within the item limit — nothing is written when that happens (each `externalId` and each `unique` lookup value is one more row: up to 49 records that each carry an `externalId` fit, about 32 when each also carries one `unique` value). Any value other than these two is rejected rather than treated as the default, so a typo can never silently downgrade a transactional batch.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -2402,6 +2704,9 @@ class AsyncRawRecordsClient:
         AsyncHttpResponse[BatchWriteResponse]
             The batch was processed. Inspect the per-item `results` — this status does not mean every item succeeded.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = await self._client_wrapper.httpx_client.request(
             "v1/records/batch",
             method="POST",
@@ -2418,7 +2723,7 @@ class AsyncRawRecordsClient:
             headers={
                 "content-type": "application/json",
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -2504,8 +2809,8 @@ class AsyncRawRecordsClient:
         scope: typing.Optional[str] = None,
         start_from: typing.Optional[str] = None,
         limit: typing.Optional[int] = None,
-        include_payload: typing.Optional[str] = None,
-        recent: typing.Optional[str] = None,
+        include_payload: typing.Optional[bool] = None,
+        recent: typing.Optional[bool] = None,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[RecordPage]:
         """
@@ -2531,10 +2836,10 @@ class AsyncRawRecordsClient:
         limit : typing.Optional[int]
             Maximum number of records to return per page. Allowed range 1–100; defaults to 20.
 
-        include_payload : typing.Optional[str]
+        include_payload : typing.Optional[bool]
             Set to `true` to include each record's full payload in this response, rehydrating any externally stored payloads (hydration is capped per page). Defaults to `false`, which returns only the indexed projection; fetch a full payload via `GET /v1/records/{id}`.
 
-        recent : typing.Optional[str]
+        recent : typing.Optional[bool]
             Set to `true` to return the account-wide recently-updated feed across all record types, newest first — a type-agnostic activity view. This mode is standalone: it ignores `type`, `folderId`, and the owner filters. Per-record scope still applies — you see only the record types your token may read.
 
         request_options : typing.Optional[RequestOptions]
@@ -2620,12 +2925,12 @@ class AsyncRawRecordsClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[RecordResponse]:
         """
-        Creates a new record of a given type. The `payload` is validated against that type's schema before the record is stored. Identify the type by sending `typeName`, `schemaId`, or both (they must agree); if you send only `schemaId`, the type is taken from that schema. Optionally supply an `externalId` to make the create idempotent — if a record with the same `externalId` already exists in your context, that existing record is returned unchanged instead of a duplicate being created. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing record was returned) tells the two apart. To overwrite an existing record's content instead of returning it unchanged, set `?upsert=true` (this also requires the `records:u:<type>` scope). Requires the `records:c:<type>` scope to create. Being returned the existing record on a collision is a read of that record's data and additionally requires the `records:r:<type>` scope — a credential holding `records:c:<type>` alone receives a `400` ("already exists") on collision instead of the record.
+        Creates a new record of a given type. The `payload` is validated against that type's schema before the record is stored. Identify the type by sending `typeName`, `schemaId`, or both (they must agree); if you send only `schemaId`, the type is taken from that schema. Optionally supply an `externalId` to make the create idempotent — if a record of the same type with the same `externalId` already exists in your context, that existing record is returned unchanged instead of a duplicate being created. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing record was returned) tells the two apart. To overwrite an existing record's content instead of returning it unchanged, set `?upsert=true` (this also requires the `records:u:<type>` scope). Requires the `records:c:<type>` scope to create. Being returned the existing record on a collision is a read of that record's data and additionally requires the `records:r:<type>` scope — a credential holding `records:c:<type>` alone receives a `400` ("already exists") on collision instead of the record.
 
         Parameters
         ----------
         upsert : typing.Optional[bool]
-            When `true`, if a record with the same `externalId` already exists its content is overwritten (the submitted `payload` and mutable fields are applied and the version is bumped) instead of being returned unchanged; the immutable `externalId`, `schemaId`/`typeName`, and ownership are never changed. A re-applied upsert whose content matches is a no-op (no version bump). Defaults to `false`. Requires the `records:u:<type>` scope in addition to `records:c:<type>`.
+            When `true`, if a record with the same `externalId` already exists its content is overwritten (the submitted `payload` and mutable fields are applied and the version is bumped) instead of being returned unchanged; the immutable `externalId` and `schemaId`/`typeName` are never changed. `userId` and `scopes`, when you send them, are applied under the same rules as `PUT /v1/records/{id}`. A re-applied upsert whose content matches is a no-op (no version bump, no charge), with one exception: when you send a value for a sensitive field without the `records:s:<type>` scope, it is always an ordinary update (charged, one more version, triggers run, a stale `expectedVersion` gives a 409). To avoid that, send the field back as `[redacted]`, which keeps the stored value, or change single fields with `PATCH`. Defaults to `false`. Requires the `records:u:<type>` scope in addition to `records:c:<type>`.
 
         allow_clear : typing.Optional[bool]
             Only relevant with `?upsert=true`, which overwrites an existing record as a full replacement. If the submitted `payload` omits (or sends as null) a stored field that a list or lookup response returns only as an indexed projection (a large record whose payload is stored externally), the overwrite is rejected unless you set `allowClear=true` to confirm that clearing those fields is intended. Use PATCH to update without clearing omitted fields. Defaults to `false`.
@@ -2634,10 +2939,10 @@ class AsyncRawRecordsClient:
             The record type, matching a schema's record type. Provide `typeName` or `schemaId` (at least one is required); when only `schemaId` is given, the type is resolved from the schema, and when both are given they must agree. Immutable after creation and ignored on update.
 
         schema_id : typing.Optional[str]
-            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName` (record types are unique within your account and context); supply it (and omit `typeName`) to pin a schema and resolve the type from it. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
+            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName`: the `basedOn` variant that applies to the record's owner, if there is one, otherwise the type's shared schema. Supply it (and omit `typeName`) to resolve the type from it. With a scoped credential, a new record's `schemaId` must be the schema that applies to its owner, or the create is refused with a `400`; a root API key can pin any schema of the type. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
 
         payload : typing.Optional[typing.Dict[str, typing.Any]]
-            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged.
+            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
 
         status : typing.Optional[RecordRequestStatus]
             Record lifecycle status. `ACTIVE` (the default) keeps the record live and searchable; `ARCHIVED` retracts it from search and recall (`POST /v1/search` and RAG) while keeping it stored, retrievable by id, findable by structured-field lookup, and listed by `GET /v1/records` — set it back to `ACTIVE` to re-index and restore. On update, omit to leave the current status unchanged.
@@ -2658,7 +2963,7 @@ class AsyncRawRecordsClient:
             Per-record override of the search-index mode. HYBRID, SEMANTIC, and TEXT index this record for search; NONE is store-only (persisted, retrievable by id, and findable by structured-field lookup, but not searchable). Optional — omit it to inherit the schema's type-level default index mode (which itself defaults to NONE when the schema declares none). When both are set, this per-record value wins. Immutable after create.
 
         expires_at : typing.Optional[str]
-            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted at (or shortly after) this time — removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
+            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted some time after that moment, so do not use the removal as a timer. It is removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
 
         expected_version : typing.Optional[int]
             Optimistic-concurrency token. Pass the `version` you last read (from a fetch or a prior write response) to make this update conditional — it is rejected with 409 VERSION_CONFLICT if the record was modified since, leaving the stored record untouched. Omit it to update whatever version is stored; an update that collides with another write to the same record while it is being applied is still rejected with `409 VERSION_CONFLICT`. Ignored when the request creates the record; with `?upsert=true` on an existing record it makes the update conditional.
@@ -2923,10 +3228,10 @@ class AsyncRawRecordsClient:
             The record type, matching a schema's record type. Provide `typeName` or `schemaId` (at least one is required); when only `schemaId` is given, the type is resolved from the schema, and when both are given they must agree. Immutable after creation and ignored on update.
 
         schema_id : typing.Optional[str]
-            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName` (record types are unique within your account and context); supply it (and omit `typeName`) to pin a schema and resolve the type from it. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
+            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName`: the `basedOn` variant that applies to the record's owner, if there is one, otherwise the type's shared schema. Supply it (and omit `typeName`) to resolve the type from it. With a scoped credential, a new record's `schemaId` must be the schema that applies to its owner, or the create is refused with a `400`; a root API key can pin any schema of the type. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
 
         payload : typing.Optional[typing.Dict[str, typing.Any]]
-            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged.
+            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
 
         status : typing.Optional[RecordRequestStatus]
             Record lifecycle status. `ACTIVE` (the default) keeps the record live and searchable; `ARCHIVED` retracts it from search and recall (`POST /v1/search` and RAG) while keeping it stored, retrievable by id, findable by structured-field lookup, and listed by `GET /v1/records` — set it back to `ACTIVE` to re-index and restore. On update, omit to leave the current status unchanged.
@@ -2947,7 +3252,7 @@ class AsyncRawRecordsClient:
             Per-record override of the search-index mode. HYBRID, SEMANTIC, and TEXT index this record for search; NONE is store-only (persisted, retrievable by id, and findable by structured-field lookup, but not searchable). Optional — omit it to inherit the schema's type-level default index mode (which itself defaults to NONE when the schema declares none). When both are set, this per-record value wins. Immutable after create.
 
         expires_at : typing.Optional[str]
-            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted at (or shortly after) this time — removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
+            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted some time after that moment, so do not use the removal as a timer. It is removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
 
         expected_version : typing.Optional[int]
             Optimistic-concurrency token. Pass the `version` you last read (from a fetch or a prior write response) to make this update conditional — it is rejected with 409 VERSION_CONFLICT if the record was modified since, leaving the stored record untouched. Omit it to update whatever version is stored; an update that collides with another write to the same record while it is being applied is still rejected with `409 VERSION_CONFLICT`. Ignored when the request creates the record; with `?upsert=true` on an existing record it makes the update conditional.
@@ -3085,7 +3390,7 @@ class AsyncRawRecordsClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[None]:
         """
-        Permanently deletes a record. This is a hard delete: the record is removed and a tombstone is recorded (you can later retrieve it via `GET /v1/records/{id}/tombstone`), plus an audit-trail entry when the record's type keeps version history (`capabilities.auditHistory`, on by default). Requires the `records:d:<type>` scope.
+        Permanently deletes a record. This is a hard delete: the record is removed and a tombstone is recorded (you can later retrieve it via `GET /v1/records/{id}/tombstone`), plus an audit-trail entry when the record's type keeps version history (`capabilities.auditHistory`, on by default). While that history is kept, `POST /v1/records/{id}/restore` can bring the record back as a new record, without the values of its sensitive fields. Requires the `records:d:<type>` scope.
 
         Parameters
         ----------
@@ -3200,7 +3505,7 @@ class AsyncRawRecordsClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[RecordResponse]:
         """
-        Partially updates a record using an RFC 7386 JSON Merge Patch. The `payload` object is deep-merged into the existing payload: keys you send overwrite (recursing into nested objects), a key set to null is deleted, and keys you omit are left unchanged — so you can change a single field without re-sending the rest (unlike the full-replacement PUT). Top-level fields (`status`, `folderId`, `userId`, `scopes`) are set when present and left unchanged when omitted; sending a top-level field as null is rejected (clearing a top-level field is not supported — omit it instead). `typeName`, `schemaId`, `externalId`, and `indexMode` are immutable and rejected if present. The merged result is validated against the schema. Pass `expectedVersion` to make the patch conditional (optimistic concurrency, 409 on conflict). Requires the `records:u:<type>` scope.
+        Partially updates a record using an RFC 7386 JSON Merge Patch. The `payload` object is deep-merged into the existing payload: keys you send overwrite (recursing into nested objects), a key set to null is deleted, and keys you omit are left unchanged — so you can change a single field without re-sending the rest (unlike the full-replacement PUT). Top-level fields (`status`, `folderId`, `userId`, `scopes`) are set when present and left unchanged when omitted; sending a top-level field as null is rejected (clearing a top-level field is not supported — omit it instead). Any other field except `expectedVersion` is rejected: `typeName`, `schemaId`, `externalId`, and `indexMode`, which are immutable; `expiresAt`, which you change with `PUT /v1/records/{id}`; and the fields only a response carries, such as `id` and `version`. The merged result is validated against the schema. Pass `expectedVersion` to make the patch conditional (optimistic concurrency, 409 on conflict). Requires the `records:u:<type>` scope.
 
         Parameters
         ----------
@@ -3211,10 +3516,10 @@ class AsyncRawRecordsClient:
             The record type, matching a schema's record type. Provide `typeName` or `schemaId` (at least one is required); when only `schemaId` is given, the type is resolved from the schema, and when both are given they must agree. Immutable after creation and ignored on update.
 
         schema_id : typing.Optional[str]
-            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName` (record types are unique within your account and context); supply it (and omit `typeName`) to pin a schema and resolve the type from it. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
+            Identifier of the schema to validate against. Optional: omit it and the server resolves the schema from `typeName`: the `basedOn` variant that applies to the record's owner, if there is one, otherwise the type's shared schema. Supply it (and omit `typeName`) to resolve the type from it. With a scoped credential, a new record's `schemaId` must be the schema that applies to its owner, or the create is refused with a `400`; a root API key can pin any schema of the type. Provide `typeName` or `schemaId` (at least one); when both are given the server checks that they agree. Immutable after creation and ignored on update.
 
         payload : typing.Optional[typing.Dict[str, typing.Any]]
-            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged.
+            The record's data payload — a JSON object whose structure is validated against the referenced schema. Fields the schema marks as searchable contribute to full-text and semantic search. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`.
 
         status : typing.Optional[RecordRequestStatus]
             Record lifecycle status. `ACTIVE` (the default) keeps the record live and searchable; `ARCHIVED` retracts it from search and recall (`POST /v1/search` and RAG) while keeping it stored, retrievable by id, findable by structured-field lookup, and listed by `GET /v1/records` — set it back to `ACTIVE` to re-index and restore. On update, omit to leave the current status unchanged.
@@ -3235,7 +3540,7 @@ class AsyncRawRecordsClient:
             Per-record override of the search-index mode. HYBRID, SEMANTIC, and TEXT index this record for search; NONE is store-only (persisted, retrievable by id, and findable by structured-field lookup, but not searchable). Optional — omit it to inherit the schema's type-level default index mode (which itself defaults to NONE when the schema declares none). When both are set, this per-record value wins. Immutable after create.
 
         expires_at : typing.Optional[str]
-            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted at (or shortly after) this time — removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
+            Optional absolute expiry, as an ISO-8601 UTC timestamp. When set, the record is automatically deleted some time after that moment, so do not use the removal as a timer. It is removed from search and storage, the same as an explicit delete. Requires the schema to opt in with `capabilities.ttlEligible: true` (else the request is rejected). Must be at least 10 minutes in the future. Omit to leave the record's expiry unchanged; records have no expiry by default.
 
         expected_version : typing.Optional[int]
             Optimistic-concurrency token. Pass the `version` you last read (from a fetch or a prior write response) to make this update conditional — it is rejected with 409 VERSION_CONFLICT if the record was modified since, leaving the stored record untouched. Omit it to update whatever version is stored; an update that collides with another write to the same record while it is being applied is still rejected with `409 VERSION_CONFLICT`. Ignored when the request creates the record; with `?upsert=true` on an existing record it makes the update conditional.
@@ -3366,6 +3671,141 @@ class AsyncRawRecordsClient:
             )
         raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
 
+    async def aggregate_records(
+        self,
+        *,
+        type: str,
+        match: typing.Optional[RecordAggregateMatch] = OMIT,
+        owner: typing.Optional[RecordAggregateOwner] = OMIT,
+        metrics: typing.Optional[typing.Sequence[RecordAggregateMetric]] = OMIT,
+        group_by: typing.Optional[str] = OMIT,
+        max_examined: typing.Optional[int] = OMIT,
+        start_from: typing.Optional[str] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> AsyncHttpResponse[RecordAggregateResponse]:
+        """
+        Counts the records of a type, optionally narrowed by a lookup match (the same fields and rules as `POST /v1/records/lookup`) or by owner (`userId`, `scope`, as on `GET /v1/records`), and can compute `sum`, `min`, `max` and `avg` of a field and a count grouped by a field in the same call. Only records you can read are counted, exactly the records paging the equivalent lookup or list would return.
+
+        One call examines at most 10,000 records, 20 MB of data or 10 seconds, whichever comes first. When it stops before the end, `complete` is false, `count` is a lower bound, and `nextCursor` continues the aggregate: pass it back as `startFrom` with the rest of the request unchanged, and combine the results (counts and sums add, take the smallest `min` and the largest `max`, recompute `avg` from `sum` and `valueCount`; group counts add exactly while every call's `groups.complete` is true). The result is exact or a stated lower bound, never an estimate. It is not a snapshot: a record written while an aggregate is being continued can be counted twice or not at all, since each call counts the records as it reads them.
+
+        A field you aggregate or group by must be kept inline by the type's schema (a lookup field, a `sortBy` target, or a field marked `filterable` or `inline`), and must not be sensitive. Each call is billed as one read for each started 1,000 records it examines or each started 1 MB of data it processes, whichever is larger, and at least one. With an `owner` filter, the records examined include the owner's records of other types. Requires the `records:r:<type>` scope.
+
+        Parameters
+        ----------
+        type : str
+            The record type to aggregate over (for example, `invoice`).
+
+        match : typing.Optional[RecordAggregateMatch]
+
+        owner : typing.Optional[RecordAggregateOwner]
+
+        metrics : typing.Optional[typing.Sequence[RecordAggregateMetric]]
+            The aggregates to compute. The count of matching records is always returned; list `sum`, `min`, `max` or `avg` metrics here to compute them too.
+
+        group_by : typing.Optional[str]
+            A field to group the count by. The response then carries the count for each value of the field, up to 100 values, largest first.
+
+        max_examined : typing.Optional[int]
+            The most records this call examines before it stops and returns a cursor to continue from. 1 to 10,000; defaults to 10,000. Not applied to a token whose read is limited to some records, which always examines up to 10,000.
+
+        start_from : typing.Optional[str]
+            Continuation cursor: pass the `nextCursor` returned by the previous call, with every other field unchanged, to continue an incomplete aggregate. Omit it to start from the beginning.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        AsyncHttpResponse[RecordAggregateResponse]
+            The aggregate: exact, or a lower bound with a cursor to continue from.
+        """
+        _response = await self._client_wrapper.httpx_client.request(
+            "v1/records/aggregate",
+            method="POST",
+            json={
+                "type": type,
+                "match": convert_and_respect_annotation_metadata(
+                    object_=match, annotation=RecordAggregateMatch, direction="write"
+                ),
+                "owner": convert_and_respect_annotation_metadata(
+                    object_=owner, annotation=RecordAggregateOwner, direction="write"
+                ),
+                "metrics": convert_and_respect_annotation_metadata(
+                    object_=metrics, annotation=typing.Sequence[RecordAggregateMetric], direction="write"
+                ),
+                "groupBy": group_by,
+                "maxExamined": max_examined,
+                "startFrom": start_from,
+            },
+            headers={
+                "content-type": "application/json",
+            },
+            request_options=request_options,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    RecordAggregateResponse,
+                    parse_obj_as(
+                        type_=RecordAggregateResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
     async def lookup_records(
         self,
         *,
@@ -3380,7 +3820,7 @@ class AsyncRawRecordsClient:
         sort_to: typing.Optional[str] = None,
         start_from: typing.Optional[str] = None,
         limit: typing.Optional[int] = None,
-        include_payload: typing.Optional[str] = None,
+        include_payload: typing.Optional[bool] = None,
         order: typing.Optional[LookupRecordsRequestOrder] = None,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[RecordLookupPage]:
@@ -3432,7 +3872,7 @@ class AsyncRawRecordsClient:
         limit : typing.Optional[int]
             Maximum number of records to return per page. Allowed range 1–100; defaults to 20.
 
-        include_payload : typing.Optional[str]
+        include_payload : typing.Optional[bool]
             Set to `true` to include each record's full payload, rehydrating any payloads stored externally (capped per page). Defaults to `false`, which returns only the indexed projection.
 
         order : typing.Optional[LookupRecordsRequestOrder]
@@ -3975,7 +4415,7 @@ class AsyncRawRecordsClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[ModelDataVersionPage]:
         """
-        Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope.
+        Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
 
         Parameters
         ----------
@@ -4100,6 +4540,9 @@ class AsyncRawRecordsClient:
         AsyncHttpResponse[RecordIncrementResponse]
             The increment was applied.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = await self._client_wrapper.httpx_client.request(
             f"v1/records/{encode_path_param(id)}/increment",
             method="POST",
@@ -4114,7 +4557,7 @@ class AsyncRawRecordsClient:
                 "content-type": "application/json",
                 "Idempotency-Key": str(idempotency_key) if idempotency_key is not None else None,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -4151,6 +4594,168 @@ class AsyncRawRecordsClient:
                 )
             if _response.status_code == 403:
                 raise ForbiddenError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 404:
+                raise NotFoundError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 409:
+                raise ConflictError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 422:
+                raise UnprocessableEntityError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 429:
+                raise TooManyRequestsError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 500:
+                raise InternalServerError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 503:
+                raise ServiceUnavailableError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            _response_json = _response.json()
+        except JSONDecodeError:
+            raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response.text)
+        except ValidationError as e:
+            raise ParsingError(
+                status_code=_response.status_code, headers=dict(_response.headers), body=_response.json(), cause=e
+            )
+        raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
+
+    async def restore_record_version(
+        self,
+        id: str,
+        *,
+        idempotency_key: typing.Optional[str] = None,
+        version_id: typing.Optional[str] = OMIT,
+        expected_version: typing.Optional[int] = OMIT,
+        request_options: typing.Optional[RequestOptions] = None,
+    ) -> AsyncHttpResponse[RecordRestoreResponse]:
+        """
+        Puts a record back to an earlier state from its version history: the state it had immediately before the change recorded by the version-history entry you name (`versionId`, from `GET /v1/records/{id}/versions`). The restore is an ordinary update of the record's `payload`: it is validated against the schema, checks unique fields, runs triggers and webhooks, writes a normal version-history entry (an update whose change reason names the entry restored from) and is charged as one update. A restore never changes a record's ownership, scopes, folder, type or `externalId`. Sensitive fields are kept redacted in version history, so they cannot be restored: each keeps its current value and is listed in `notRestored`.
+
+        A record that has been deleted can be restored too, while its version history is kept: omit `versionId` to restore it as it was when it was deleted. It comes back as a NEW record, with a new `id`, created in the same app context through the normal create path (charged as one create), with the owner, scopes and `externalId` its version history records, not the folder it was in (an entry written before 0.34.0 records an organization and a client in place of scopes: they come back as its `org:` and `client:` scopes); an item that had no owner records none, and that is set as for any create. Creating it for that owner must be allowed to you, as for any create. Restoring it again from the same version returns the record already restored when it has an `externalId` (`200`; from another version, `409 RESTORED_FROM_ANOTHER_VERSION`); without one, each restore creates another copy, so send an `Idempotency-Key` to make a retry safe (short of a fault on our side right after the restore: a retry can then create a second copy). References to the old `id` are not updated. Restoring a deleted record requires the `records:c:<type>` scope as well, and access to all of that type's data (a grant limited to some of it is not enough).
+
+        Data that was erased (a right-to-erasure request, or a deleted app context or account) cannot be restored. Requires the `records:r:<type>` and `records:u:<type>` scopes. The record type's schema must have audit history enabled (the default). Restore follows the item too: any entry of the item's history can be restored by a caller who may write the item now; restoring a deleted item needs what its creation would.
+
+        Parameters
+        ----------
+        id : str
+            The id of the record to restore (for a deleted record, its old id).
+
+        idempotency_key : typing.Optional[str]
+            Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A restore repeated under the same key within 24 hours, by the same credential, receives the first attempt's response and writes nothing again, when that attempt succeeded or ended `RESTORED_ANSWER_INCOMPLETE` (also when it restored only part, listing the rest in `notRestored`: to try those again, use a new key); a refused attempt is not remembered. The body is compared byte for byte; the same key with a different request is `422`.
+
+        version_id : typing.Optional[str]
+            The `id` of an entry from the item's version history. The item is put back to the state it had immediately before that entry's change (the entry's `previousContent`). An entry that records the item's creation has no earlier state and is refused. Required for an item that exists; for a deleted item, omit it to restore the item as it was when it was deleted.
+
+        expected_version : typing.Optional[int]
+            Optional. The item's current version, from your last read. When it no longer matches, nothing is written and the request answers 409. Ignored when the item has been deleted.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        AsyncHttpResponse[RecordRestoreResponse]
+            The record was put back to the earlier state.
+        """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
+        _response = await self._client_wrapper.httpx_client.request(
+            f"v1/records/{encode_path_param(id)}/restore",
+            method="POST",
+            json={
+                "versionId": version_id,
+                "expectedVersion": expected_version,
+            },
+            headers={
+                "content-type": "application/json",
+                "Idempotency-Key": str(idempotency_key) if idempotency_key is not None else None,
+            },
+            request_options=_request_options_with_retries_disabled,
+            omit=OMIT,
+        )
+        try:
+            if 200 <= _response.status_code < 300:
+                _data = typing.cast(
+                    RecordRestoreResponse,
+                    parse_obj_as(
+                        type_=RecordRestoreResponse,  # type: ignore
+                        object_=_response.json(),
+                    ),
+                )
+                return AsyncHttpResponse(response=_response, data=_data)
+            if _response.status_code == 400:
+                raise BadRequestError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
+            if _response.status_code == 402:
+                raise PaymentRequiredError(
                     headers=dict(_response.headers),
                     body=typing.cast(
                         typing.Any,

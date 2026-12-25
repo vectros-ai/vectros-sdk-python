@@ -16,7 +16,7 @@ class AgentToolEntry(UniversalBaseModel):
 
     name: str = pydantic.Field()
     """
-    The tool's name: a tool catalog name, or for a script tool the name the model sees, 1-64 letters, digits, `_` or `-`, which must not be a catalog tool's name.
+    The tool's name: a tool catalog name, or for a script tool the name the model sees, 1-64 letters, digits, `_` or `-`, which must not be a catalog tool's name or start with `vectros_`.
     """
 
     allow_writes: typing_extensions.Annotated[

@@ -52,6 +52,8 @@ from ..types.token_assume_response import TokenAssumeResponse
 from ..types.token_exchange_response import TokenExchangeResponse
 from ..types.usage_report_response import UsageReportResponse
 from .types.create_public_app_key_request_key_class import CreatePublicAppKeyRequestKeyClass
+from .types.issuer_request_email_verified_check import IssuerRequestEmailVerifiedCheck
+from .types.issuer_update_request_email_verified_check import IssuerUpdateRequestEmailVerifiedCheck
 from pydantic import ValidationError
 
 # this is used as the default value for optional parameters
@@ -146,6 +148,7 @@ class RawAuthClient:
         resource_type: typing.Optional[str] = None,
         resource_id: typing.Optional[str] = None,
         revealed_sensitive: typing.Optional[bool] = None,
+        acting_via_kind: typing.Optional[str] = None,
         start_from: typing.Optional[str] = None,
         limit: typing.Optional[int] = None,
         request_options: typing.Optional[RequestOptions] = None,
@@ -171,7 +174,7 @@ class RawAuthClient:
             End of the time window (ISO-8601 UTC, exclusive; defaults to now).
 
         action : typing.Optional[str]
-            Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, or `export`.
+            Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, `export`, or `aggregate`.
 
         caller_key_id : typing.Optional[str]
             Forensic axis — restrict to reads performed by a single credential (the API key / scoped token key id that made the call).
@@ -184,6 +187,9 @@ class RawAuthClient:
 
         revealed_sensitive : typing.Optional[bool]
             If true, return only reads that actually revealed a sensitive value in plaintext.
+
+        acting_via_kind : typing.Optional[str]
+            Return only reads made through this kind of execution: `agent-run`, `script` or `mcp-connector` (a session of one of your hosted MCP connectors). Like the other filters, it can make a page shorter than `limit`; keep paging until `nextCursor` is null.
 
         start_from : typing.Optional[str]
             Opaque cursor from a previous page's `nextCursor`; pass it back to fetch the next page.
@@ -213,6 +219,7 @@ class RawAuthClient:
                 "resourceType": resource_type,
                 "resourceId": resource_id,
                 "revealedSensitive": revealed_sensitive,
+                "actingViaKind": acting_via_kind,
                 "startFrom": start_from,
                 "limit": limit,
             },
@@ -285,7 +292,7 @@ class RawAuthClient:
         self, *, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[ScopedKeyPage]:
         """
-        Lists your scoped API keys (`ssk_*`) in your credential's own environment — a live key lists live keys, a test key lists test keys. Revoked keys are excluded. Requires the `keys:r` scope.
+        Lists your scoped API keys (`ssk_*`) in your credential's own environment — a live key lists live keys, a test key lists test keys. A credential confined to one app context sees only that context's keys. Revoked keys are excluded. Requires the `keys:r` scope.
 
         Parameters
         ----------
@@ -370,7 +377,7 @@ class RawAuthClient:
         Parameters
         ----------
         key_name : str
-            A human-readable name for the key, used to identify and disambiguate multiple keys for the same user. Maximum 100 characters.
+            A human-readable name for the key, used to identify and disambiguate multiple keys for the same user. Maximum 100 characters; it must not have leading or trailing whitespace.
 
         tenant_id : str
             The tenant the key will operate on. Must be your live tenant ID or your test tenant ID; an ID outside your account returns a uniform `404 not found` (no distinction is made between a missing and an out-of-account tenant).
@@ -392,6 +399,9 @@ class RawAuthClient:
         HttpResponse[ScopedKeyResponse]
             A matching key already exists; its metadata is returned. The raw secret is NOT re-disclosed.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = self._client_wrapper.httpx_client.request(
             "v1/admin/keys/scoped",
             method="POST",
@@ -405,7 +415,7 @@ class RawAuthClient:
             headers={
                 "content-type": "application/json",
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -706,10 +716,10 @@ class RawAuthClient:
             End of the time window (ISO-8601 UTC; defaults to now).
 
         resource : typing.Optional[str]
-            Filter by resource type. One of `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `issuers`, `rag`, `chat`, `ask`, `erasure-requests`, `export`, `scripts`, `triggers`, `agents`, or `runs`. `clients` and `orgs` are not accepted — `/v1/orgs` and `/v1/clients` were retired onto `/v1/entities/{namespace}` and no log row was ever written under those resource names. `trigger-failures` is also not accepted: `GET /v1/trigger-failures` rows are logged under `triggers`, not a separate resource name.
+            Filter by resource type. One of `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `issuers`, `rag`, `chat`, `ask`, `erasure-requests`, `export`, `scripts`, `triggers`, `agents`, `runs`, or `connectors`. `trigger-failures` is not accepted: `GET /v1/trigger-failures` rows are logged under `triggers`, not a separate resource name.
 
         method : typing.Optional[str]
-            Filter by HTTP method (`GET`, `POST`, `PUT`, or `DELETE`).
+            Filter by HTTP method (`GET`, `POST`, `PUT`, `PATCH`, or `DELETE`).
 
         key_id : typing.Optional[str]
             Filter by API key id to inspect a specific credential's traffic.
@@ -937,14 +947,14 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[AccessProfileResponse]:
         """
-        Creates a new access profile under the given app context. This call is idempotent by `principalId`: if a profile with the same `principalId` already exists, the existing profile is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing profile was returned) tells the two apart. To overwrite an existing profile's `scopes`/`roleId`, `identityOverrides`, and `status` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope, and applies the same `identityOverrides` bounds the update endpoint documents — a scoped credential may not repoint or clear an identity value it does not itself hold). The `principalId` must name a principal that already exists: a `usr_` principal must be a live user in your tenant, so create the user before granting it a profile. A `usr_` id that names no such user is rejected, and no profile is created. `key_` principals are not checked this way. You must provide exactly one of `scopes` (an inline list of scopes) or `roleId` (a reference to a role); supplying both, or neither, is rejected. `identityOverrides` is keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered — and may name at most two; any other key (including the account identifier or `userId`) is rejected. If you use a scoped credential, the profile's effective scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
+        Creates a new access profile under the given app context. This call is idempotent by `principalId`: if a profile with the same `principalId` already exists, the existing profile is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing profile was returned) tells the two apart. To overwrite an existing profile's `scopes`/`roleIds`, `identityOverrides`, `assumable`, and `status` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope, and applies the same `identityOverrides` bounds the update endpoint documents — a scoped credential may not repoint or clear an identity value it does not itself hold). The `principalId` must name a principal that already exists: a `usr_` principal must be a live user in your tenant, so create the user before granting it a profile. A `usr_` id that names no such user is rejected, and no profile is created. `key_` principals are not checked this way. You must provide exactly one of `scopes` (an inline list of scopes) or `roleIds` (references to one or more roles); supplying both, or neither, is rejected. `identityOverrides` is keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered — and may name at most two; any other key (including the account identifier or `userId`) is rejected. If you use a scoped credential, the profile's effective scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
 
         Parameters
         ----------
         context_id : str
 
         upsert : typing.Optional[bool]
-            When `true`, if a profile with the same `principalId` already exists its grant source (`scopes` or `roleId`), `identityOverrides`, and `status` are updated to the submitted values instead of being returned unchanged. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
+            When `true`, if a profile with the same `principalId` already exists its grant source (`scopes` or `roleIds`), `identityOverrides`, `assumable`, and `status` are updated to the submitted values instead of being returned unchanged. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
 
         principal_id : typing.Optional[str]
             Principal this profile applies to. Must start with `usr_` (an authenticated user — the suffix is the user id) or `key_` (a scoped API key acting as its own principal — the suffix is the key id). The suffix may contain only letters, digits, underscores, and hyphens. Required when creating (POST); ignored when updating (PUT), where it is taken from the path.
@@ -964,10 +974,10 @@ class RawAuthClient:
             Optional per-context identity overrides, keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered (for example `scope:group`). At most two namespaces may be overridden; any other key is rejected. Each value is 1-128 characters: a letter or digit first, then letters, digits, `_` or `-`. Omitting the field leaves any existing overrides unchanged; sending an empty map clears them, and sending a populated map replaces them wholesale — a namespace absent from the map you send is removed. If you use a scoped credential, two bounds apply and either returns 403: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well — so clearing or repointing another principal's established identity is refused. A root API key (`sk_`) is exempt from both.
 
         assumable : typing.Optional[typing.Dict[str, typing.Any]]
-            The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a `roleId`-referencing profile has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
+            The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a profile that references roles has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
 
         status : typing.Optional[AccessProfileRequestStatus]
-            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
+            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` handed out before you suspended may keep working for up to five minutes, and an `st_*` keeps working until it expires, up to one hour after it was issued. Suspension does not reach sideways: an `ssk_*` that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific scoped API key, revoke it. An `st_*` cannot be revoked; suspending or deleting the user it names stops it within about two minutes. Defaults to `active` when omitted.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -1197,17 +1207,22 @@ class RawAuthClient:
         read_access_log_default: typing.Optional[bool] = OMIT,
         allow_self_erasure: typing.Optional[bool] = OMIT,
         self_erasure_grace_days: typing.Optional[int] = OMIT,
+        exclude_untyped_from_person_export: typing.Optional[bool] = OMIT,
+        allow_self_export: typing.Optional[bool] = OMIT,
+        self_export_masks_sensitive: typing.Optional[bool] = OMIT,
+        self_export_ready_email: typing.Optional[bool] = OMIT,
+        self_export_ready_email_optional: typing.Optional[bool] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
         identity_projection_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[AppContextResponse]:
         """
-        Creates a new app context. This call is idempotent by `contextId`: if an app context with the same `contextId` already exists, the existing app context is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing context was returned) tells the two apart. Fields applied when the context is created: `name` (required), `description`, `companyName`; `readAccessLogDefault` (the PHI read-access-logging context default); the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap`, which only take effect for an account with the corresponding feature enabled); `identityProjectionClaims` (requires the platform provisioning capability; see its own field description); and `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; they also require the provisioning capability). An omitted (or null) field is left unset (for `readAccessLogDefault`, no context default: read-access logging is then off unless a schema turns it on). When an existing context is returned, none of the submitted fields are applied and a value that differs from the stored one is not an error: the response shows the stored values. (Sending `identityProjectionClaims`, `allowSelfErasure` or `selfErasureGraceDays` without the provisioning capability is refused either way.) To apply the submitted fields to an existing context instead, set `?upsert=true`, which then also requires the `app-contexts:u` scope. The reserved `contextId` value `vectros-admin` cannot be created through this endpoint; it is provisioned automatically for your account. Requires the `app-contexts:c` scope.
+        Creates a new app context. This call is idempotent by `contextId`: if an app context with the same `contextId` already exists, the existing app context is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing context was returned) tells the two apart. Fields applied when the context is created: `name` (required), `description`, `companyName`; `readAccessLogDefault` (the PHI read-access-logging context default); the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap`, which only take effect for an account with the corresponding feature enabled); `identityProjectionClaims` (requires the platform provisioning capability; see its own field description); `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; they also require the provisioning capability); `excludeUntypedFromPersonExport` (person-level exports; the same provisioning requirement); `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, and `selfExportReadyEmailOptional` (exports people run of their own data; the same provisioning requirement); and `recoveryWindowDays` (how long replaced and deleted copies are kept). An omitted (or null) field is left unset (for `readAccessLogDefault`, no context default: read-access logging is then off unless a schema turns it on). When an existing context is returned, none of the submitted fields are applied and a value that differs from the stored one is not an error: the response shows the stored values. (Sending `identityProjectionClaims` without the provisioning capability is refused either way.) To apply the submitted fields to an existing context instead, set `?upsert=true`, which then also requires the `app-contexts:u` scope. The reserved `contextId` value `vectros-admin` cannot be created through this endpoint; it is provisioned automatically for your account. Requires the `app-contexts:c` scope.
 
         Parameters
         ----------
         upsert : typing.Optional[bool]
-            When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, and `selfErasureGraceDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`, and a credential confined to one app context may apply it only to that context.
+            When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, `selfErasureGraceDays`, `excludeUntypedFromPersonExport`, `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, `selfExportReadyEmailOptional`, and `recoveryWindowDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`, and a credential confined to one app context may apply it only to that context.
 
         context_id : typing.Optional[str]
             Your identifier for the app context. Must be 3-31 characters, start with a lowercase letter, and contain only lowercase letters, digits, and hyphens (for example `myapp`, `taskflow`, or `engineering-team`). Required when creating a context. Ignored when updating, since the URL path supplies the contextId on update.
@@ -1239,11 +1254,26 @@ class RawAuthClient:
         self_erasure_grace_days : typing.Optional[int]
             How many days a self-requested account deletion waits before it runs, so the user can cancel it: 0 to 30, default 7 when unset. 0 starts the deletion at once. Applied like `allowSelfErasure`.
 
+        exclude_untyped_from_person_export : typing.Optional[bool]
+            When true, this context's untyped documents and its folders are left out of person-level exports (a typed document follows its schema's `excludeFromPersonExport`). A subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.
+
+        allow_self_export : typing.Optional[bool]
+            Whether the signed-in end users of this context's app can export their own data (`POST /v1/me/export`). Off by default. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.
+
+        self_export_masks_sensitive : typing.Optional[bool]
+            When true, an end user's own export (`POST /v1/me/export`) masks their sensitive fields. Off by default: the export shows the person their own data in full. Applied like `allowSelfExport`.
+
+        self_export_ready_email : typing.Optional[bool]
+            Whether Vectros emails an end user when their own export (`POST /v1/me/export`) is ready. On by default. Set it to false if your app tells its users itself: no export from this app is then emailed, and a request cannot turn the email back on. Set like `allowSelfExport`.
+
+        self_export_ready_email_optional : typing.Optional[bool]
+            Whether a request to `POST /v1/me/export` may turn off the ready email for that one export (`readyEmail: false`). Off by default: such a request still starts the export, and the email is sent. Set like `allowSelfExport`.
+
         recovery_window_days : typing.Optional[int]
             How many days a replaced or deleted copy of this app context's stored objects is kept for recovery: record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). A schema's own setting overrides it; unset, the context inherits the account's setting, then 35 days. Fixed when each object is written: changing it never affects objects already stored. Applied on create, update and `?upsert=true`. On update, leaving it out and sending `null` both keep the current value, as for the context's other optional settings: the context's own value is removed in the developer portal, or set to the account's value (which then stays fixed if the account's value changes). Lengthening it needs only `app-contexts:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`.
 
         identity_projection_claims : typing.Optional[typing.Sequence[str]]
-            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
+            Declares which identity claim names asserted by your identity provider (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting identity data from the provider. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -1270,6 +1300,11 @@ class RawAuthClient:
                 "readAccessLogDefault": read_access_log_default,
                 "allowSelfErasure": allow_self_erasure,
                 "selfErasureGraceDays": self_erasure_grace_days,
+                "excludeUntypedFromPersonExport": exclude_untyped_from_person_export,
+                "allowSelfExport": allow_self_export,
+                "selfExportMasksSensitive": self_export_masks_sensitive,
+                "selfExportReadyEmail": self_export_ready_email,
+                "selfExportReadyEmailOptional": self_export_ready_email_optional,
                 "recoveryWindowDays": recovery_window_days,
                 "identityProjectionClaims": identity_projection_claims,
             },
@@ -1490,14 +1525,14 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[RoleResponse]:
         """
-        Creates a new role under the given app context. This call is idempotent by `roleId`: if a role with the same `roleId` already exists, the existing role is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing role was returned) tells the two apart. To overwrite an existing role's `name`/`description`/`scopes` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope). If you use a scoped credential, the role's scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
+        Creates a new role under the given app context. This call is idempotent by `roleId`: if a role with the same `roleId` already exists, the existing role is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing role was returned) tells the two apart. To overwrite an existing role's `name`/`description`/`scopes`/`assumable` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope). If you use a scoped credential, the role's scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
 
         Parameters
         ----------
         context_id : str
 
         upsert : typing.Optional[bool]
-            When `true`, if a role with the same `roleId` already exists its `name`, `description`, and `scopes` are updated to the submitted values instead of being returned unchanged. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
+            When `true`, if a role with the same `roleId` already exists its `name`, `description`, `scopes`, and `assumable` are updated to the submitted values instead of being returned unchanged; an omitted field keeps its existing value. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
 
         role_id : typing.Optional[str]
             Your own identifier for the role. Must be 3 to 31 characters, starting with a lowercase letter and containing only lowercase letters, digits, and dashes (the same rules as a context ID). Required when creating a role; ignored when updating, since the role ID is taken from the URL path.
@@ -1742,7 +1777,7 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[AccessProfileResponse]:
         """
-        Updates an access profile. This is a partial update: any field you omit (or send as null) keeps its existing value. A profile must reference either inline `scopes` or a `roleId`, never both — so setting `scopes` clears any `roleId`, and setting `roleId` clears any inline `scopes`. The `contextId` and `principalId` are immutable. Status changes (for example active to suspended) take effect within about five minutes. If you use a scoped credential, the profile's effective scopes may not exceed your own, and its `identityOverrides` are bounded twice: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well. Repointing or clearing another principal's established identity therefore returns 403. A root API key (`sk_`) is exempt. If you set `roleId`, it must reference a role that already exists in this context. Requires the `profiles:u` scope.
+        Updates an access profile. This is a partial update: any field you omit (or send as null) keeps its existing value. A profile must reference either inline `scopes` or `roleIds`, never both — so setting `scopes` clears any `roleIds`, and setting `roleIds` clears any inline `scopes`. The `contextId` and `principalId` are immutable. Status changes (for example active to suspended) take effect within about five minutes for scoped API keys; a scoped token already issued keeps working until it expires. If you use a scoped credential, the profile's effective scopes may not exceed your own, and its `identityOverrides` are bounded twice: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well. Repointing or clearing another principal's established identity therefore returns 403. A root API key (`sk_`) is exempt. If you set `roleIds`, each must name a role that already exists in this context. Requires the `profiles:u` scope.
 
         Parameters
         ----------
@@ -1768,10 +1803,10 @@ class RawAuthClient:
             Optional per-context identity overrides, keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered (for example `scope:group`). At most two namespaces may be overridden; any other key is rejected. Each value is 1-128 characters: a letter or digit first, then letters, digits, `_` or `-`. Omitting the field leaves any existing overrides unchanged; sending an empty map clears them, and sending a populated map replaces them wholesale — a namespace absent from the map you send is removed. If you use a scoped credential, two bounds apply and either returns 403: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well — so clearing or repointing another principal's established identity is refused. A root API key (`sk_`) is exempt from both.
 
         assumable : typing.Optional[typing.Dict[str, typing.Any]]
-            The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a `roleId`-referencing profile has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
+            The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a profile that references roles has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
 
         status : typing.Optional[AccessProfileRequestStatus]
-            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
+            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` handed out before you suspended may keep working for up to five minutes, and an `st_*` keeps working until it expires, up to one hour after it was issued. Suspension does not reach sideways: an `ssk_*` that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific scoped API key, revoke it. An `st_*` cannot be revoked; suspending or deleting the user it names stops it within about two minutes. Defaults to `active` when omitted.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -2100,12 +2135,17 @@ class RawAuthClient:
         read_access_log_default: typing.Optional[bool] = OMIT,
         allow_self_erasure: typing.Optional[bool] = OMIT,
         self_erasure_grace_days: typing.Optional[int] = OMIT,
+        exclude_untyped_from_person_export: typing.Optional[bool] = OMIT,
+        allow_self_export: typing.Optional[bool] = OMIT,
+        self_export_masks_sensitive: typing.Optional[bool] = OMIT,
+        self_export_ready_email: typing.Optional[bool] = OMIT,
+        self_export_ready_email_optional: typing.Optional[bool] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
         identity_projection_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[AppContextResponse]:
         """
-        Updates an app context. This is a partial update: any field you omit (or send as null) keeps its existing value. The `contextId` is immutable and is taken from the URL path, so any `contextId` in the request body is ignored. Patchable fields: `name`, `description`, `companyName`; the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap` — only takes effect for an account with the corresponding feature enabled); `readAccessLogDefault` (the PHI read-access-logging context default); `identityProjectionClaims` (requires the platform provisioning capability on top of the ordinary scope below — see its own field description); and `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; the same provisioning requirement). Requires the `app-contexts:u` scope.
+        Updates an app context. This is a partial update: any field you omit (or send as null) keeps its existing value. The `contextId` is immutable and is taken from the URL path, so any `contextId` in the request body is ignored. Patchable fields: `name`, `description`, `companyName`; the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap` — only takes effect for an account with the corresponding feature enabled); `readAccessLogDefault` (the PHI read-access-logging context default); `identityProjectionClaims` (requires the platform provisioning capability on top of the ordinary scope below — see its own field description); `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; the same provisioning requirement); `excludeUntypedFromPersonExport` (person-level exports; the same provisioning requirement when the value changes); `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, and `selfExportReadyEmailOptional` (exports people run of their own data; the same provisioning requirement when a value changes); and `recoveryWindowDays` (how long replaced and deleted copies are kept). Requires the `app-contexts:u` scope.
 
         Parameters
         ----------
@@ -2141,11 +2181,26 @@ class RawAuthClient:
         self_erasure_grace_days : typing.Optional[int]
             How many days a self-requested account deletion waits before it runs, so the user can cancel it: 0 to 30, default 7 when unset. 0 starts the deletion at once. Applied like `allowSelfErasure`.
 
+        exclude_untyped_from_person_export : typing.Optional[bool]
+            When true, this context's untyped documents and its folders are left out of person-level exports (a typed document follows its schema's `excludeFromPersonExport`). A subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.
+
+        allow_self_export : typing.Optional[bool]
+            Whether the signed-in end users of this context's app can export their own data (`POST /v1/me/export`). Off by default. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.
+
+        self_export_masks_sensitive : typing.Optional[bool]
+            When true, an end user's own export (`POST /v1/me/export`) masks their sensitive fields. Off by default: the export shows the person their own data in full. Applied like `allowSelfExport`.
+
+        self_export_ready_email : typing.Optional[bool]
+            Whether Vectros emails an end user when their own export (`POST /v1/me/export`) is ready. On by default. Set it to false if your app tells its users itself: no export from this app is then emailed, and a request cannot turn the email back on. Set like `allowSelfExport`.
+
+        self_export_ready_email_optional : typing.Optional[bool]
+            Whether a request to `POST /v1/me/export` may turn off the ready email for that one export (`readyEmail: false`). Off by default: such a request still starts the export, and the email is sent. Set like `allowSelfExport`.
+
         recovery_window_days : typing.Optional[int]
             How many days a replaced or deleted copy of this app context's stored objects is kept for recovery: record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). A schema's own setting overrides it; unset, the context inherits the account's setting, then 35 days. Fixed when each object is written: changing it never affects objects already stored. Applied on create, update and `?upsert=true`. On update, leaving it out and sending `null` both keep the current value, as for the context's other optional settings: the context's own value is removed in the developer portal, or set to the account's value (which then stays fixed if the account's value changes). Lengthening it needs only `app-contexts:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`.
 
         identity_projection_claims : typing.Optional[typing.Sequence[str]]
-            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
+            Declares which identity claim names asserted by your identity provider (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting identity data from the provider. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -2169,6 +2224,11 @@ class RawAuthClient:
                 "readAccessLogDefault": read_access_log_default,
                 "allowSelfErasure": allow_self_erasure,
                 "selfErasureGraceDays": self_erasure_grace_days,
+                "excludeUntypedFromPersonExport": exclude_untyped_from_person_export,
+                "allowSelfExport": allow_self_export,
+                "selfExportMasksSensitive": self_export_masks_sensitive,
+                "selfExportReadyEmail": self_export_ready_email,
+                "selfExportReadyEmailOptional": self_export_ready_email_optional,
                 "recoveryWindowDays": recovery_window_days,
                 "identityProjectionClaims": identity_projection_claims,
             },
@@ -2275,11 +2335,7 @@ class RawAuthClient:
         raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
 
     def delete_app_context(
-        self,
-        context_id: str,
-        *,
-        confirm: typing.Optional[str] = None,
-        request_options: typing.Optional[RequestOptions] = None,
+        self, context_id: str, *, confirm: str, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[None]:
         """
         Permanently deletes an app context and everything in it — every record, document, folder, schema, role, access profile, and trusted-issuer registration belonging to the context. This is irreversible. If users signed in through an issuer registered in the context, its issuerId is retired. Only the same provider can register it again: the same issuer, jwksUri, audience and subClaim. Each user must then be invited again to regain access. The deletion runs asynchronously: the call returns 202 immediately and the context's data drains in the background. Poll the context's `status` field to observe when the teardown completes (`purging` while draining, then `deleted`). To guard against accidental deletion, you must echo the contextId back in the `confirm` query parameter (`?confirm={contextId}`). The reserved `default` and `vectros-admin` contexts cannot be deleted. This operation requires a root API key (one beginning with `sk_`): no scoped credential, not even one with full wildcard (`*`) scope, can trigger this teardown.
@@ -2288,7 +2344,7 @@ class RawAuthClient:
         ----------
         context_id : str
 
-        confirm : typing.Optional[str]
+        confirm : str
             Confirmation token. Must exactly equal the contextId being deleted; the request is rejected with 400 otherwise. This guards against accidental, irreversible deletion.
 
         request_options : typing.Optional[RequestOptions]
@@ -2634,7 +2690,7 @@ class RawAuthClient:
         self, context_id: str, role_id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[None]:
         """
-        Deletes a role. A role that is still referenced by one or more access profiles cannot be deleted: the request is rejected with 409. Reassign or delete those profiles first, then retry. Requires the `profiles:d` scope.
+        Deletes a role. A role that is still referenced by an access profile, a trigger rule, or an issuer's `selfSignupPolicies` in this app context cannot be deleted: the request is rejected with 409. Reassign or delete those references first, then retry. Requires the `profiles:d` scope.
 
         Parameters
         ----------
@@ -3218,6 +3274,7 @@ class RawAuthClient:
         sub_claim: typing.Optional[str] = OMIT,
         email_claim: typing.Optional[str] = OMIT,
         userinfo_uri: typing.Optional[str] = OMIT,
+        email_verified_check: typing.Optional[IssuerUpdateRequestEmailVerifiedCheck] = OMIT,
         status: typing.Optional[str] = OMIT,
         self_signup_policies: typing.Optional[typing.Sequence[SelfSignupPolicy]] = OMIT,
         captured_claims: typing.Optional[typing.Sequence[str]] = OMIT,
@@ -3226,7 +3283,7 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[IssuerResponse]:
         """
-        Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
+        Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `emailVerifiedCheck`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
 
         Parameters
         ----------
@@ -3249,25 +3306,28 @@ class RawAuthClient:
             Updatable, but NOT a "safe" field in the sense the others on this object are: it names which verified JWT claim becomes a federated user's internal identity key, so changing it re-identifies (or, under self-signup, orphans) every user already bound through this issuer. Refused with 400 once the issuer has ever bound a user; freely updatable before that, and supplying the current value back is always a no-op. Omit to leave unchanged.
 
         email_claim : typing.Optional[str]
-            Safe field — updatable. Omit to leave unchanged.
+            Updatable. Omit to leave unchanged.
 
         userinfo_uri : typing.Optional[str]
-            Safe field — updatable. The IdP's OIDC userinfo endpoint, used as a fallback email-resolution source when `emailClaim` misses on the presented access token. Omit to leave unchanged. See `IssuerRequest.userinfoUri` for the full semantics.
+            Updatable. The IdP's OIDC userinfo endpoint, used as a fallback email-resolution source when `emailClaim` misses on the presented access token. Omit to leave unchanged. See `IssuerRequest.userinfoUri` for the full semantics.
+
+        email_verified_check : typing.Optional[IssuerUpdateRequestEmailVerifiedCheck]
+            Updatable. Omit to leave unchanged. See `IssuerRequest.emailVerifiedCheck` for the full semantics.
 
         status : typing.Optional[str]
-            Safe field — updatable. `active` or `suspended`. Setting `suspended` causes this issuer's tokens to be rejected at exchange time identically to an unregistered issuer — existing bound users are unaffected until they next need a fresh exchange. A registration in `pending_verification` accepts no status change at all (only its own current status echoed back is tolerated) — prove control of the issuer with `POST /v1/auth/issuers/{issuerId}/verify` first — and `pending_verification` itself can never be set. Setting status to active on a domain-restricted registration is refused with 400 in the same cases as `restrictedToDomain`, and when its domain is not VERIFIED for your account. Omit to leave unchanged.
+            Updatable. `active` or `suspended`. Setting `suspended` causes this issuer's tokens to be rejected at exchange time identically to an unregistered issuer — existing bound users are unaffected until they next need a fresh exchange. A registration in `pending_verification` accepts no status change at all (only its own current status echoed back is tolerated) — prove control of the issuer with `POST /v1/auth/issuers/{issuerId}/verify` first — and `pending_verification` itself can never be set. Setting status to active on a domain-restricted registration is refused with 400 in the same cases as `restrictedToDomain`, and when its domain is not VERIFIED for your account. Omit to leave unchanged.
 
         self_signup_policies : typing.Optional[typing.Sequence[SelfSignupPolicy]]
-            Safe field — updatable. Omit to leave unchanged; pass an empty list to disable self-signup entirely. See `IssuerRequest.selfSignupPolicies` for the full semantics — the same elevated-role restriction applies here. The list replaces the stored one as a whole: send every field of each entry you keep, including additional_role_ids.
+            Updatable. Omit to leave unchanged; pass an empty list to disable self-signup entirely. See `IssuerRequest.selfSignupPolicies` for the full semantics — the same elevated-role restriction applies here. The list replaces the stored one as a whole: send every field of each entry you keep, including additional_role_ids.
 
         captured_claims : typing.Optional[typing.Sequence[str]]
-            Safe field — updatable. Omit to leave unchanged; pass an empty list to stop capturing any claim beyond email. See `IssuerRequest.capturedClaims` for the full semantics.
+            Updatable. Omit to leave unchanged; pass an empty list to stop capturing any claim beyond email. See `IssuerRequest.capturedClaims` for the full semantics.
 
         accepted_id_token_client_ids : typing.Optional[typing.Sequence[str]]
-            Safe field — updatable. Omit to leave unchanged; pass an empty list to accept only the registration's `audience`. See `IssuerRequest.acceptedIdTokenClientIds` for the full semantics.
+            Updatable. Omit to leave unchanged; pass an empty list to accept only the registration's `audience`. See `IssuerRequest.acceptedIdTokenClientIds` for the full semantics.
 
         restricted_to_domain : typing.Optional[str]
-            Safe field — updatable. A NEW non-blank value must already be a VERIFIED domain for your account (same requirement as at registration), and is refused with 400 while another account's active registration of the same (issuer, audience) without `restrictedToDomain` was approved, or verified on 0.53.0 or later; an empty string clears this issuer to domain-less (unrestricted), and is refused with 400 unless this registration holds the unrestricted (issuer, audience) pair. A registration holds it if it was registered without a domain and then verified (it keeps it if later scoped to a domain); a registration created scoped to a domain never holds it, and neither does an older registration that predates pair claims. To get an unrestricted issuer in that case, delete the scoped registration, register a new issuer without `restrictedToDomain`, and verify it. An app context holds one issuer registration at a time, of any status, so a replacement in the same context is possible only after the delete succeeds. A registration that any user was created or matched through cannot be deleted (409): register the replacement under a different app context, which does not carry over the old context's users, roles or access profiles. A registration awaiting verification cannot be re-scoped. Omit to leave unchanged. See `IssuerRequest.restrictedToDomain` for the full semantics, including why this field is updatable while issuer/jwksUri/audience/contextId are not.
+            Updatable. A NEW non-blank value must already be a VERIFIED domain for your account (same requirement as at registration), and is refused with 400 while another account's active registration of the same (issuer, audience) without `restrictedToDomain` was approved, or verified on 0.53.0 or later; an empty string clears this issuer to domain-less (unrestricted), and is refused with 400 unless this registration holds the unrestricted (issuer, audience) pair. A registration holds it if it was registered without a domain and then verified (it keeps it if later scoped to a domain); a registration created scoped to a domain never holds it, and neither does a registration made before Vectros recorded which one holds a pair. To get an unrestricted issuer in that case, delete the scoped registration, register a new issuer without `restrictedToDomain`, and verify it. An app context holds one issuer registration at a time, of any status, so a replacement in the same context is possible only after the delete succeeds. A registration that any user was created or matched through cannot be deleted (409): register the replacement under a different app context, which does not carry over the old context's users, roles or access profiles. A registration awaiting verification cannot be re-scoped. Omit to leave unchanged. See `IssuerRequest.restrictedToDomain` for the full semantics, including why this field is updatable while issuer/jwksUri/audience/contextId are not.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -3288,6 +3348,7 @@ class RawAuthClient:
                 "subClaim": sub_claim,
                 "emailClaim": email_claim,
                 "userinfoUri": userinfo_uri,
+                "emailVerifiedCheck": email_verified_check,
                 "status": status,
                 "selfSignupPolicies": convert_and_respect_annotation_metadata(
                     object_=self_signup_policies, annotation=typing.Sequence[SelfSignupPolicy], direction="write"
@@ -3597,6 +3658,7 @@ class RawAuthClient:
         sub_claim: typing.Optional[str] = OMIT,
         email_claim: typing.Optional[str] = OMIT,
         userinfo_uri: typing.Optional[str] = OMIT,
+        email_verified_check: typing.Optional[IssuerRequestEmailVerifiedCheck] = OMIT,
         self_signup_policies: typing.Optional[typing.Sequence[SelfSignupPolicy]] = OMIT,
         captured_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         accepted_id_token_client_ids: typing.Optional[typing.Sequence[str]] = OMIT,
@@ -3604,7 +3666,7 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[IssuerResponse]:
         """
-        Registers a trusted third-party IdP issuer that BYO-IdP token exchange (`POST /v1/auth/token/exchange`) may accept a `subject_token` from. Requires a root API key or the CLI bootstrap's provisioning capability — never an ordinary grantable scope. A credential authorized only via the provisioning capability may register only against the app context it is bound to; naming a different one returns 403. A root API key is unaffected and may register against any of its contexts. A registration without `restrictedToDomain` is created `pending_verification` with a one-time challenge (`verificationClaim`, `verificationNonce`, `verificationExpiresAt`) and accepts no token until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify` or, when it cannot be verified with a claim challenge, until an operator approves it (`POST /v1/auth/issuers/{issuerId}/request-approval`); it claims no `(issuer, audience)` pair until then, so registering never reveals whether another tenant holds one. A registration scoped to an already-verified domain with `restrictedToDomain` is `active` at once. Idempotent by `issuerId` within your tenant. If `issuerId` collides with a registration owned by a different app context than the one you're confined to, the request fails with 400 rather than returning that context's configuration. An app context may have at most one active issuer — deregister the existing one first if you need to replace it. One issuer MAY serve several contexts, each via its own registration row with a distinct `audience`. Optionally name `restrictedToDomain` to scope this registration's (issuer, audience) uniqueness to a specific VERIFIED domain rather than the bare pair — see that field's own description. A domain-scoped registration proves control of the DOMAIN, not of the issuer itself: it routes only tokens carrying that domain's `hd` claim.
+        Registers a trusted third-party IdP issuer that BYO-IdP token exchange (`POST /v1/auth/token/exchange`) may accept a `subject_token` from. Requires a root API key or the CLI bootstrap's provisioning capability — never an ordinary grantable scope. A credential authorized only via the provisioning capability may register only against the app context it is bound to; naming a different one returns 403. A root API key is unaffected and may register against any of its contexts. A registration without `restrictedToDomain` is created `pending_verification` with a one-time challenge (`verificationClaim`, `verificationNonce`, `verificationExpiresAt`) and accepts no token until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify` or, when it cannot be verified with a claim challenge, until Vectros approves it (`POST /v1/auth/issuers/{issuerId}/request-approval`); it claims no `(issuer, audience)` pair until then, so registering never reveals whether another tenant holds one. A registration scoped to an already-verified domain with `restrictedToDomain` is `active` at once. Idempotent by `issuerId` within your tenant. If `issuerId` collides with a registration owned by a different app context than the one you're confined to, the request fails with 400 rather than returning that context's configuration. An app context may have one issuer registration at a time, including one still awaiting verification — delete the existing one first if you need to replace it. One issuer MAY serve several contexts, each via its own registration row with a distinct `audience`. Optionally name `restrictedToDomain` to scope this registration's (issuer, audience) uniqueness to a specific VERIFIED domain rather than the bare pair — see that field's own description. A domain-scoped registration proves control of the DOMAIN, not of the issuer itself: it routes only tokens carrying that domain's `hd` claim.
 
         Parameters
         ----------
@@ -3618,7 +3680,7 @@ class RawAuthClient:
             The IdP's remote JWKS endpoint, used to verify presented tokens' signatures. Must use the https:// scheme — an http:// endpoint is refused, since a plaintext fetch lets an on-path attacker substitute the signing keys this platform trusts for the issuer.
 
         audience : str
-            The `aud` claim value this contract requires a presented subject_token to carry. Must be globally unique in combination with `issuer` — use a distinct audience per environment/context sharing one IdP account (most OIDC providers support this as an ordinary per-API/application default).
+            The `aud` claim value a presented `subject_token` must carry. Must be globally unique in combination with `issuer` — use a distinct audience per environment/context sharing one IdP account (most OIDC providers support this as an ordinary per-API/application default).
 
         context_id : str
             Which of your app contexts an exchanged token targets. Must be an existing app context (create it first via `POST /v1/app-contexts`). A credential authorized via the CLI bootstrap's provisioning capability may only name the app context it is itself bound to; naming another one is refused. A root API key may name any of its contexts.
@@ -3632,11 +3694,14 @@ class RawAuthClient:
         userinfo_uri : typing.Optional[str]
             The IdP's OIDC userinfo endpoint. Optional. Presented tokens are access tokens, which under OIDC don't carry `email` unless the IdP was specifically configured to add it — if `emailClaim` misses on the presented token, and `userinfoUri` is configured, Vectros falls back to calling this endpoint (with the presented token as the bearer credential) and reads `emailClaim` from its JSON response instead. Omit to leave the fallback disabled — a token that doesn't carry the configured email claim then fails first login (no fallback is attempted). Must use the https:// scheme — an http:// endpoint is refused, since the request carries your presented token as a bearer credential and a plaintext fetch lets an on-path attacker both harvest it and control the response this platform trusts back.
 
+        email_verified_check : typing.Optional[IssuerRequestEmailVerifiedCheck]
+            How the token exchange treats the IdP's `email_verified` claim where it relies on the email: matching a first sign-in to a pending invitation, and the email stored on a self-signup. `refuse_explicit_false` (the default) refuses an email the IdP marks `email_verified: false` and accepts one with no flag; `require_true` accepts an email only when the IdP marks it `email_verified: true`; `off` does not read the claim. The flag is read from the same place as the email: the presented token, or the userinfo response when the email came from there. It is read only when `emailClaim` is `email`, the claim `email_verified` describes: with any other `emailClaim` there is no flag, so `require_true` refuses every email. Use `require_true` when your IdP lets an account set an email it has not verified.
+
         self_signup_policies : typing.Optional[typing.Sequence[SelfSignupPolicy]]
             Opt-in self-service signup: a list of entries, each a signup_type and a role_id, optionally with additional_role_ids. When a first-time exchange caller presents no invite token but names a signup_type matching one of these (or omits signup_type and exactly one entry exists), a brand-new user is created and bound to that entry's role, with any additional roles composed after it — no invite required. Every entry must, by construction, be something you're willing to grant to ANY caller who can present a token from this issuer: no entry may target a role, or a combination of roles, carrying elevated (provisioning or wildcard) scope — rejected. Omit entirely to leave self-signup disabled (the default).
 
         captured_claims : typing.Optional[typing.Sequence[str]]
-            Opt-in additional identity-claim capture. A list of OIDC claim names — beyond `emailClaim`, which keeps its own dedicated field — to capture from this issuer's tokens on every successful token exchange and store as your tenant's golden IdP-asserted identity copy. Not a fixed set: name whatever claims this IdP actually asserts (standard, e.g. `name`/`phone_number`/`address`, or your IdP's own custom claims). Each claim is read from the verified token first, falling back to `userinfoUri` (if configured) only for names still missing after that. Omit entirely to capture nothing beyond email (the default).
+            Opt-in additional identity-claim capture. A list of OIDC claim names — beyond `emailClaim`, which keeps its own dedicated field — to capture from this issuer's tokens on every successful token exchange and store as your tenant's copy of what the identity provider asserts. Not a fixed set: name whatever claims this IdP actually asserts (standard, e.g. `name`/`phone_number`/`address`, or your IdP's own custom claims). Each claim is read from the verified token first, falling back to `userinfoUri` (if configured) only for names still missing after that. Omit entirely to capture nothing beyond email (the default).
 
         accepted_id_token_client_ids : typing.Optional[typing.Sequence[str]]
             Optional extra `aud` values an ID token from this issuer may carry when an end user presents it to confirm a recent sign-in before deleting their own account (`/v1/me/erasure`). The registration's `audience` is always accepted. List your app's client ids here when your registered `audience` is an API rather than the app (as with Auth0, whose ID tokens carry the application's client id); Amazon Cognito and Firebase need nothing here. Used only for that check, never for the token exchange, so it cannot change who can sign in. List only clients you control: an ID token issued to any listed client counts as the user's sign-in. At most 10 entries.
@@ -3664,6 +3729,7 @@ class RawAuthClient:
                 "subClaim": sub_claim,
                 "emailClaim": email_claim,
                 "userinfoUri": userinfo_uri,
+                "emailVerifiedCheck": email_verified_check,
                 "selfSignupPolicies": convert_and_respect_annotation_metadata(
                     object_=self_signup_policies, annotation=typing.Sequence[SelfSignupPolicy], direction="write"
                 ),
@@ -3755,7 +3821,7 @@ class RawAuthClient:
         self, issuer_id: str, *, note: str, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[IssuerResponse]:
         """
-        Asks a platform operator to approve a `pending_verification` registration that cannot be verified with a claim challenge: its users sign in through an identity provider you have no admin console for (for example Google sign-in for personal accounts), or the issuer publishes no OpenID Connect discovery document. Until the operator approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
+        Asks Vectros to approve a `pending_verification` registration that cannot be verified with a claim challenge: you cannot add a claim at the identity provider, or the issuer publishes no OpenID Connect discovery document. An issuer that many organizations share, for example that of Google (`https://accounts.google.com`), GitHub Actions, gitlab.com or personal Microsoft accounts, is not approved: register it with `restrictedToDomain`, or register an identity provider of your own. Until Vectros approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
 
         Parameters
         ----------
@@ -3885,7 +3951,7 @@ class RawAuthClient:
         self, issuer_id: str, *, token: str, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[IssuerResponse]:
         """
-        Proves you administer the IdP application a `pending_verification` registration names, activating it. A registration created without `restrictedToDomain` accepts no tokens until this succeeds. Configure your IdP, with an admin-controlled rule (an Auth0 Action, an Okta inline hook, an Entra claims-mapping policy, a Keycloak protocol mapper), to add the registration's `verificationClaim` to the tokens it issues, set to its `verificationNonce`; sign in once; and send that token here. The `jwksUri` you registered must be exactly the `jwks_uri` your issuer's OpenID Connect discovery document (`<issuer>/.well-known/openid-configuration`) publishes, and the token must verify against that key set — an issuer that publishes no discovery document cannot be verified this way; ask an operator to approve it instead with `POST /v1/auth/issuers/{issuerId}/request-approval`. The token is checked and discarded; it is never stored. The `(issuer, audience)` pair is claimed at this moment, so a pair another registration already holds is refused with 400. A challenge expires 7 days after registration, or 30 days after a request for operator approval; an expired registration cannot be verified — delete it and register again. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only verify an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId.
+        Proves you administer the IdP application a `pending_verification` registration names, activating it. A registration created without `restrictedToDomain` accepts no tokens until this succeeds. Configure your IdP, with an admin-controlled rule (an Auth0 Action, an Okta inline hook, an Entra claims-mapping policy, a Keycloak protocol mapper), to add the registration's `verificationClaim` to the tokens it issues, set to its `verificationNonce`; sign in once; and send that token here. The `jwksUri` you registered must be exactly the `jwks_uri` your issuer's OpenID Connect discovery document (`<issuer>/.well-known/openid-configuration`) publishes, and the token must verify against that key set — an issuer that publishes no discovery document cannot be verified this way; ask Vectros to approve it instead with `POST /v1/auth/issuers/{issuerId}/request-approval`. The token is checked and discarded; it is never stored. The `(issuer, audience)` pair is claimed at this moment, so a pair another registration already holds is refused with 400. A challenge expires 7 days after registration, or 30 days after a request for approval; an expired registration cannot be verified — delete it and register again. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only verify an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId.
 
         Parameters
         ----------
@@ -4280,7 +4346,7 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[PublicAppKeyResponse]:
         """
-        Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 3,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
+        Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 9,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
 
         Parameters
         ----------
@@ -4291,7 +4357,7 @@ class RawAuthClient:
             The app context the key serves. Defaults to your credential's own context. A credential confined to one context can issue keys only for that context.
 
         key_class : typing.Optional[CreatePublicAppKeyRequestKeyClass]
-            `pub` (the default) for a browser key that ships in web pages, or `pubs` for a server key whose server secret is returned in this response.
+            `pub` (the default) for a browser key that ships in web pages, or `pubs` for a server key whose server secret is returned in the create response.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -4301,6 +4367,9 @@ class RawAuthClient:
         HttpResponse[PublicAppKeyResponse]
             The key was issued.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = self._client_wrapper.httpx_client.request(
             "v1/admin/public-keys",
             method="POST",
@@ -4312,7 +4381,7 @@ class RawAuthClient:
                 "content-type": "application/json",
                 "Idempotency-Key": str(idempotency_key) if idempotency_key is not None else None,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -4543,7 +4612,7 @@ class RawAuthClient:
             The app context to mint the token into. Optional — omit it to inherit your own credential's context (a root API key defaults to `default`). Must reference an app context that already exists in your tenant (create one via `POST /v1/app-contexts`); an unrecognized value returns a uniform `404 not found`. Only meaningful for root API key callers — this endpoint is root-key-only, so there is no confined credential this could let reach a context it doesn't hold.
 
         expires_in_seconds : typing.Optional[int]
-            How long the token remains valid, in seconds. Maximum 3600 (1 hour), which is also the default.
+            How long the token remains valid, in seconds. From 1 to 3600 (1 hour), which is also the default. A value outside that range is refused with 400.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -4670,7 +4739,7 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[CreateInviteResponse]:
         """
-        Invite a new member to one of your app contexts by email, OR grant an existing member access to an additional app context by inviting their same email again. Idempotent on the combination of context and email: re-inviting the same email into the SAME context rotates the token and resends the invitation rather than creating a duplicate — this requires the `users:r` and `users:u` scopes in addition to `users:c`, because resending rotates a credential on an existing invitation and invalidates any link already sent. Without them the collision returns 409 instead, with no invitation details and no change to the outstanding invitation. Inviting the SAME email into a DIFFERENT app context in this tenant, where that email already resolves to an existing member: if that member is active AND already has (or, once accepted, will have) a credential that works for the new context's own identity provider, this immediately grants them access to the new context (no email is sent — there is nothing to accept, `emailSent` is false) — this additionally requires the `users:r` scope (no `users:u`, since nothing is mutated), because the response names the existing member's userId, a fact about them your credential could not otherwise learn through this endpoint. If that active member's ONLY existing credential is for a DIFFERENT identity provider than the one the new context uses, a normal, independent invitation is created instead (its own new member id, a real token/accept link) — attaching them silently would leave no way for them to ever actually sign in to that context. If the existing member's original invitation is still pending, this attaches the new context's access to that same outstanding invitation and rotates its token (`users:r`+`users:u`, same as an ordinary resend — both the disclosure and the credential rotation apply here). A SUSPENDED member's email does not get new-context access this way — reactivate them explicitly first. Returns HTTP 201 in every one of those cases. Returns 409 if that email already belongs to an active or suspended member of THIS specific app context, already has a PENDING invitation for THIS specific app context, or resolves to an existing member elsewhere in the tenant and your token lacks the additional scope the grant/attach requires (`users:r`, or `users:r`+`users:u` for the still-pending case). An email that already has an identity in your OTHER tenant (test vs. live) is not a collision either — it creates an additional, independent membership in this tenant for that same identity. When `sendEmail` is false, the response includes the raw token and a ready-to-use accept link so you can deliver the invitation through your own email provider. Requires the `users:c` scope — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context, as an equally sufficient alternative to every `users:c`/`users:r`/`users:u` requirement in this description.
+        Invite a new member to one of your app contexts by email, OR grant an existing member access to an additional app context by inviting their same email again. Idempotent on the combination of context and email: re-inviting the same email into the SAME context rotates the token and resends the invitation rather than creating a duplicate — this requires the `users:r` and `users:u` scopes in addition to `users:c`, because resending rotates a credential on an existing invitation and invalidates any link already sent. Without them the collision returns 409 instead, with no invitation details and no change to the outstanding invitation. Inviting the SAME email into a DIFFERENT app context in this tenant, where that email already resolves to an existing member: if that member is active AND already has (or, once accepted, will have) a credential that works for the new context's own identity provider, this immediately grants them access to the new context (no email is sent — there is nothing to accept, `emailSent` is false) — this additionally requires the `users:r` scope (no `users:u`, since nothing is mutated), because the response names the existing member's userId, a fact about them your credential could not otherwise learn through this endpoint. If that active member's ONLY existing credential is for a DIFFERENT identity provider than the one the new context uses, a normal, independent invitation is created instead (its own new member id, a real token/accept link) — attaching them silently would leave no way for them to ever actually sign in to that context. If the existing member's original invitation is still pending, this attaches the new context's access to that same outstanding invitation and rotates its token (`users:r`+`users:u`, same as an ordinary resend — both the disclosure and the credential rotation apply here). A SUSPENDED member's email does not get new-context access this way — reactivate them explicitly first. Returns HTTP 201 in every one of those cases. Returns 409 if that email already belongs to an active or suspended member of THIS specific app context, already has a PENDING invitation for THIS specific app context, or resolves to an existing member elsewhere in the tenant and your token lacks the additional scope the grant/attach requires (`users:r`, or `users:r`+`users:u` for the still-pending case). An email that already has an identity in your OTHER tenant (test vs. live) is not a collision either — it creates an additional, independent membership in this tenant for that same identity. When `sendEmail` is false, the response includes the raw token and a ready-to-use accept link so you can deliver the invitation through your own email provider. Requires the `users:c` scope — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context, as an equally sufficient alternative to every `users:c`/`users:r`/`users:u` requirement in this description. Invitation emails are limited per environment and UTC day on the Free, Starter and Pro plans. Past that number, a request that would send an email is refused with 429 (`INVITE_EMAIL_DAILY_LIMIT`) and nothing is created or changed. Requests with `sendEmail` false are not limited.
 
         Parameters
         ----------
@@ -4708,6 +4777,9 @@ class RawAuthClient:
         HttpResponse[CreateInviteResponse]
             Invitation created; an existing pending invitation resent with a fresh token (same context); an existing pending invitation's scope extended to a new context (fresh token, same as a resend); an existing ACTIVE member granted immediate access to a new context (no token, no email — `emailSent` is false, `inviteExpiresAt`/`inviteToken`/`acceptLink` are absent); or, when an existing ACTIVE member's only credential doesn't work for the new context's identity provider, a normal independent invitation (its own new `userId`, a real token/accept link when `sendEmail` is false).
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = self._client_wrapper.httpx_client.request(
             "v1/users/invite",
             method="POST",
@@ -4724,7 +4796,7 @@ class RawAuthClient:
                 "ttlSeconds": ttl_seconds,
                 "sendEmail": send_email,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -4838,7 +4910,7 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[CreateInviteResponse]:
         """
-        Resend an outstanding invitation, identified by its email and app context. Rotates the invitation token and extends its expiry, then (when `sendEmail` is true) re-delivers the email. Rotating the token invalidates any previously issued link for this invitation, so only the newest link works. The invitee's pending permissions are left unchanged. Because this rotates a credential on an existing invitation, it requires the `users:c`, `users:r` and `users:u` scopes — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context.
+        Resend an outstanding invitation, identified by its email and app context. Rotates the invitation token and extends its expiry, then (when `sendEmail` is true) re-delivers the email. Rotating the token invalidates any previously issued link for this invitation, so only the newest link works. The invitee's pending permissions are left unchanged: the request body requires `accessProfile`, but its value is ignored here. Because this rotates a credential on an existing invitation, it requires the `users:c`, `users:r` and `users:u` scopes — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context. Invitation emails are limited per environment and UTC day on the Free, Starter and Pro plans. Past that number, a request that would send an email is refused with 429 (`INVITE_EMAIL_DAILY_LIMIT`) and nothing is created or changed. Requests with `sendEmail` false are not limited.
 
         Parameters
         ----------
@@ -4876,6 +4948,9 @@ class RawAuthClient:
         HttpResponse[CreateInviteResponse]
             Invitation resent with a fresh token and extended expiry.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = self._client_wrapper.httpx_client.request(
             "v1/users/invite/resend",
             method="POST",
@@ -4892,7 +4967,7 @@ class RawAuthClient:
                 "ttlSeconds": ttl_seconds,
                 "sendEmail": send_email,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -4995,15 +5070,15 @@ class RawAuthClient:
         self, *, request: typing.Dict[str, typing.Any], request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[TokenAssumeResponse]:
         """
-        Re-mints the presented `st_*` scoped token with one or more `identity.<namespace>` values changed — for a caller whose ROLE explicitly grants assuming those values (an invited hr-admin, a multi-org case-handler) and needs to change which value new writes place records under. The request body names one or more namespaces in canonical `scope:<namespace>` form, e.g. `{"scope:org": "orgB"}` — each value must be a plain literal, never a `${{ ... }}` placeholder. When you name MORE THAN ONE namespace, a single one of your roles must grant all of them together: the combination is never assembled from two different roles, because no role author would have vouched for it. `st_*`-only — a root API key or `ssk_*` scoped API key gets 403; neither needs this (root already has full authority, and an `ssk_*`'s identity shape is not what this resolves against).
+        Re-mints the presented `st_*` scoped token with one or more `identity.<namespace>` values changed — for a caller whose role or access profile explicitly grants assuming those values (an invited hr-admin, a multi-org case-handler) and needs to change which value new writes place records under. The request body names one or more namespaces in canonical `scope:<namespace>` form, e.g. `{"scope:org": "orgB"}` — each value must be a plain literal, never a `${{ ... }}` placeholder. When you name MORE THAN ONE namespace, a single one of your roles must grant all of them together: the combination is never assembled from two different roles. An access profile with inline `scopes` counts here as one role, with its own `assumable`. `st_*`-only — a root API key or `ssk_*` scoped API key gets 403.
 
         **Only an original token may assume.** A token produced BY this endpoint cannot assume again (403) — every assume starts from the token you exchanged for, so the identity you end up with is always one a single role explicitly granted rather than a combination reached by chaining calls. Keep your original token if you need to switch more than once, or exchange for a new one.
 
         **Entitlement is checked LIVE, against your roles as they are right now** — not against a copy frozen into your token when it was minted. The requested value must be explicitly granted by a role's `assumable` field for that namespace: a POINT check against the one value requested, and a deliberately separate, explicitly-authored question from what the role's `data_scope` permits reading or writing. Holding broad `data_scope` reach in a namespace does NOT by itself grant assuming any value in it.
 
-        **What is preserved, and what is not.** Every clause of your token that does not reference a requested namespace is preserved verbatim, as are all other claims (`partner_user_id`, `context_id`, mint attribution). Clauses that DO reference a requested namespace are kept only if they come from a role that authorized the new value. A role that does not authorize it loses all of its clauses touching that namespace — including any scoped to the value you already held. Assume into a value one role grants and you keep that role's reach, not the reach of roles that never vouched for it.
+        **What is preserved, and what is not.** Every clause of your token that does not reference a requested namespace is preserved verbatim, as are all other claims (`partner_user_id`, `context_id`, mint attribution). Clauses that DO reference a requested namespace are kept only if they come from a role that authorized the new value. A role that does not authorize it loses all of its clauses touching that namespace — including any scoped to the value you already held. Assume into a value one role grants and you keep that role's reach, not the reach of roles that do not grant it.
 
-        The re-minted token's `exp` is IDENTICAL to the presented token's — this call can never extend a session's life. A fresh, independently-revocable `jti` is stamped on every call, and (except when the presented token predates jti support and has none to chain from) the token also carries a `root_jti` revocation-lineage claim so revoking the token you started from closes every value ever assumed from it. Uses the ordinary Vectros `{"message":...}` error shape, not the OAuth envelope `POST /v1/auth/token/exchange` uses — this endpoint's caller is always Vectros-SDK code already holding a bearer token, never generic OAuth tooling.
+        The re-minted token's `exp` is IDENTICAL to the presented token's — this call can never extend a session's life. An `st_*` token cannot be revoked: it ends at its expiry, and one that names a user is refused with 403 within about two minutes of that user being deleted or suspended. Errors use the ordinary Vectros `{"message":...}` shape, not the OAuth envelope `POST /v1/auth/token/exchange` uses.
 
         Parameters
         ----------
@@ -5136,7 +5211,7 @@ class RawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[TokenExchangeResponse]:
         """
-        RFC 8693 OAuth 2.0 Token Exchange. Trades a JWT issued by a third-party identity provider you've registered (`POST /v1/auth/issuers`) for a Vectros `st_*` scoped bearer token — no Vectros credential required to call this endpoint. The exchanged token's scope is resolved entirely server-side from the matched user's access profile; this endpoint accepts no caller-supplied scope, resource, or audience parameter (RFC 8693 §2.1's `resource`/`audience`/`scope` are not used in v1 — the registered `(issuer, audience)` pair alone pins the target tenant and app context). On a first-time login (no existing Vectros identity for this subject), two opt-in binding paths exist: `invite_token` (a `PENDING` sub-user invitation), and — if the registration declares one or more self-signup policies — `signup_type` (a brand-new user is created and bound to the policy's configured role). If `invite_token` is present at all, it is the ONLY path tried — a failed invite never falls through to self-signup. Neither field is required for a subject with an existing identity. If your issuer is registered against more than one app context (each via its own audience), `context_id` selects which one to target; omit it when your token's `aud` claim matches only one registered context — the common case, unaffected by this field. Uses the OAuth-standard error envelope (`{"error":..., "error_description":...}`, RFC 6749 §5.2), NOT this API's usual `{"message":...}` shape — its client is generic OAuth tooling, not the Vectros SDK. The one exception is the per-IP `429`, which the edge returns before the request reaches this endpoint, in this API's rate-limit shape (`{"errorCode":"RATE_LIMITED",...}`).
+        OAuth 2.0 token exchange, modelled on RFC 8693, with differences: the request body is JSON (an OAuth library that sends a form body does not work with this endpoint and is answered `400`), a `subject_token` that fails verification is answered `401`, and an unknown issuer `404`. Trades a JWT issued by a third-party identity provider you've registered (`POST /v1/auth/issuers`) for a Vectros `st_*` scoped bearer token — no Vectros credential required to call this endpoint. The exchanged token's scope is resolved entirely server-side from the matched user's access profile; this endpoint accepts no caller-supplied scope, resource, or audience parameter (RFC 8693 §2.1's `resource`/`audience`/`scope` are not used: the registered `(issuer, audience)` pair alone pins the target tenant and app context). On a first-time login (no existing Vectros identity for this subject), two opt-in binding paths exist: `invite_token` (a `PENDING` sub-user invitation), and — if the registration declares one or more self-signup policies — `signup_type` (a brand-new user is created and bound to the policy's configured role). If `invite_token` is present at all, it is the ONLY path tried — a failed invite never falls through to self-signup. A first sign-in whose verified email has a pending invitation to this app context is not signed up either: it is refused with 403 until the user signs in with the `invite_token`. Neither field is required for a subject with an existing identity. If your issuer is registered against more than one app context (each via its own audience), `context_id` selects which one to target; omit it when your token's `aud` claim matches only one registered context — the common case. Uses the OAuth-standard error envelope (`{"error":..., "error_description":...}`, RFC 6749 §5.2), NOT this API's usual `{"message":...}` shape. The one exception is the per-IP `429`, which the edge returns before the request reaches this endpoint, in this API's rate-limit shape (`{"errorCode":"RATE_LIMITED",...}`).
 
         Parameters
         ----------
@@ -5153,15 +5228,15 @@ class RawAuthClient:
             Accepted-and-ignored if present (this contract mints exactly one token shape). Optional.
 
         invite_token : typing.Optional[str]
-            The `inv_*` invitation token from a sub-user invite email, when this exchange is a first-time login for a subject with no existing Vectros identity yet. Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit for a subject that already has an active Vectros identity; required to complete first login for one that doesn't. Delivered to the end user out-of-band (the invite-email link flow), never generated by this endpoint.
+            The `inv_*` invitation token from a sub-user invite email, when this exchange is a first-time login for a subject with no existing Vectros identity yet. Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit for a subject that already has an active Vectros identity. Required for the first login of an invited user. Delivered to the end user out-of-band (the invite-email link flow), never generated by this endpoint.
 
         signup_type : typing.Optional[str]
             Selects which self-service signup policy to apply for a first-time login with NO invite token, when the registered issuer declares one or more `selfSignupPolicies` (`POST /v1/auth/issuers`). A plain client-supplied selector, not a value your identity provider needs to assert. Omit when the issuer has exactly one policy entry (the unambiguous default); required to pick among multiple. Ignored entirely if the caller already has an existing Vectros identity, presented an `invite_token`, or the issuer offers no self-signup policies at all.
 
-            `signup_type` never selects a privilege level, only WHICH pre-authored, already-open policy entry to bind to. Every `selfSignupPolicies` entry is, by construction, something you already decided ANY caller who can present a token from this issuer may have — self-service, no invite, is exactly that decision, so there is no privilege differential between entries for a caller to escalate into by naming a different one than your frontend intended. The platform independently enforces that this is actually true (no entry may ever resolve to an elevated role) regardless of what this field's value is. Because "any caller who can present a token from this issuer" is the real trust boundary, self-signup is only as narrow as your issuer's own audience — it is not a substitute for restricting who can obtain a token from your identity provider in the first place.
+            `signup_type` never selects a privilege level, only WHICH pre-authored, already-open policy entry to bind to. Every `selfSignupPolicies` entry is, by construction, something you already decided ANY caller who can present a token from this issuer may have — self-service, no invite, is exactly that decision, so there is no privilege differential between entries for a caller to escalate into by naming a different one than your frontend intended. The platform independently enforces that this is actually true (no entry may ever resolve to an elevated role) regardless of what this field's value is. Because "any caller who can present a token from this issuer" is the real trust boundary, decide who can obtain one before you turn self-signup on. For an issuer that many organizations share, set `restrictedToDomain`.
 
         context_id : typing.Optional[str]
-            Selects which app context to target, for an issuer registered against more than one (each via its own `POST /v1/auth/issuers` row and a distinct `audience`). Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit when your `subject_token`'s `aud` claim matches only one registered context (the common case, and unaffected by this field's addition — behavior is unchanged from before this field existed). When your token's `aud` claims could match MORE than one of your registered contexts, name the one you want; a mismatch (naming a context this issuer is not registered against) is refused identically to an unrecognized issuer — the response does not distinguish the two.
+            Selects which app context to target, for an issuer registered against more than one (each via its own `POST /v1/auth/issuers` row and a distinct `audience`). Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit when your `subject_token`'s `aud` claim matches only one registered context (the common case). When your token's `aud` claims could match MORE than one of your registered contexts, name the one you want; a mismatch (naming a context this issuer is not registered against) is refused identically to an unrecognized issuer — the response does not distinguish the two.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -5376,6 +5451,7 @@ class AsyncRawAuthClient:
         resource_type: typing.Optional[str] = None,
         resource_id: typing.Optional[str] = None,
         revealed_sensitive: typing.Optional[bool] = None,
+        acting_via_kind: typing.Optional[str] = None,
         start_from: typing.Optional[str] = None,
         limit: typing.Optional[int] = None,
         request_options: typing.Optional[RequestOptions] = None,
@@ -5401,7 +5477,7 @@ class AsyncRawAuthClient:
             End of the time window (ISO-8601 UTC, exclusive; defaults to now).
 
         action : typing.Optional[str]
-            Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, or `export`.
+            Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, `export`, or `aggregate`.
 
         caller_key_id : typing.Optional[str]
             Forensic axis — restrict to reads performed by a single credential (the API key / scoped token key id that made the call).
@@ -5414,6 +5490,9 @@ class AsyncRawAuthClient:
 
         revealed_sensitive : typing.Optional[bool]
             If true, return only reads that actually revealed a sensitive value in plaintext.
+
+        acting_via_kind : typing.Optional[str]
+            Return only reads made through this kind of execution: `agent-run`, `script` or `mcp-connector` (a session of one of your hosted MCP connectors). Like the other filters, it can make a page shorter than `limit`; keep paging until `nextCursor` is null.
 
         start_from : typing.Optional[str]
             Opaque cursor from a previous page's `nextCursor`; pass it back to fetch the next page.
@@ -5443,6 +5522,7 @@ class AsyncRawAuthClient:
                 "resourceType": resource_type,
                 "resourceId": resource_id,
                 "revealedSensitive": revealed_sensitive,
+                "actingViaKind": acting_via_kind,
                 "startFrom": start_from,
                 "limit": limit,
             },
@@ -5515,7 +5595,7 @@ class AsyncRawAuthClient:
         self, *, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[ScopedKeyPage]:
         """
-        Lists your scoped API keys (`ssk_*`) in your credential's own environment — a live key lists live keys, a test key lists test keys. Revoked keys are excluded. Requires the `keys:r` scope.
+        Lists your scoped API keys (`ssk_*`) in your credential's own environment — a live key lists live keys, a test key lists test keys. A credential confined to one app context sees only that context's keys. Revoked keys are excluded. Requires the `keys:r` scope.
 
         Parameters
         ----------
@@ -5600,7 +5680,7 @@ class AsyncRawAuthClient:
         Parameters
         ----------
         key_name : str
-            A human-readable name for the key, used to identify and disambiguate multiple keys for the same user. Maximum 100 characters.
+            A human-readable name for the key, used to identify and disambiguate multiple keys for the same user. Maximum 100 characters; it must not have leading or trailing whitespace.
 
         tenant_id : str
             The tenant the key will operate on. Must be your live tenant ID or your test tenant ID; an ID outside your account returns a uniform `404 not found` (no distinction is made between a missing and an out-of-account tenant).
@@ -5622,6 +5702,9 @@ class AsyncRawAuthClient:
         AsyncHttpResponse[ScopedKeyResponse]
             A matching key already exists; its metadata is returned. The raw secret is NOT re-disclosed.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = await self._client_wrapper.httpx_client.request(
             "v1/admin/keys/scoped",
             method="POST",
@@ -5635,7 +5718,7 @@ class AsyncRawAuthClient:
             headers={
                 "content-type": "application/json",
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -5936,10 +6019,10 @@ class AsyncRawAuthClient:
             End of the time window (ISO-8601 UTC; defaults to now).
 
         resource : typing.Optional[str]
-            Filter by resource type. One of `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `issuers`, `rag`, `chat`, `ask`, `erasure-requests`, `export`, `scripts`, `triggers`, `agents`, or `runs`. `clients` and `orgs` are not accepted — `/v1/orgs` and `/v1/clients` were retired onto `/v1/entities/{namespace}` and no log row was ever written under those resource names. `trigger-failures` is also not accepted: `GET /v1/trigger-failures` rows are logged under `triggers`, not a separate resource name.
+            Filter by resource type. One of `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `issuers`, `rag`, `chat`, `ask`, `erasure-requests`, `export`, `scripts`, `triggers`, `agents`, `runs`, or `connectors`. `trigger-failures` is not accepted: `GET /v1/trigger-failures` rows are logged under `triggers`, not a separate resource name.
 
         method : typing.Optional[str]
-            Filter by HTTP method (`GET`, `POST`, `PUT`, or `DELETE`).
+            Filter by HTTP method (`GET`, `POST`, `PUT`, `PATCH`, or `DELETE`).
 
         key_id : typing.Optional[str]
             Filter by API key id to inspect a specific credential's traffic.
@@ -6167,14 +6250,14 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[AccessProfileResponse]:
         """
-        Creates a new access profile under the given app context. This call is idempotent by `principalId`: if a profile with the same `principalId` already exists, the existing profile is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing profile was returned) tells the two apart. To overwrite an existing profile's `scopes`/`roleId`, `identityOverrides`, and `status` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope, and applies the same `identityOverrides` bounds the update endpoint documents — a scoped credential may not repoint or clear an identity value it does not itself hold). The `principalId` must name a principal that already exists: a `usr_` principal must be a live user in your tenant, so create the user before granting it a profile. A `usr_` id that names no such user is rejected, and no profile is created. `key_` principals are not checked this way. You must provide exactly one of `scopes` (an inline list of scopes) or `roleId` (a reference to a role); supplying both, or neither, is rejected. `identityOverrides` is keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered — and may name at most two; any other key (including the account identifier or `userId`) is rejected. If you use a scoped credential, the profile's effective scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
+        Creates a new access profile under the given app context. This call is idempotent by `principalId`: if a profile with the same `principalId` already exists, the existing profile is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing profile was returned) tells the two apart. To overwrite an existing profile's `scopes`/`roleIds`, `identityOverrides`, `assumable`, and `status` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope, and applies the same `identityOverrides` bounds the update endpoint documents — a scoped credential may not repoint or clear an identity value it does not itself hold). The `principalId` must name a principal that already exists: a `usr_` principal must be a live user in your tenant, so create the user before granting it a profile. A `usr_` id that names no such user is rejected, and no profile is created. `key_` principals are not checked this way. You must provide exactly one of `scopes` (an inline list of scopes) or `roleIds` (references to one or more roles); supplying both, or neither, is rejected. `identityOverrides` is keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered — and may name at most two; any other key (including the account identifier or `userId`) is rejected. If you use a scoped credential, the profile's effective scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
 
         Parameters
         ----------
         context_id : str
 
         upsert : typing.Optional[bool]
-            When `true`, if a profile with the same `principalId` already exists its grant source (`scopes` or `roleId`), `identityOverrides`, and `status` are updated to the submitted values instead of being returned unchanged. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
+            When `true`, if a profile with the same `principalId` already exists its grant source (`scopes` or `roleIds`), `identityOverrides`, `assumable`, and `status` are updated to the submitted values instead of being returned unchanged. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
 
         principal_id : typing.Optional[str]
             Principal this profile applies to. Must start with `usr_` (an authenticated user — the suffix is the user id) or `key_` (a scoped API key acting as its own principal — the suffix is the key id). The suffix may contain only letters, digits, underscores, and hyphens. Required when creating (POST); ignored when updating (PUT), where it is taken from the path.
@@ -6194,10 +6277,10 @@ class AsyncRawAuthClient:
             Optional per-context identity overrides, keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered (for example `scope:group`). At most two namespaces may be overridden; any other key is rejected. Each value is 1-128 characters: a letter or digit first, then letters, digits, `_` or `-`. Omitting the field leaves any existing overrides unchanged; sending an empty map clears them, and sending a populated map replaces them wholesale — a namespace absent from the map you send is removed. If you use a scoped credential, two bounds apply and either returns 403: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well — so clearing or repointing another principal's established identity is refused. A root API key (`sk_`) is exempt from both.
 
         assumable : typing.Optional[typing.Dict[str, typing.Any]]
-            The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a `roleId`-referencing profile has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
+            The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a profile that references roles has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
 
         status : typing.Optional[AccessProfileRequestStatus]
-            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
+            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` handed out before you suspended may keep working for up to five minutes, and an `st_*` keeps working until it expires, up to one hour after it was issued. Suspension does not reach sideways: an `ssk_*` that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific scoped API key, revoke it. An `st_*` cannot be revoked; suspending or deleting the user it names stops it within about two minutes. Defaults to `active` when omitted.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -6427,17 +6510,22 @@ class AsyncRawAuthClient:
         read_access_log_default: typing.Optional[bool] = OMIT,
         allow_self_erasure: typing.Optional[bool] = OMIT,
         self_erasure_grace_days: typing.Optional[int] = OMIT,
+        exclude_untyped_from_person_export: typing.Optional[bool] = OMIT,
+        allow_self_export: typing.Optional[bool] = OMIT,
+        self_export_masks_sensitive: typing.Optional[bool] = OMIT,
+        self_export_ready_email: typing.Optional[bool] = OMIT,
+        self_export_ready_email_optional: typing.Optional[bool] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
         identity_projection_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[AppContextResponse]:
         """
-        Creates a new app context. This call is idempotent by `contextId`: if an app context with the same `contextId` already exists, the existing app context is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing context was returned) tells the two apart. Fields applied when the context is created: `name` (required), `description`, `companyName`; `readAccessLogDefault` (the PHI read-access-logging context default); the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap`, which only take effect for an account with the corresponding feature enabled); `identityProjectionClaims` (requires the platform provisioning capability; see its own field description); and `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; they also require the provisioning capability). An omitted (or null) field is left unset (for `readAccessLogDefault`, no context default: read-access logging is then off unless a schema turns it on). When an existing context is returned, none of the submitted fields are applied and a value that differs from the stored one is not an error: the response shows the stored values. (Sending `identityProjectionClaims`, `allowSelfErasure` or `selfErasureGraceDays` without the provisioning capability is refused either way.) To apply the submitted fields to an existing context instead, set `?upsert=true`, which then also requires the `app-contexts:u` scope. The reserved `contextId` value `vectros-admin` cannot be created through this endpoint; it is provisioned automatically for your account. Requires the `app-contexts:c` scope.
+        Creates a new app context. This call is idempotent by `contextId`: if an app context with the same `contextId` already exists, the existing app context is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing context was returned) tells the two apart. Fields applied when the context is created: `name` (required), `description`, `companyName`; `readAccessLogDefault` (the PHI read-access-logging context default); the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap`, which only take effect for an account with the corresponding feature enabled); `identityProjectionClaims` (requires the platform provisioning capability; see its own field description); `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; they also require the provisioning capability); `excludeUntypedFromPersonExport` (person-level exports; the same provisioning requirement); `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, and `selfExportReadyEmailOptional` (exports people run of their own data; the same provisioning requirement); and `recoveryWindowDays` (how long replaced and deleted copies are kept). An omitted (or null) field is left unset (for `readAccessLogDefault`, no context default: read-access logging is then off unless a schema turns it on). When an existing context is returned, none of the submitted fields are applied and a value that differs from the stored one is not an error: the response shows the stored values. (Sending `identityProjectionClaims` without the provisioning capability is refused either way.) To apply the submitted fields to an existing context instead, set `?upsert=true`, which then also requires the `app-contexts:u` scope. The reserved `contextId` value `vectros-admin` cannot be created through this endpoint; it is provisioned automatically for your account. Requires the `app-contexts:c` scope.
 
         Parameters
         ----------
         upsert : typing.Optional[bool]
-            When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, and `selfErasureGraceDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`, and a credential confined to one app context may apply it only to that context.
+            When `true`, if an app context with the same `contextId` already exists, each submitted field (`name`, `description`, `companyName`, `readAccessLogDefault`, `meteringAxis`, `principalBurstLimit`, `principalUsageCap`, `identityProjectionClaims`, `allowSelfErasure`, `selfErasureGraceDays`, `excludeUntypedFromPersonExport`, `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, `selfExportReadyEmailOptional`, and `recoveryWindowDays`) is applied to it instead of the context being returned unchanged; an omitted (or null) field keeps its existing value. When no such context exists the context is created as without this parameter. Defaults to `false`. When the context already exists, requires the `app-contexts:u` scope in addition to `app-contexts:c`, and a credential confined to one app context may apply it only to that context.
 
         context_id : typing.Optional[str]
             Your identifier for the app context. Must be 3-31 characters, start with a lowercase letter, and contain only lowercase letters, digits, and hyphens (for example `myapp`, `taskflow`, or `engineering-team`). Required when creating a context. Ignored when updating, since the URL path supplies the contextId on update.
@@ -6469,11 +6557,26 @@ class AsyncRawAuthClient:
         self_erasure_grace_days : typing.Optional[int]
             How many days a self-requested account deletion waits before it runs, so the user can cancel it: 0 to 30, default 7 when unset. 0 starts the deletion at once. Applied like `allowSelfErasure`.
 
+        exclude_untyped_from_person_export : typing.Optional[bool]
+            When true, this context's untyped documents and its folders are left out of person-level exports (a typed document follows its schema's `excludeFromPersonExport`). A subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.
+
+        allow_self_export : typing.Optional[bool]
+            Whether the signed-in end users of this context's app can export their own data (`POST /v1/me/export`). Off by default. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.
+
+        self_export_masks_sensitive : typing.Optional[bool]
+            When true, an end user's own export (`POST /v1/me/export`) masks their sensitive fields. Off by default: the export shows the person their own data in full. Applied like `allowSelfExport`.
+
+        self_export_ready_email : typing.Optional[bool]
+            Whether Vectros emails an end user when their own export (`POST /v1/me/export`) is ready. On by default. Set it to false if your app tells its users itself: no export from this app is then emailed, and a request cannot turn the email back on. Set like `allowSelfExport`.
+
+        self_export_ready_email_optional : typing.Optional[bool]
+            Whether a request to `POST /v1/me/export` may turn off the ready email for that one export (`readyEmail: false`). Off by default: such a request still starts the export, and the email is sent. Set like `allowSelfExport`.
+
         recovery_window_days : typing.Optional[int]
             How many days a replaced or deleted copy of this app context's stored objects is kept for recovery: record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). A schema's own setting overrides it; unset, the context inherits the account's setting, then 35 days. Fixed when each object is written: changing it never affects objects already stored. Applied on create, update and `?upsert=true`. On update, leaving it out and sending `null` both keep the current value, as for the context's other optional settings: the context's own value is removed in the developer portal, or set to the account's value (which then stays fixed if the account's value changes). Lengthening it needs only `app-contexts:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`.
 
         identity_projection_claims : typing.Optional[typing.Sequence[str]]
-            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
+            Declares which identity claim names asserted by your identity provider (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting identity data from the provider. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -6500,6 +6603,11 @@ class AsyncRawAuthClient:
                 "readAccessLogDefault": read_access_log_default,
                 "allowSelfErasure": allow_self_erasure,
                 "selfErasureGraceDays": self_erasure_grace_days,
+                "excludeUntypedFromPersonExport": exclude_untyped_from_person_export,
+                "allowSelfExport": allow_self_export,
+                "selfExportMasksSensitive": self_export_masks_sensitive,
+                "selfExportReadyEmail": self_export_ready_email,
+                "selfExportReadyEmailOptional": self_export_ready_email_optional,
                 "recoveryWindowDays": recovery_window_days,
                 "identityProjectionClaims": identity_projection_claims,
             },
@@ -6720,14 +6828,14 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[RoleResponse]:
         """
-        Creates a new role under the given app context. This call is idempotent by `roleId`: if a role with the same `roleId` already exists, the existing role is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing role was returned) tells the two apart. To overwrite an existing role's `name`/`description`/`scopes` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope). If you use a scoped credential, the role's scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
+        Creates a new role under the given app context. This call is idempotent by `roleId`: if a role with the same `roleId` already exists, the existing role is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing role was returned) tells the two apart. To overwrite an existing role's `name`/`description`/`scopes`/`assumable` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope). If you use a scoped credential, the role's scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
 
         Parameters
         ----------
         context_id : str
 
         upsert : typing.Optional[bool]
-            When `true`, if a role with the same `roleId` already exists its `name`, `description`, and `scopes` are updated to the submitted values instead of being returned unchanged. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
+            When `true`, if a role with the same `roleId` already exists its `name`, `description`, `scopes`, and `assumable` are updated to the submitted values instead of being returned unchanged; an omitted field keeps its existing value. Defaults to `false`. Requires the `profiles:u` scope in addition to `profiles:c`.
 
         role_id : typing.Optional[str]
             Your own identifier for the role. Must be 3 to 31 characters, starting with a lowercase letter and containing only lowercase letters, digits, and dashes (the same rules as a context ID). Required when creating a role; ignored when updating, since the role ID is taken from the URL path.
@@ -6972,7 +7080,7 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[AccessProfileResponse]:
         """
-        Updates an access profile. This is a partial update: any field you omit (or send as null) keeps its existing value. A profile must reference either inline `scopes` or a `roleId`, never both — so setting `scopes` clears any `roleId`, and setting `roleId` clears any inline `scopes`. The `contextId` and `principalId` are immutable. Status changes (for example active to suspended) take effect within about five minutes. If you use a scoped credential, the profile's effective scopes may not exceed your own, and its `identityOverrides` are bounded twice: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well. Repointing or clearing another principal's established identity therefore returns 403. A root API key (`sk_`) is exempt. If you set `roleId`, it must reference a role that already exists in this context. Requires the `profiles:u` scope.
+        Updates an access profile. This is a partial update: any field you omit (or send as null) keeps its existing value. A profile must reference either inline `scopes` or `roleIds`, never both — so setting `scopes` clears any `roleIds`, and setting `roleIds` clears any inline `scopes`. The `contextId` and `principalId` are immutable. Status changes (for example active to suspended) take effect within about five minutes for scoped API keys; a scoped token already issued keeps working until it expires. If you use a scoped credential, the profile's effective scopes may not exceed your own, and its `identityOverrides` are bounded twice: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well. Repointing or clearing another principal's established identity therefore returns 403. A root API key (`sk_`) is exempt. If you set `roleIds`, each must name a role that already exists in this context. Requires the `profiles:u` scope.
 
         Parameters
         ----------
@@ -6998,10 +7106,10 @@ class AsyncRawAuthClient:
             Optional per-context identity overrides, keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered (for example `scope:group`). At most two namespaces may be overridden; any other key is rejected. Each value is 1-128 characters: a letter or digit first, then letters, digits, `_` or `-`. Omitting the field leaves any existing overrides unchanged; sending an empty map clears them, and sending a populated map replaces them wholesale — a namespace absent from the map you send is removed. If you use a scoped credential, two bounds apply and either returns 403: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well — so clearing or repointing another principal's established identity is refused. A root API key (`sk_`) is exempt from both.
 
         assumable : typing.Optional[typing.Dict[str, typing.Any]]
-            The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a `roleId`-referencing profile has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
+            The `POST /v1/auth/token/assume` entitlement grant: which values, per `scope:<namespace>`, a holder of THIS profile may assume via `/assume`. Only meaningful (and only accepted) alongside inline `scopes` — a profile that references roles has no clause list of its own to pair a grant with; author the grant on the referenced Role instead, where every profile referencing that role picks it up uniformly. The principal (`userId`) can never be named — it is never assumable. Each value list accepts a plain literal, `${{ under.self.userId }}`, or `${{ member.scope.<namespace>[:level] }}` — never `${{ under.self.scope.<namespace> }}` (it resolves against the caller's CURRENT value for a namespace `/assume` can itself change, so what it admitted would depend on what was last assumed; that form stays valid in `data_scope`, where it's re-derived per write), a bare `${{ self.<dim> }}`, or `${{ any }}`, all rejected at authoring time. Omitting the field grants no assumption of anything, the safe default.
 
         status : typing.Optional[AccessProfileRequestStatus]
-            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` or `st_*` handed out before you suspended may keep working for up to five minutes while the access-profile cache expires, and an `st_*` keeps its own one-hour lifetime regardless. So suspension is immediate containment against new credentials bound to THIS profile, and eventually-consistent (within five minutes) against credentials already issued against it. It does not reach sideways: a credential that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific credential now, revoke that credential. Defaults to `active` when omitted.
+            Profile lifecycle status. `active` permits credential issuance against this profile; `suspended` denies it. **Suspension stops NEW credentials immediately, on both issuance paths**, with a different status code on each: minting a scoped API key at `POST /v1/admin/keys/scoped` returns `409` naming the suspended profile, and exchanging for a scoped token at `POST /v1/auth/token/exchange` returns the same uniform `403 invalid_grant` it returns for every other rejection. Both read this field live on the request. **Credentials ALREADY issued are a separate matter:** an `ssk_*` handed out before you suspended may keep working for up to five minutes, and an `st_*` keeps working until it expires, up to one hour after it was issued. Suspension does not reach sideways: an `ssk_*` that resolves through this profile may, for the same five minutes, still act within its cached scope — including minting against a different, still-active principal it was already entitled to. To stop a specific scoped API key, revoke it. An `st_*` cannot be revoked; suspending or deleting the user it names stops it within about two minutes. Defaults to `active` when omitted.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -7330,12 +7438,17 @@ class AsyncRawAuthClient:
         read_access_log_default: typing.Optional[bool] = OMIT,
         allow_self_erasure: typing.Optional[bool] = OMIT,
         self_erasure_grace_days: typing.Optional[int] = OMIT,
+        exclude_untyped_from_person_export: typing.Optional[bool] = OMIT,
+        allow_self_export: typing.Optional[bool] = OMIT,
+        self_export_masks_sensitive: typing.Optional[bool] = OMIT,
+        self_export_ready_email: typing.Optional[bool] = OMIT,
+        self_export_ready_email_optional: typing.Optional[bool] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
         identity_projection_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[AppContextResponse]:
         """
-        Updates an app context. This is a partial update: any field you omit (or send as null) keeps its existing value. The `contextId` is immutable and is taken from the URL path, so any `contextId` in the request body is ignored. Patchable fields: `name`, `description`, `companyName`; the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap` — only takes effect for an account with the corresponding feature enabled); `readAccessLogDefault` (the PHI read-access-logging context default); `identityProjectionClaims` (requires the platform provisioning capability on top of the ordinary scope below — see its own field description); and `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; the same provisioning requirement). Requires the `app-contexts:u` scope.
+        Updates an app context. This is a partial update: any field you omit (or send as null) keeps its existing value. The `contextId` is immutable and is taken from the URL path, so any `contextId` in the request body is ignored. Patchable fields: `name`, `description`, `companyName`; the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap` — only takes effect for an account with the corresponding feature enabled); `readAccessLogDefault` (the PHI read-access-logging context default); `identityProjectionClaims` (requires the platform provisioning capability on top of the ordinary scope below — see its own field description); `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; the same provisioning requirement); `excludeUntypedFromPersonExport` (person-level exports; the same provisioning requirement when the value changes); `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, and `selfExportReadyEmailOptional` (exports people run of their own data; the same provisioning requirement when a value changes); and `recoveryWindowDays` (how long replaced and deleted copies are kept). Requires the `app-contexts:u` scope.
 
         Parameters
         ----------
@@ -7371,11 +7484,26 @@ class AsyncRawAuthClient:
         self_erasure_grace_days : typing.Optional[int]
             How many days a self-requested account deletion waits before it runs, so the user can cancel it: 0 to 30, default 7 when unset. 0 starts the deletion at once. Applied like `allowSelfErasure`.
 
+        exclude_untyped_from_person_export : typing.Optional[bool]
+            When true, this context's untyped documents and its folders are left out of person-level exports (a typed document follows its schema's `excludeFromPersonExport`). A subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.
+
+        allow_self_export : typing.Optional[bool]
+            Whether the signed-in end users of this context's app can export their own data (`POST /v1/me/export`). Off by default. Applied when the context is created, and on update and `?upsert=true` (a create that finds the context already exists changes nothing); omit it to keep the current value. Changing it needs a root API key or the provisioning capability; sending the current value back is accepted from any caller allowed to update the context.
+
+        self_export_masks_sensitive : typing.Optional[bool]
+            When true, an end user's own export (`POST /v1/me/export`) masks their sensitive fields. Off by default: the export shows the person their own data in full. Applied like `allowSelfExport`.
+
+        self_export_ready_email : typing.Optional[bool]
+            Whether Vectros emails an end user when their own export (`POST /v1/me/export`) is ready. On by default. Set it to false if your app tells its users itself: no export from this app is then emailed, and a request cannot turn the email back on. Set like `allowSelfExport`.
+
+        self_export_ready_email_optional : typing.Optional[bool]
+            Whether a request to `POST /v1/me/export` may turn off the ready email for that one export (`readyEmail: false`). Off by default: such a request still starts the export, and the email is sent. Set like `allowSelfExport`.
+
         recovery_window_days : typing.Optional[int]
             How many days a replaced or deleted copy of this app context's stored objects is kept for recovery: record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). A schema's own setting overrides it; unset, the context inherits the account's setting, then 35 days. Fixed when each object is written: changing it never affects objects already stored. Applied on create, update and `?upsert=true`. On update, leaving it out and sending `null` both keep the current value, as for the context's other optional settings: the context's own value is removed in the developer portal, or set to the account's value (which then stays fixed if the account's value changes). Lengthening it needs only `app-contexts:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`.
 
         identity_projection_claims : typing.Optional[typing.Sequence[str]]
-            Declares which golden IdP-asserted identity claim names (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting IdP-golden identity data. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
+            Declares which identity claim names asserted by your identity provider (from your issuer's `capturedClaims`) get projected, read-only, onto access profiles in this context. Each time a member signs in to this app context through its identity provider, their profile here is brought in line with this list and with the claims the provider asserts at that sign-in: a changed value is updated, a newly declared name is added, and a name you stop declaring, or the provider stops asserting, is removed. A profile changes at its member's next sign-in to this app context, not before; a profile whose member never signs in here keeps the values it was given, and an invited member has none until they accept and sign in. When creating, omit it to declare none. When the context already exists, it is applied only with `?upsert=true` (otherwise the existing context is returned unchanged); when updating, or with `?upsert=true`, omit it to keep the current declaration. Send an empty list to project nothing: each profile's projection is removed at its member's next sign-in here. **Requires the platform provisioning capability** (the same authority your bootstrap credential already uses to declare namespaces and register trusted issuers) — an ordinary `app-contexts:u` credential may rename its own context but may not opt it into projecting identity data from the provider. Sending this field without that capability is refused even when the context already exists and nothing would be applied.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -7399,6 +7527,11 @@ class AsyncRawAuthClient:
                 "readAccessLogDefault": read_access_log_default,
                 "allowSelfErasure": allow_self_erasure,
                 "selfErasureGraceDays": self_erasure_grace_days,
+                "excludeUntypedFromPersonExport": exclude_untyped_from_person_export,
+                "allowSelfExport": allow_self_export,
+                "selfExportMasksSensitive": self_export_masks_sensitive,
+                "selfExportReadyEmail": self_export_ready_email,
+                "selfExportReadyEmailOptional": self_export_ready_email_optional,
                 "recoveryWindowDays": recovery_window_days,
                 "identityProjectionClaims": identity_projection_claims,
             },
@@ -7505,11 +7638,7 @@ class AsyncRawAuthClient:
         raise ApiError(status_code=_response.status_code, headers=dict(_response.headers), body=_response_json)
 
     async def delete_app_context(
-        self,
-        context_id: str,
-        *,
-        confirm: typing.Optional[str] = None,
-        request_options: typing.Optional[RequestOptions] = None,
+        self, context_id: str, *, confirm: str, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[None]:
         """
         Permanently deletes an app context and everything in it — every record, document, folder, schema, role, access profile, and trusted-issuer registration belonging to the context. This is irreversible. If users signed in through an issuer registered in the context, its issuerId is retired. Only the same provider can register it again: the same issuer, jwksUri, audience and subClaim. Each user must then be invited again to regain access. The deletion runs asynchronously: the call returns 202 immediately and the context's data drains in the background. Poll the context's `status` field to observe when the teardown completes (`purging` while draining, then `deleted`). To guard against accidental deletion, you must echo the contextId back in the `confirm` query parameter (`?confirm={contextId}`). The reserved `default` and `vectros-admin` contexts cannot be deleted. This operation requires a root API key (one beginning with `sk_`): no scoped credential, not even one with full wildcard (`*`) scope, can trigger this teardown.
@@ -7518,7 +7647,7 @@ class AsyncRawAuthClient:
         ----------
         context_id : str
 
-        confirm : typing.Optional[str]
+        confirm : str
             Confirmation token. Must exactly equal the contextId being deleted; the request is rejected with 400 otherwise. This guards against accidental, irreversible deletion.
 
         request_options : typing.Optional[RequestOptions]
@@ -7864,7 +7993,7 @@ class AsyncRawAuthClient:
         self, context_id: str, role_id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[None]:
         """
-        Deletes a role. A role that is still referenced by one or more access profiles cannot be deleted: the request is rejected with 409. Reassign or delete those profiles first, then retry. Requires the `profiles:d` scope.
+        Deletes a role. A role that is still referenced by an access profile, a trigger rule, or an issuer's `selfSignupPolicies` in this app context cannot be deleted: the request is rejected with 409. Reassign or delete those references first, then retry. Requires the `profiles:d` scope.
 
         Parameters
         ----------
@@ -8448,6 +8577,7 @@ class AsyncRawAuthClient:
         sub_claim: typing.Optional[str] = OMIT,
         email_claim: typing.Optional[str] = OMIT,
         userinfo_uri: typing.Optional[str] = OMIT,
+        email_verified_check: typing.Optional[IssuerUpdateRequestEmailVerifiedCheck] = OMIT,
         status: typing.Optional[str] = OMIT,
         self_signup_policies: typing.Optional[typing.Sequence[SelfSignupPolicy]] = OMIT,
         captured_claims: typing.Optional[typing.Sequence[str]] = OMIT,
@@ -8456,7 +8586,7 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[IssuerResponse]:
         """
-        Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
+        Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `emailVerifiedCheck`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
 
         Parameters
         ----------
@@ -8479,25 +8609,28 @@ class AsyncRawAuthClient:
             Updatable, but NOT a "safe" field in the sense the others on this object are: it names which verified JWT claim becomes a federated user's internal identity key, so changing it re-identifies (or, under self-signup, orphans) every user already bound through this issuer. Refused with 400 once the issuer has ever bound a user; freely updatable before that, and supplying the current value back is always a no-op. Omit to leave unchanged.
 
         email_claim : typing.Optional[str]
-            Safe field — updatable. Omit to leave unchanged.
+            Updatable. Omit to leave unchanged.
 
         userinfo_uri : typing.Optional[str]
-            Safe field — updatable. The IdP's OIDC userinfo endpoint, used as a fallback email-resolution source when `emailClaim` misses on the presented access token. Omit to leave unchanged. See `IssuerRequest.userinfoUri` for the full semantics.
+            Updatable. The IdP's OIDC userinfo endpoint, used as a fallback email-resolution source when `emailClaim` misses on the presented access token. Omit to leave unchanged. See `IssuerRequest.userinfoUri` for the full semantics.
+
+        email_verified_check : typing.Optional[IssuerUpdateRequestEmailVerifiedCheck]
+            Updatable. Omit to leave unchanged. See `IssuerRequest.emailVerifiedCheck` for the full semantics.
 
         status : typing.Optional[str]
-            Safe field — updatable. `active` or `suspended`. Setting `suspended` causes this issuer's tokens to be rejected at exchange time identically to an unregistered issuer — existing bound users are unaffected until they next need a fresh exchange. A registration in `pending_verification` accepts no status change at all (only its own current status echoed back is tolerated) — prove control of the issuer with `POST /v1/auth/issuers/{issuerId}/verify` first — and `pending_verification` itself can never be set. Setting status to active on a domain-restricted registration is refused with 400 in the same cases as `restrictedToDomain`, and when its domain is not VERIFIED for your account. Omit to leave unchanged.
+            Updatable. `active` or `suspended`. Setting `suspended` causes this issuer's tokens to be rejected at exchange time identically to an unregistered issuer — existing bound users are unaffected until they next need a fresh exchange. A registration in `pending_verification` accepts no status change at all (only its own current status echoed back is tolerated) — prove control of the issuer with `POST /v1/auth/issuers/{issuerId}/verify` first — and `pending_verification` itself can never be set. Setting status to active on a domain-restricted registration is refused with 400 in the same cases as `restrictedToDomain`, and when its domain is not VERIFIED for your account. Omit to leave unchanged.
 
         self_signup_policies : typing.Optional[typing.Sequence[SelfSignupPolicy]]
-            Safe field — updatable. Omit to leave unchanged; pass an empty list to disable self-signup entirely. See `IssuerRequest.selfSignupPolicies` for the full semantics — the same elevated-role restriction applies here. The list replaces the stored one as a whole: send every field of each entry you keep, including additional_role_ids.
+            Updatable. Omit to leave unchanged; pass an empty list to disable self-signup entirely. See `IssuerRequest.selfSignupPolicies` for the full semantics — the same elevated-role restriction applies here. The list replaces the stored one as a whole: send every field of each entry you keep, including additional_role_ids.
 
         captured_claims : typing.Optional[typing.Sequence[str]]
-            Safe field — updatable. Omit to leave unchanged; pass an empty list to stop capturing any claim beyond email. See `IssuerRequest.capturedClaims` for the full semantics.
+            Updatable. Omit to leave unchanged; pass an empty list to stop capturing any claim beyond email. See `IssuerRequest.capturedClaims` for the full semantics.
 
         accepted_id_token_client_ids : typing.Optional[typing.Sequence[str]]
-            Safe field — updatable. Omit to leave unchanged; pass an empty list to accept only the registration's `audience`. See `IssuerRequest.acceptedIdTokenClientIds` for the full semantics.
+            Updatable. Omit to leave unchanged; pass an empty list to accept only the registration's `audience`. See `IssuerRequest.acceptedIdTokenClientIds` for the full semantics.
 
         restricted_to_domain : typing.Optional[str]
-            Safe field — updatable. A NEW non-blank value must already be a VERIFIED domain for your account (same requirement as at registration), and is refused with 400 while another account's active registration of the same (issuer, audience) without `restrictedToDomain` was approved, or verified on 0.53.0 or later; an empty string clears this issuer to domain-less (unrestricted), and is refused with 400 unless this registration holds the unrestricted (issuer, audience) pair. A registration holds it if it was registered without a domain and then verified (it keeps it if later scoped to a domain); a registration created scoped to a domain never holds it, and neither does an older registration that predates pair claims. To get an unrestricted issuer in that case, delete the scoped registration, register a new issuer without `restrictedToDomain`, and verify it. An app context holds one issuer registration at a time, of any status, so a replacement in the same context is possible only after the delete succeeds. A registration that any user was created or matched through cannot be deleted (409): register the replacement under a different app context, which does not carry over the old context's users, roles or access profiles. A registration awaiting verification cannot be re-scoped. Omit to leave unchanged. See `IssuerRequest.restrictedToDomain` for the full semantics, including why this field is updatable while issuer/jwksUri/audience/contextId are not.
+            Updatable. A NEW non-blank value must already be a VERIFIED domain for your account (same requirement as at registration), and is refused with 400 while another account's active registration of the same (issuer, audience) without `restrictedToDomain` was approved, or verified on 0.53.0 or later; an empty string clears this issuer to domain-less (unrestricted), and is refused with 400 unless this registration holds the unrestricted (issuer, audience) pair. A registration holds it if it was registered without a domain and then verified (it keeps it if later scoped to a domain); a registration created scoped to a domain never holds it, and neither does a registration made before Vectros recorded which one holds a pair. To get an unrestricted issuer in that case, delete the scoped registration, register a new issuer without `restrictedToDomain`, and verify it. An app context holds one issuer registration at a time, of any status, so a replacement in the same context is possible only after the delete succeeds. A registration that any user was created or matched through cannot be deleted (409): register the replacement under a different app context, which does not carry over the old context's users, roles or access profiles. A registration awaiting verification cannot be re-scoped. Omit to leave unchanged. See `IssuerRequest.restrictedToDomain` for the full semantics, including why this field is updatable while issuer/jwksUri/audience/contextId are not.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -8518,6 +8651,7 @@ class AsyncRawAuthClient:
                 "subClaim": sub_claim,
                 "emailClaim": email_claim,
                 "userinfoUri": userinfo_uri,
+                "emailVerifiedCheck": email_verified_check,
                 "status": status,
                 "selfSignupPolicies": convert_and_respect_annotation_metadata(
                     object_=self_signup_policies, annotation=typing.Sequence[SelfSignupPolicy], direction="write"
@@ -8827,6 +8961,7 @@ class AsyncRawAuthClient:
         sub_claim: typing.Optional[str] = OMIT,
         email_claim: typing.Optional[str] = OMIT,
         userinfo_uri: typing.Optional[str] = OMIT,
+        email_verified_check: typing.Optional[IssuerRequestEmailVerifiedCheck] = OMIT,
         self_signup_policies: typing.Optional[typing.Sequence[SelfSignupPolicy]] = OMIT,
         captured_claims: typing.Optional[typing.Sequence[str]] = OMIT,
         accepted_id_token_client_ids: typing.Optional[typing.Sequence[str]] = OMIT,
@@ -8834,7 +8969,7 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[IssuerResponse]:
         """
-        Registers a trusted third-party IdP issuer that BYO-IdP token exchange (`POST /v1/auth/token/exchange`) may accept a `subject_token` from. Requires a root API key or the CLI bootstrap's provisioning capability — never an ordinary grantable scope. A credential authorized only via the provisioning capability may register only against the app context it is bound to; naming a different one returns 403. A root API key is unaffected and may register against any of its contexts. A registration without `restrictedToDomain` is created `pending_verification` with a one-time challenge (`verificationClaim`, `verificationNonce`, `verificationExpiresAt`) and accepts no token until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify` or, when it cannot be verified with a claim challenge, until an operator approves it (`POST /v1/auth/issuers/{issuerId}/request-approval`); it claims no `(issuer, audience)` pair until then, so registering never reveals whether another tenant holds one. A registration scoped to an already-verified domain with `restrictedToDomain` is `active` at once. Idempotent by `issuerId` within your tenant. If `issuerId` collides with a registration owned by a different app context than the one you're confined to, the request fails with 400 rather than returning that context's configuration. An app context may have at most one active issuer — deregister the existing one first if you need to replace it. One issuer MAY serve several contexts, each via its own registration row with a distinct `audience`. Optionally name `restrictedToDomain` to scope this registration's (issuer, audience) uniqueness to a specific VERIFIED domain rather than the bare pair — see that field's own description. A domain-scoped registration proves control of the DOMAIN, not of the issuer itself: it routes only tokens carrying that domain's `hd` claim.
+        Registers a trusted third-party IdP issuer that BYO-IdP token exchange (`POST /v1/auth/token/exchange`) may accept a `subject_token` from. Requires a root API key or the CLI bootstrap's provisioning capability — never an ordinary grantable scope. A credential authorized only via the provisioning capability may register only against the app context it is bound to; naming a different one returns 403. A root API key is unaffected and may register against any of its contexts. A registration without `restrictedToDomain` is created `pending_verification` with a one-time challenge (`verificationClaim`, `verificationNonce`, `verificationExpiresAt`) and accepts no token until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify` or, when it cannot be verified with a claim challenge, until Vectros approves it (`POST /v1/auth/issuers/{issuerId}/request-approval`); it claims no `(issuer, audience)` pair until then, so registering never reveals whether another tenant holds one. A registration scoped to an already-verified domain with `restrictedToDomain` is `active` at once. Idempotent by `issuerId` within your tenant. If `issuerId` collides with a registration owned by a different app context than the one you're confined to, the request fails with 400 rather than returning that context's configuration. An app context may have one issuer registration at a time, including one still awaiting verification — delete the existing one first if you need to replace it. One issuer MAY serve several contexts, each via its own registration row with a distinct `audience`. Optionally name `restrictedToDomain` to scope this registration's (issuer, audience) uniqueness to a specific VERIFIED domain rather than the bare pair — see that field's own description. A domain-scoped registration proves control of the DOMAIN, not of the issuer itself: it routes only tokens carrying that domain's `hd` claim.
 
         Parameters
         ----------
@@ -8848,7 +8983,7 @@ class AsyncRawAuthClient:
             The IdP's remote JWKS endpoint, used to verify presented tokens' signatures. Must use the https:// scheme — an http:// endpoint is refused, since a plaintext fetch lets an on-path attacker substitute the signing keys this platform trusts for the issuer.
 
         audience : str
-            The `aud` claim value this contract requires a presented subject_token to carry. Must be globally unique in combination with `issuer` — use a distinct audience per environment/context sharing one IdP account (most OIDC providers support this as an ordinary per-API/application default).
+            The `aud` claim value a presented `subject_token` must carry. Must be globally unique in combination with `issuer` — use a distinct audience per environment/context sharing one IdP account (most OIDC providers support this as an ordinary per-API/application default).
 
         context_id : str
             Which of your app contexts an exchanged token targets. Must be an existing app context (create it first via `POST /v1/app-contexts`). A credential authorized via the CLI bootstrap's provisioning capability may only name the app context it is itself bound to; naming another one is refused. A root API key may name any of its contexts.
@@ -8862,11 +8997,14 @@ class AsyncRawAuthClient:
         userinfo_uri : typing.Optional[str]
             The IdP's OIDC userinfo endpoint. Optional. Presented tokens are access tokens, which under OIDC don't carry `email` unless the IdP was specifically configured to add it — if `emailClaim` misses on the presented token, and `userinfoUri` is configured, Vectros falls back to calling this endpoint (with the presented token as the bearer credential) and reads `emailClaim` from its JSON response instead. Omit to leave the fallback disabled — a token that doesn't carry the configured email claim then fails first login (no fallback is attempted). Must use the https:// scheme — an http:// endpoint is refused, since the request carries your presented token as a bearer credential and a plaintext fetch lets an on-path attacker both harvest it and control the response this platform trusts back.
 
+        email_verified_check : typing.Optional[IssuerRequestEmailVerifiedCheck]
+            How the token exchange treats the IdP's `email_verified` claim where it relies on the email: matching a first sign-in to a pending invitation, and the email stored on a self-signup. `refuse_explicit_false` (the default) refuses an email the IdP marks `email_verified: false` and accepts one with no flag; `require_true` accepts an email only when the IdP marks it `email_verified: true`; `off` does not read the claim. The flag is read from the same place as the email: the presented token, or the userinfo response when the email came from there. It is read only when `emailClaim` is `email`, the claim `email_verified` describes: with any other `emailClaim` there is no flag, so `require_true` refuses every email. Use `require_true` when your IdP lets an account set an email it has not verified.
+
         self_signup_policies : typing.Optional[typing.Sequence[SelfSignupPolicy]]
             Opt-in self-service signup: a list of entries, each a signup_type and a role_id, optionally with additional_role_ids. When a first-time exchange caller presents no invite token but names a signup_type matching one of these (or omits signup_type and exactly one entry exists), a brand-new user is created and bound to that entry's role, with any additional roles composed after it — no invite required. Every entry must, by construction, be something you're willing to grant to ANY caller who can present a token from this issuer: no entry may target a role, or a combination of roles, carrying elevated (provisioning or wildcard) scope — rejected. Omit entirely to leave self-signup disabled (the default).
 
         captured_claims : typing.Optional[typing.Sequence[str]]
-            Opt-in additional identity-claim capture. A list of OIDC claim names — beyond `emailClaim`, which keeps its own dedicated field — to capture from this issuer's tokens on every successful token exchange and store as your tenant's golden IdP-asserted identity copy. Not a fixed set: name whatever claims this IdP actually asserts (standard, e.g. `name`/`phone_number`/`address`, or your IdP's own custom claims). Each claim is read from the verified token first, falling back to `userinfoUri` (if configured) only for names still missing after that. Omit entirely to capture nothing beyond email (the default).
+            Opt-in additional identity-claim capture. A list of OIDC claim names — beyond `emailClaim`, which keeps its own dedicated field — to capture from this issuer's tokens on every successful token exchange and store as your tenant's copy of what the identity provider asserts. Not a fixed set: name whatever claims this IdP actually asserts (standard, e.g. `name`/`phone_number`/`address`, or your IdP's own custom claims). Each claim is read from the verified token first, falling back to `userinfoUri` (if configured) only for names still missing after that. Omit entirely to capture nothing beyond email (the default).
 
         accepted_id_token_client_ids : typing.Optional[typing.Sequence[str]]
             Optional extra `aud` values an ID token from this issuer may carry when an end user presents it to confirm a recent sign-in before deleting their own account (`/v1/me/erasure`). The registration's `audience` is always accepted. List your app's client ids here when your registered `audience` is an API rather than the app (as with Auth0, whose ID tokens carry the application's client id); Amazon Cognito and Firebase need nothing here. Used only for that check, never for the token exchange, so it cannot change who can sign in. List only clients you control: an ID token issued to any listed client counts as the user's sign-in. At most 10 entries.
@@ -8894,6 +9032,7 @@ class AsyncRawAuthClient:
                 "subClaim": sub_claim,
                 "emailClaim": email_claim,
                 "userinfoUri": userinfo_uri,
+                "emailVerifiedCheck": email_verified_check,
                 "selfSignupPolicies": convert_and_respect_annotation_metadata(
                     object_=self_signup_policies, annotation=typing.Sequence[SelfSignupPolicy], direction="write"
                 ),
@@ -8985,7 +9124,7 @@ class AsyncRawAuthClient:
         self, issuer_id: str, *, note: str, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[IssuerResponse]:
         """
-        Asks a platform operator to approve a `pending_verification` registration that cannot be verified with a claim challenge: its users sign in through an identity provider you have no admin console for (for example Google sign-in for personal accounts), or the issuer publishes no OpenID Connect discovery document. Until the operator approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
+        Asks Vectros to approve a `pending_verification` registration that cannot be verified with a claim challenge: you cannot add a claim at the identity provider, or the issuer publishes no OpenID Connect discovery document. An issuer that many organizations share, for example that of Google (`https://accounts.google.com`), GitHub Actions, gitlab.com or personal Microsoft accounts, is not approved: register it with `restrictedToDomain`, or register an identity provider of your own. Until Vectros approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
 
         Parameters
         ----------
@@ -9115,7 +9254,7 @@ class AsyncRawAuthClient:
         self, issuer_id: str, *, token: str, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[IssuerResponse]:
         """
-        Proves you administer the IdP application a `pending_verification` registration names, activating it. A registration created without `restrictedToDomain` accepts no tokens until this succeeds. Configure your IdP, with an admin-controlled rule (an Auth0 Action, an Okta inline hook, an Entra claims-mapping policy, a Keycloak protocol mapper), to add the registration's `verificationClaim` to the tokens it issues, set to its `verificationNonce`; sign in once; and send that token here. The `jwksUri` you registered must be exactly the `jwks_uri` your issuer's OpenID Connect discovery document (`<issuer>/.well-known/openid-configuration`) publishes, and the token must verify against that key set — an issuer that publishes no discovery document cannot be verified this way; ask an operator to approve it instead with `POST /v1/auth/issuers/{issuerId}/request-approval`. The token is checked and discarded; it is never stored. The `(issuer, audience)` pair is claimed at this moment, so a pair another registration already holds is refused with 400. A challenge expires 7 days after registration, or 30 days after a request for operator approval; an expired registration cannot be verified — delete it and register again. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only verify an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId.
+        Proves you administer the IdP application a `pending_verification` registration names, activating it. A registration created without `restrictedToDomain` accepts no tokens until this succeeds. Configure your IdP, with an admin-controlled rule (an Auth0 Action, an Okta inline hook, an Entra claims-mapping policy, a Keycloak protocol mapper), to add the registration's `verificationClaim` to the tokens it issues, set to its `verificationNonce`; sign in once; and send that token here. The `jwksUri` you registered must be exactly the `jwks_uri` your issuer's OpenID Connect discovery document (`<issuer>/.well-known/openid-configuration`) publishes, and the token must verify against that key set — an issuer that publishes no discovery document cannot be verified this way; ask Vectros to approve it instead with `POST /v1/auth/issuers/{issuerId}/request-approval`. The token is checked and discarded; it is never stored. The `(issuer, audience)` pair is claimed at this moment, so a pair another registration already holds is refused with 400. A challenge expires 7 days after registration, or 30 days after a request for approval; an expired registration cannot be verified — delete it and register again. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only verify an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId.
 
         Parameters
         ----------
@@ -9510,7 +9649,7 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[PublicAppKeyResponse]:
         """
-        Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 3,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
+        Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 9,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
 
         Parameters
         ----------
@@ -9521,7 +9660,7 @@ class AsyncRawAuthClient:
             The app context the key serves. Defaults to your credential's own context. A credential confined to one context can issue keys only for that context.
 
         key_class : typing.Optional[CreatePublicAppKeyRequestKeyClass]
-            `pub` (the default) for a browser key that ships in web pages, or `pubs` for a server key whose server secret is returned in this response.
+            `pub` (the default) for a browser key that ships in web pages, or `pubs` for a server key whose server secret is returned in the create response.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -9531,6 +9670,9 @@ class AsyncRawAuthClient:
         AsyncHttpResponse[PublicAppKeyResponse]
             The key was issued.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = await self._client_wrapper.httpx_client.request(
             "v1/admin/public-keys",
             method="POST",
@@ -9542,7 +9684,7 @@ class AsyncRawAuthClient:
                 "content-type": "application/json",
                 "Idempotency-Key": str(idempotency_key) if idempotency_key is not None else None,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -9773,7 +9915,7 @@ class AsyncRawAuthClient:
             The app context to mint the token into. Optional — omit it to inherit your own credential's context (a root API key defaults to `default`). Must reference an app context that already exists in your tenant (create one via `POST /v1/app-contexts`); an unrecognized value returns a uniform `404 not found`. Only meaningful for root API key callers — this endpoint is root-key-only, so there is no confined credential this could let reach a context it doesn't hold.
 
         expires_in_seconds : typing.Optional[int]
-            How long the token remains valid, in seconds. Maximum 3600 (1 hour), which is also the default.
+            How long the token remains valid, in seconds. From 1 to 3600 (1 hour), which is also the default. A value outside that range is refused with 400.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -9900,7 +10042,7 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[CreateInviteResponse]:
         """
-        Invite a new member to one of your app contexts by email, OR grant an existing member access to an additional app context by inviting their same email again. Idempotent on the combination of context and email: re-inviting the same email into the SAME context rotates the token and resends the invitation rather than creating a duplicate — this requires the `users:r` and `users:u` scopes in addition to `users:c`, because resending rotates a credential on an existing invitation and invalidates any link already sent. Without them the collision returns 409 instead, with no invitation details and no change to the outstanding invitation. Inviting the SAME email into a DIFFERENT app context in this tenant, where that email already resolves to an existing member: if that member is active AND already has (or, once accepted, will have) a credential that works for the new context's own identity provider, this immediately grants them access to the new context (no email is sent — there is nothing to accept, `emailSent` is false) — this additionally requires the `users:r` scope (no `users:u`, since nothing is mutated), because the response names the existing member's userId, a fact about them your credential could not otherwise learn through this endpoint. If that active member's ONLY existing credential is for a DIFFERENT identity provider than the one the new context uses, a normal, independent invitation is created instead (its own new member id, a real token/accept link) — attaching them silently would leave no way for them to ever actually sign in to that context. If the existing member's original invitation is still pending, this attaches the new context's access to that same outstanding invitation and rotates its token (`users:r`+`users:u`, same as an ordinary resend — both the disclosure and the credential rotation apply here). A SUSPENDED member's email does not get new-context access this way — reactivate them explicitly first. Returns HTTP 201 in every one of those cases. Returns 409 if that email already belongs to an active or suspended member of THIS specific app context, already has a PENDING invitation for THIS specific app context, or resolves to an existing member elsewhere in the tenant and your token lacks the additional scope the grant/attach requires (`users:r`, or `users:r`+`users:u` for the still-pending case). An email that already has an identity in your OTHER tenant (test vs. live) is not a collision either — it creates an additional, independent membership in this tenant for that same identity. When `sendEmail` is false, the response includes the raw token and a ready-to-use accept link so you can deliver the invitation through your own email provider. Requires the `users:c` scope — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context, as an equally sufficient alternative to every `users:c`/`users:r`/`users:u` requirement in this description.
+        Invite a new member to one of your app contexts by email, OR grant an existing member access to an additional app context by inviting their same email again. Idempotent on the combination of context and email: re-inviting the same email into the SAME context rotates the token and resends the invitation rather than creating a duplicate — this requires the `users:r` and `users:u` scopes in addition to `users:c`, because resending rotates a credential on an existing invitation and invalidates any link already sent. Without them the collision returns 409 instead, with no invitation details and no change to the outstanding invitation. Inviting the SAME email into a DIFFERENT app context in this tenant, where that email already resolves to an existing member: if that member is active AND already has (or, once accepted, will have) a credential that works for the new context's own identity provider, this immediately grants them access to the new context (no email is sent — there is nothing to accept, `emailSent` is false) — this additionally requires the `users:r` scope (no `users:u`, since nothing is mutated), because the response names the existing member's userId, a fact about them your credential could not otherwise learn through this endpoint. If that active member's ONLY existing credential is for a DIFFERENT identity provider than the one the new context uses, a normal, independent invitation is created instead (its own new member id, a real token/accept link) — attaching them silently would leave no way for them to ever actually sign in to that context. If the existing member's original invitation is still pending, this attaches the new context's access to that same outstanding invitation and rotates its token (`users:r`+`users:u`, same as an ordinary resend — both the disclosure and the credential rotation apply here). A SUSPENDED member's email does not get new-context access this way — reactivate them explicitly first. Returns HTTP 201 in every one of those cases. Returns 409 if that email already belongs to an active or suspended member of THIS specific app context, already has a PENDING invitation for THIS specific app context, or resolves to an existing member elsewhere in the tenant and your token lacks the additional scope the grant/attach requires (`users:r`, or `users:r`+`users:u` for the still-pending case). An email that already has an identity in your OTHER tenant (test vs. live) is not a collision either — it creates an additional, independent membership in this tenant for that same identity. When `sendEmail` is false, the response includes the raw token and a ready-to-use accept link so you can deliver the invitation through your own email provider. Requires the `users:c` scope — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context, as an equally sufficient alternative to every `users:c`/`users:r`/`users:u` requirement in this description. Invitation emails are limited per environment and UTC day on the Free, Starter and Pro plans. Past that number, a request that would send an email is refused with 429 (`INVITE_EMAIL_DAILY_LIMIT`) and nothing is created or changed. Requests with `sendEmail` false are not limited.
 
         Parameters
         ----------
@@ -9938,6 +10080,9 @@ class AsyncRawAuthClient:
         AsyncHttpResponse[CreateInviteResponse]
             Invitation created; an existing pending invitation resent with a fresh token (same context); an existing pending invitation's scope extended to a new context (fresh token, same as a resend); an existing ACTIVE member granted immediate access to a new context (no token, no email — `emailSent` is false, `inviteExpiresAt`/`inviteToken`/`acceptLink` are absent); or, when an existing ACTIVE member's only credential doesn't work for the new context's identity provider, a normal independent invitation (its own new `userId`, a real token/accept link when `sendEmail` is false).
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = await self._client_wrapper.httpx_client.request(
             "v1/users/invite",
             method="POST",
@@ -9954,7 +10099,7 @@ class AsyncRawAuthClient:
                 "ttlSeconds": ttl_seconds,
                 "sendEmail": send_email,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -10068,7 +10213,7 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[CreateInviteResponse]:
         """
-        Resend an outstanding invitation, identified by its email and app context. Rotates the invitation token and extends its expiry, then (when `sendEmail` is true) re-delivers the email. Rotating the token invalidates any previously issued link for this invitation, so only the newest link works. The invitee's pending permissions are left unchanged. Because this rotates a credential on an existing invitation, it requires the `users:c`, `users:r` and `users:u` scopes — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context.
+        Resend an outstanding invitation, identified by its email and app context. Rotates the invitation token and extends its expiry, then (when `sendEmail` is true) re-delivers the email. Rotating the token invalidates any previously issued link for this invitation, so only the newest link works. The invitee's pending permissions are left unchanged: the request body requires `accessProfile`, but its value is ignored here. Because this rotates a credential on an existing invitation, it requires the `users:c`, `users:r` and `users:u` scopes — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context. Invitation emails are limited per environment and UTC day on the Free, Starter and Pro plans. Past that number, a request that would send an email is refused with 429 (`INVITE_EMAIL_DAILY_LIMIT`) and nothing is created or changed. Requests with `sendEmail` false are not limited.
 
         Parameters
         ----------
@@ -10106,6 +10251,9 @@ class AsyncRawAuthClient:
         AsyncHttpResponse[CreateInviteResponse]
             Invitation resent with a fresh token and extended expiry.
         """
+        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (
+            {**request_options, "max_retries": 0} if request_options is not None else {"max_retries": 0}
+        )
         _response = await self._client_wrapper.httpx_client.request(
             "v1/users/invite/resend",
             method="POST",
@@ -10122,7 +10270,7 @@ class AsyncRawAuthClient:
                 "ttlSeconds": ttl_seconds,
                 "sendEmail": send_email,
             },
-            request_options=request_options,
+            request_options=_request_options_with_retries_disabled,
             omit=OMIT,
         )
         try:
@@ -10225,15 +10373,15 @@ class AsyncRawAuthClient:
         self, *, request: typing.Dict[str, typing.Any], request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[TokenAssumeResponse]:
         """
-        Re-mints the presented `st_*` scoped token with one or more `identity.<namespace>` values changed — for a caller whose ROLE explicitly grants assuming those values (an invited hr-admin, a multi-org case-handler) and needs to change which value new writes place records under. The request body names one or more namespaces in canonical `scope:<namespace>` form, e.g. `{"scope:org": "orgB"}` — each value must be a plain literal, never a `${{ ... }}` placeholder. When you name MORE THAN ONE namespace, a single one of your roles must grant all of them together: the combination is never assembled from two different roles, because no role author would have vouched for it. `st_*`-only — a root API key or `ssk_*` scoped API key gets 403; neither needs this (root already has full authority, and an `ssk_*`'s identity shape is not what this resolves against).
+        Re-mints the presented `st_*` scoped token with one or more `identity.<namespace>` values changed — for a caller whose role or access profile explicitly grants assuming those values (an invited hr-admin, a multi-org case-handler) and needs to change which value new writes place records under. The request body names one or more namespaces in canonical `scope:<namespace>` form, e.g. `{"scope:org": "orgB"}` — each value must be a plain literal, never a `${{ ... }}` placeholder. When you name MORE THAN ONE namespace, a single one of your roles must grant all of them together: the combination is never assembled from two different roles. An access profile with inline `scopes` counts here as one role, with its own `assumable`. `st_*`-only — a root API key or `ssk_*` scoped API key gets 403.
 
         **Only an original token may assume.** A token produced BY this endpoint cannot assume again (403) — every assume starts from the token you exchanged for, so the identity you end up with is always one a single role explicitly granted rather than a combination reached by chaining calls. Keep your original token if you need to switch more than once, or exchange for a new one.
 
         **Entitlement is checked LIVE, against your roles as they are right now** — not against a copy frozen into your token when it was minted. The requested value must be explicitly granted by a role's `assumable` field for that namespace: a POINT check against the one value requested, and a deliberately separate, explicitly-authored question from what the role's `data_scope` permits reading or writing. Holding broad `data_scope` reach in a namespace does NOT by itself grant assuming any value in it.
 
-        **What is preserved, and what is not.** Every clause of your token that does not reference a requested namespace is preserved verbatim, as are all other claims (`partner_user_id`, `context_id`, mint attribution). Clauses that DO reference a requested namespace are kept only if they come from a role that authorized the new value. A role that does not authorize it loses all of its clauses touching that namespace — including any scoped to the value you already held. Assume into a value one role grants and you keep that role's reach, not the reach of roles that never vouched for it.
+        **What is preserved, and what is not.** Every clause of your token that does not reference a requested namespace is preserved verbatim, as are all other claims (`partner_user_id`, `context_id`, mint attribution). Clauses that DO reference a requested namespace are kept only if they come from a role that authorized the new value. A role that does not authorize it loses all of its clauses touching that namespace — including any scoped to the value you already held. Assume into a value one role grants and you keep that role's reach, not the reach of roles that do not grant it.
 
-        The re-minted token's `exp` is IDENTICAL to the presented token's — this call can never extend a session's life. A fresh, independently-revocable `jti` is stamped on every call, and (except when the presented token predates jti support and has none to chain from) the token also carries a `root_jti` revocation-lineage claim so revoking the token you started from closes every value ever assumed from it. Uses the ordinary Vectros `{"message":...}` error shape, not the OAuth envelope `POST /v1/auth/token/exchange` uses — this endpoint's caller is always Vectros-SDK code already holding a bearer token, never generic OAuth tooling.
+        The re-minted token's `exp` is IDENTICAL to the presented token's — this call can never extend a session's life. An `st_*` token cannot be revoked: it ends at its expiry, and one that names a user is refused with 403 within about two minutes of that user being deleted or suspended. Errors use the ordinary Vectros `{"message":...}` shape, not the OAuth envelope `POST /v1/auth/token/exchange` uses.
 
         Parameters
         ----------
@@ -10366,7 +10514,7 @@ class AsyncRawAuthClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[TokenExchangeResponse]:
         """
-        RFC 8693 OAuth 2.0 Token Exchange. Trades a JWT issued by a third-party identity provider you've registered (`POST /v1/auth/issuers`) for a Vectros `st_*` scoped bearer token — no Vectros credential required to call this endpoint. The exchanged token's scope is resolved entirely server-side from the matched user's access profile; this endpoint accepts no caller-supplied scope, resource, or audience parameter (RFC 8693 §2.1's `resource`/`audience`/`scope` are not used in v1 — the registered `(issuer, audience)` pair alone pins the target tenant and app context). On a first-time login (no existing Vectros identity for this subject), two opt-in binding paths exist: `invite_token` (a `PENDING` sub-user invitation), and — if the registration declares one or more self-signup policies — `signup_type` (a brand-new user is created and bound to the policy's configured role). If `invite_token` is present at all, it is the ONLY path tried — a failed invite never falls through to self-signup. Neither field is required for a subject with an existing identity. If your issuer is registered against more than one app context (each via its own audience), `context_id` selects which one to target; omit it when your token's `aud` claim matches only one registered context — the common case, unaffected by this field. Uses the OAuth-standard error envelope (`{"error":..., "error_description":...}`, RFC 6749 §5.2), NOT this API's usual `{"message":...}` shape — its client is generic OAuth tooling, not the Vectros SDK. The one exception is the per-IP `429`, which the edge returns before the request reaches this endpoint, in this API's rate-limit shape (`{"errorCode":"RATE_LIMITED",...}`).
+        OAuth 2.0 token exchange, modelled on RFC 8693, with differences: the request body is JSON (an OAuth library that sends a form body does not work with this endpoint and is answered `400`), a `subject_token` that fails verification is answered `401`, and an unknown issuer `404`. Trades a JWT issued by a third-party identity provider you've registered (`POST /v1/auth/issuers`) for a Vectros `st_*` scoped bearer token — no Vectros credential required to call this endpoint. The exchanged token's scope is resolved entirely server-side from the matched user's access profile; this endpoint accepts no caller-supplied scope, resource, or audience parameter (RFC 8693 §2.1's `resource`/`audience`/`scope` are not used: the registered `(issuer, audience)` pair alone pins the target tenant and app context). On a first-time login (no existing Vectros identity for this subject), two opt-in binding paths exist: `invite_token` (a `PENDING` sub-user invitation), and — if the registration declares one or more self-signup policies — `signup_type` (a brand-new user is created and bound to the policy's configured role). If `invite_token` is present at all, it is the ONLY path tried — a failed invite never falls through to self-signup. A first sign-in whose verified email has a pending invitation to this app context is not signed up either: it is refused with 403 until the user signs in with the `invite_token`. Neither field is required for a subject with an existing identity. If your issuer is registered against more than one app context (each via its own audience), `context_id` selects which one to target; omit it when your token's `aud` claim matches only one registered context — the common case. Uses the OAuth-standard error envelope (`{"error":..., "error_description":...}`, RFC 6749 §5.2), NOT this API's usual `{"message":...}` shape. The one exception is the per-IP `429`, which the edge returns before the request reaches this endpoint, in this API's rate-limit shape (`{"errorCode":"RATE_LIMITED",...}`).
 
         Parameters
         ----------
@@ -10383,15 +10531,15 @@ class AsyncRawAuthClient:
             Accepted-and-ignored if present (this contract mints exactly one token shape). Optional.
 
         invite_token : typing.Optional[str]
-            The `inv_*` invitation token from a sub-user invite email, when this exchange is a first-time login for a subject with no existing Vectros identity yet. Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit for a subject that already has an active Vectros identity; required to complete first login for one that doesn't. Delivered to the end user out-of-band (the invite-email link flow), never generated by this endpoint.
+            The `inv_*` invitation token from a sub-user invite email, when this exchange is a first-time login for a subject with no existing Vectros identity yet. Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit for a subject that already has an active Vectros identity. Required for the first login of an invited user. Delivered to the end user out-of-band (the invite-email link flow), never generated by this endpoint.
 
         signup_type : typing.Optional[str]
             Selects which self-service signup policy to apply for a first-time login with NO invite token, when the registered issuer declares one or more `selfSignupPolicies` (`POST /v1/auth/issuers`). A plain client-supplied selector, not a value your identity provider needs to assert. Omit when the issuer has exactly one policy entry (the unambiguous default); required to pick among multiple. Ignored entirely if the caller already has an existing Vectros identity, presented an `invite_token`, or the issuer offers no self-signup policies at all.
 
-            `signup_type` never selects a privilege level, only WHICH pre-authored, already-open policy entry to bind to. Every `selfSignupPolicies` entry is, by construction, something you already decided ANY caller who can present a token from this issuer may have — self-service, no invite, is exactly that decision, so there is no privilege differential between entries for a caller to escalate into by naming a different one than your frontend intended. The platform independently enforces that this is actually true (no entry may ever resolve to an elevated role) regardless of what this field's value is. Because "any caller who can present a token from this issuer" is the real trust boundary, self-signup is only as narrow as your issuer's own audience — it is not a substitute for restricting who can obtain a token from your identity provider in the first place.
+            `signup_type` never selects a privilege level, only WHICH pre-authored, already-open policy entry to bind to. Every `selfSignupPolicies` entry is, by construction, something you already decided ANY caller who can present a token from this issuer may have — self-service, no invite, is exactly that decision, so there is no privilege differential between entries for a caller to escalate into by naming a different one than your frontend intended. The platform independently enforces that this is actually true (no entry may ever resolve to an elevated role) regardless of what this field's value is. Because "any caller who can present a token from this issuer" is the real trust boundary, decide who can obtain one before you turn self-signup on. For an issuer that many organizations share, set `restrictedToDomain`.
 
         context_id : typing.Optional[str]
-            Selects which app context to target, for an issuer registered against more than one (each via its own `POST /v1/auth/issuers` row and a distinct `audience`). Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit when your `subject_token`'s `aud` claim matches only one registered context (the common case, and unaffected by this field's addition — behavior is unchanged from before this field existed). When your token's `aud` claims could match MORE than one of your registered contexts, name the one you want; a mismatch (naming a context this issuer is not registered against) is refused identically to an unrecognized issuer — the response does not distinguish the two.
+            Selects which app context to target, for an issuer registered against more than one (each via its own `POST /v1/auth/issuers` row and a distinct `audience`). Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit when your `subject_token`'s `aud` claim matches only one registered context (the common case). When your token's `aud` claims could match MORE than one of your registered contexts, name the one you want; a mismatch (naming a context this issuer is not registered against) is refused identically to an unrecognized issuer — the response does not distinguish the two.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.

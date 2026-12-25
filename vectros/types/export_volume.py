@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class ExportVolume(UniversalBaseModel):
     """
-    One volume of a completed export: a tar archive holding gzipped NDJSON row files and your uploaded files. Download every volume; `manifest.json` (the `downloadUrl` of the export) lists what each one holds.
+    One volume of a completed export: a tar archive holding gzipped NDJSON row files, your uploaded files and the text of documents created from text. Download every volume; `manifest.json` (the `downloadUrl` of the export) lists what each one holds.
     """
 
     number: typing.Optional[int] = pydantic.Field(default=None)
