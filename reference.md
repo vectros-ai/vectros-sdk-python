@@ -201,7 +201,7 @@ client.auth.get_access_log(
 <dl>
 <dd>
 
-**acting_via_kind:** `typing.Optional[str]` — Return only reads made through this kind of execution: `agent-run`, `script` or `mcp-connector` (a session of one of your hosted MCP connectors). Like the other filters, it can make a page shorter than `limit`; keep paging until `nextCursor` is null.
+**acting_via_kind:** `typing.Optional[str]` — Return only reads made through this kind of execution: `agent-run`, `script`, `mcp-connector` (a session of one of your hosted MCP connectors) or `migration-run` (a migration). Like the other filters, it can make a page shorter than `limit`; keep paging until `nextCursor` is null.
     
 </dd>
 </dl>
@@ -2187,7 +2187,7 @@ client.auth.get_role_versions(
 <dl>
 <dd>
 
-Returns full usage detail for the requested calendar month, broken down by category (search, documents, records, and trigger-script execution time) with per-category credit estimates and a split between your live and test environments. Defaults to the current month when `year` and `month` are omitted. Requires the `billing:r` scope on scoped tokens; API keys always have access. **A token confined to a single app context sees only that context's usage**: totals, the environment split, and the `contexts` breakdown narrow to it, and the environment your context is not bound to is omitted (`null`), not zeroed. Only a token with cross-context reach sees your full account-wide totals. Two exceptions to the narrowing, since they have no per-context breakdown to narrow to: `reads.calls.used`/`reads.dataOut.bytes` (metered per account, not per context) read as `0` for a confined token rather than a narrowed figure — the corresponding overage-credit charge fields narrow correctly; and `credits.limit` stays your whole plan's ceiling, so `credits.remaining` may overstate the account's true remaining room (`credits.admissionLimit`, `credits.includedCredits` and `credits.overage` are not reported to a confined token). The `execution` section narrows correctly for a confined token, like the other per-context charge fields — but note its credits carry sub-credit remainders forward across your whole account for the period, so compare `execution.creditsMilli` against your account-wide figure rather than recomputing it from one context's `billableMillis`.
+Returns full usage detail for the requested calendar month, broken down by category (such as search, documents, records and script execution time) with per-category credit estimates and a split between your live and test environments. Defaults to the current month when `year` and `month` are omitted. Requires the `billing:r` scope on scoped tokens; API keys always have access. **A token confined to a single app context sees only that context's usage**: totals, the environment split, and the `contexts` breakdown narrow to it, and the environment your context is not bound to is omitted (`null`), not zeroed. Only a token with cross-context reach sees your full account-wide totals. Two exceptions to the narrowing, since they have no per-context breakdown to narrow to: `reads.calls.used`/`reads.dataOut.bytes` (metered per account, not per context) read as `0` for a confined token rather than a narrowed figure — the corresponding overage-credit charge fields narrow correctly; and `credits.limit` stays your whole plan's ceiling, so `credits.remaining` may overstate the account's true remaining room (`credits.admissionLimit`, `credits.includedCredits` and `credits.overage` are not reported to a confined token). The `execution` section narrows correctly for a confined token, like the other per-context charge fields — but note its credits carry sub-credit remainders forward across your whole account for the period, so compare `execution.creditsMilli` against your account-wide figure rather than recomputing it from one context's `billableMillis`.
 </dd>
 </dl>
 </dd>
@@ -2347,7 +2347,7 @@ client.auth.get_issuer(
 <dl>
 <dd>
 
-Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `emailVerifiedCheck`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
+Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `emailVerifiedCheck`, `capturedClaims`, `acceptedIdTokenClientIds`, `authorizedParties`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended registration is not used at token exchange, see `IssuerUpdateRequest.status`), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
 </dd>
 </dl>
 </dd>
@@ -2459,7 +2459,7 @@ client.auth.update_issuer(
 <dl>
 <dd>
 
-**status:** `typing.Optional[str]` — Updatable. `active` or `suspended`. Setting `suspended` causes this issuer's tokens to be rejected at exchange time identically to an unregistered issuer — existing bound users are unaffected until they next need a fresh exchange. A registration in `pending_verification` accepts no status change at all (only its own current status echoed back is tolerated) — prove control of the issuer with `POST /v1/auth/issuers/{issuerId}/verify` first — and `pending_verification` itself can never be set. Setting status to active on a domain-restricted registration is refused with 400 in the same cases as `restrictedToDomain`, and when its domain is not VERIFIED for your account. Omit to leave unchanged.
+**status:** `typing.Optional[str]` — Updatable. `active` or `suspended`. A suspended registration is not used at token exchange. A token that matches no other registration is refused with `404`, like one from an unregistered issuer. While a live registration is suspended, a token that also matches a test registration of your account is refused with `403`; a sign-in through a hosted MCP connector of the test environment is not affected. Existing bound users are unaffected until they next need a fresh exchange. A registration in `pending_verification` accepts no status change at all (only its own current status echoed back is tolerated) — prove control of the issuer with `POST /v1/auth/issuers/{issuerId}/verify` first — and `pending_verification` itself can never be set. Setting status to active on a domain-restricted registration is refused with 400 in the same cases as `restrictedToDomain`, and when its domain is not VERIFIED for your account. Omit to leave unchanged.
     
 </dd>
 </dl>
@@ -2484,6 +2484,14 @@ client.auth.update_issuer(
 <dd>
 
 **accepted_id_token_client_ids:** `typing.Optional[typing.List[str]]` — Updatable. Omit to leave unchanged; pass an empty list to accept only the registration's `audience`. See `IssuerRequest.acceptedIdTokenClientIds` for the full semantics.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**authorized_parties:** `typing.Optional[typing.List[str]]` — Updatable. Omit to leave unchanged; pass an empty list to accept any client. See `IssuerRequest.authorizedParties` for the full semantics.
     
 </dd>
 </dl>
@@ -2813,6 +2821,14 @@ client.auth.register_issuer(
 <dl>
 <dd>
 
+**authorized_parties:** `typing.Optional[typing.List[str]]` — Optional. The client ids allowed to request tokens for this registration. When set, a token's `azp` claim must be one of them, or the exchange answers 401. A token without `azp` counts as requested by the registration's own audience, which must then be in the list. If your provider sends no `azp`, this setting cannot tell your apps apart: register a separate audience for each app. List every app that signs users in, including mobile apps and the OAuth client of a hosted connector. Leave empty to accept any. Self-signup with Google needs `restrictedToDomain` or `authorizedParties`. With personal Microsoft accounts it needs `authorizedParties`. GitHub Actions and gitlab.com cannot have self-signup. At most 10 entries.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
 **restricted_to_domain:** `typing.Optional[str]` — Opt-in domain-capture proof of issuer control. When set, this registration's (issuer, audience) uniqueness is scoped to this specific domain rather than the bare pair. It yields to another account's active registration of the same (issuer, audience) that has no `restrictedToDomain` and was approved, or verified on 0.53.0 or later: registering it is refused with 400 while one exists, and it receives sign-ins only while its domain is VERIFIED for your account. REQUIRES a VERIFIED domain for your account, proven in the developer portal by your account owner (POST /developer/domains, then /verify — not reachable with an API key; the owner verifies the domain once, then this field references it by name) — registration is refused with 400 if the domain isn't already verified. At token-exchange time, this issuer's tokens are matched only when they carry an `hd` claim equal to this domain (the OIDC hosted-domain convention — Google emits this natively for Workspace/Cloud-org accounts; other IdPs need a claims-mapping rule configured to emit a claim literally named `hd`). Updatable later via PUT (unlike issuer/jwksUri/audience/contextId) — changing it never re-points an already-bound user's trust anchor or identity, only future routing eligibility; see `IssuerUpdateRequest.restrictedToDomain`. Omit for a domain-less registration: it is created `pending_verification` and accepts no token until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify`. A token with no `hd` claim can only ever match a domain-less registration.
     
 </dd>
@@ -2845,7 +2861,7 @@ client.auth.register_issuer(
 <dl>
 <dd>
 
-Asks Vectros to approve a `pending_verification` registration that cannot be verified with a claim challenge: you cannot add a claim at the identity provider, or the issuer publishes no OpenID Connect discovery document. An issuer that many organizations share, for example that of Google (`https://accounts.google.com`), GitHub Actions, gitlab.com or personal Microsoft accounts, is not approved: register it with `restrictedToDomain`, or register an identity provider of your own. Until Vectros approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
+Asks Vectros to approve a `pending_verification` registration that cannot be verified with a claim challenge: you cannot add a claim at the identity provider, or the issuer publishes no OpenID Connect discovery document. An operator can approve an issuer that many organizations share, for example that of Google (`https://accounts.google.com`). Self-signup with Google needs `restrictedToDomain` or `authorizedParties`. With personal Microsoft accounts it needs `authorizedParties`. GitHub Actions and gitlab.com cannot have self-signup. Until Vectros approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
 </dd>
 </dl>
 </dd>
@@ -3157,7 +3173,7 @@ client.auth.list_profiles_for_principal(
 <dl>
 <dd>
 
-Lists the publishable app keys of your credential's environment, active and revoked, a page at a time. A credential confined to one app context lists only that context's keys, so its page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `startFrom`, until it is null. A server key's secret is never listed. Requires the `public-keys:r` scope.
+Lists the publishable app keys of your credential's environment, active and revoked, a page at a time. A credential confined to one app context lists only that context's keys, so its page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `startFrom`, until it is null. Server secrets and token secrets are never listed. Requires the `public-keys:r` scope.
 </dd>
 </dl>
 </dd>
@@ -3235,7 +3251,7 @@ client.auth.list_public_app_keys()
 <dl>
 <dd>
 
-Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 9,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
+Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 9,000 public requests per 5 minutes across all keys. A browser key issued with `tokenMode` `required` also gets a token secret, returned in this response: your server uses it to sign a short-lived token for each visitor, and every request with the key must carry one in the `X-Vectros-Public-Token` header. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key and the same token secret for a key that requires tokens. Requires the `public-keys:c` scope.
 </dd>
 </dl>
 </dd>
@@ -3273,7 +3289,7 @@ client.auth.create_public_app_key()
 <dl>
 <dd>
 
-**idempotency_key:** `typing.Optional[str]` — A value you generate per issue: 1 to 128 of `A-Za-z0-9._:-`. For at least 30 days, a retry with it returns the original key (and, for a server key, the same server secret).
+**idempotency_key:** `typing.Optional[str]` — A value you generate per issue: 1 to 128 of `A-Za-z0-9._:-`. For at least 30 days, a retry with it returns the original key, with the same server secret for a server key and the same token secret for a key that requires tokens.
     
 </dd>
 </dl>
@@ -3290,6 +3306,14 @@ client.auth.create_public_app_key()
 <dd>
 
 **key_class:** `typing.Optional[CreatePublicAppKeyRequestKeyClass]` — `pub` (the default) for a browser key that ships in web pages, or `pubs` for a server key whose server secret is returned in the create response.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**token_mode:** `typing.Optional[CreatePublicAppKeyRequestTokenMode]` — `off` (the default) or `required`. With `required`, every request with the key must carry a token in the `X-Vectros-Public-Token` header: a JWT that your server signs with the key's token secret and that expires at most 15 minutes ahead. `tokenSecret` in the response describes the format. Browser keys only. It applies to this key alone: any other active key of the app context that does not require tokens still reads the public views without one.
     
 </dd>
 </dl>
@@ -3820,7 +3844,7 @@ client.auth.exchange_token(
 
 Selects which self-service signup policy to apply for a first-time login with NO invite token, when the registered issuer declares one or more `selfSignupPolicies` (`POST /v1/auth/issuers`). A plain client-supplied selector, not a value your identity provider needs to assert. Omit when the issuer has exactly one policy entry (the unambiguous default); required to pick among multiple. Ignored entirely if the caller already has an existing Vectros identity, presented an `invite_token`, or the issuer offers no self-signup policies at all.
 
-`signup_type` never selects a privilege level, only WHICH pre-authored, already-open policy entry to bind to. Every `selfSignupPolicies` entry is, by construction, something you already decided ANY caller who can present a token from this issuer may have — self-service, no invite, is exactly that decision, so there is no privilege differential between entries for a caller to escalate into by naming a different one than your frontend intended. The platform independently enforces that this is actually true (no entry may ever resolve to an elevated role) regardless of what this field's value is. Because "any caller who can present a token from this issuer" is the real trust boundary, decide who can obtain one before you turn self-signup on. For an issuer that many organizations share, set `restrictedToDomain`.
+`signup_type` never selects a privilege level, only WHICH pre-authored, already-open policy entry to bind to. Every `selfSignupPolicies` entry is, by construction, something you already decided ANY caller who can present a token from this issuer may have — self-service, no invite, is exactly that decision, so there is no privilege differential between entries for a caller to escalate into by naming a different one than your frontend intended. The platform independently enforces that this is actually true (no entry may ever resolve to an elevated role) regardless of what this field's value is. Because "any caller who can present a token from this issuer" is the real trust boundary, decide who can obtain one before you turn self-signup on. For an issuer that many organizations share, see `authorizedParties` and `restrictedToDomain` of the registration.
     
 </dd>
 </dl>
@@ -3829,6 +3853,555 @@ Selects which self-service signup policy to apply for a first-time login with NO
 <dd>
 
 **context_id:** `typing.Optional[str]` — Selects which app context to target, for an issuer registered against more than one (each via its own `POST /v1/auth/issuers` row and a distinct `audience`). Not part of RFC 8693 — a Vectros-specific extension field, additive to the standard grant. Omit when your `subject_token`'s `aud` claim matches only one registered context (the common case). When your token's `aud` claims could match MORE than one of your registered contexts, name the one you want; a mismatch (naming a context this issuer is not registered against) is refused identically to an unrecognized issuer — the response does not distinguish the two.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+## Migrations
+<details><summary><code>client.migrations.<a href="src/vectros/migrations/client.py">list_migration_failures</a>(...) -> MigrationFailurePage</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+The records a migration's script could not finish with, newest first, each with what went wrong. A failure is listed for 30 days. To try these records again, start a migration with `failuresOf`. Requires the `migrations:r` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.migrations.list_migration_failures(
+    id="9f86d081884c7d659a2feaa0c55ad015",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The migration's id.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**limit:** `typing.Optional[int]` — The page size, 1 to 100 (default 20).
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**start_from:** `typing.Optional[str]` — The `nextCursor` of the previous page.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="src/vectros/migrations/client.py">get_migration</a>(...) -> Migration</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+A migration, its status and its counts so far. Requires the `migrations:r` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.migrations.get_migration(
+    id="9f86d081884c7d659a2feaa0c55ad015",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The migration's id.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="src/vectros/migrations/client.py">list_migrations</a>(...) -> MigrationPage</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+The migrations of your app context, newest first, dry runs included. Requires the `migrations:r` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.migrations.list_migrations()
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**limit:** `typing.Optional[int]` — The page size, 1 to 100 (default 20).
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**start_from:** `typing.Optional[str]` — The `nextCursor` of the previous page.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="src/vectros/migrations/client.py">start_migration</a>(...) -> Migration</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Runs one of your scripts over the records a type already has, in the background, a batch at a time. The script receives each batch as `input.records` and changes the records itself, so its writes are ordinary ones: they are versioned, charged, and fire webhooks and triggers. The writes of one batch are saved together or not at all. A record the script cannot finish with is listed as a failure and the migration goes on. Records created after the start are not walked. Use `dryRun` first to see what the script would do. One migration runs per type at a time, and two in each environment (live and test separately). If a migration started with the same request is still running, that one is returned when you hold `migrations:r`. Send an `Idempotency-Key` to make a retry safe after the first migration has ended too. Requires the `migrations:c` scope, and `scripts:x` on the script.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi, ScriptRefRequest
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.migrations.start_migration(
+    idempotency_key="backfill-region-2027-01",
+    schema_id="6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+    script_ref=ScriptRefRequest(
+        name="notify-assignee",
+        version="3",
+    ),
+    principal_id="usr_1a2b3c4d",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**schema_id:** `str` — The id of the schema whose existing records the script runs over.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**script_ref:** `ScriptRefRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**principal_id:** `str` — The service user the script runs as: `usr_` followed by the user's id. It needs an active access profile in this app context. The changes the script makes are recorded as this user's.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**idempotency_key:** `typing.Optional[str]` — Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A start repeated under the same key within 24 hours, by the same credential, receives the first attempt's response and starts nothing, when that attempt succeeded; a refused or failed attempt is not remembered, so a retry is decided again. The body is compared byte for byte; the same key with a different request is `422`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**role_ids:** `typing.Optional[typing.List[str]]` — The roles whose clauses the script runs with. Provide exactly one of `roleIds` or `scopes`. A change to a role takes effect at the next batch: the migration uses only the clauses the role had at the start and still has unchanged, and stops with `GRANT_UNRESOLVED` when they no longer read and update every record of the type.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**scopes:** `typing.Optional[typing.List[ScopeClause]]` — The clauses the script runs with, in the shape a role's are. Provide exactly one of `scopes` or `roleIds`. The grant may name only `records`, `documents`, `folders`, `entities` and `search`, may not exceed your own, and must read and update every record of the type.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**params:** `typing.Optional[typing.Dict[str, typing.Any]]` — A JSON object the script receives as `input.params`. At most 4 KB. When the script version declares an `inputSchema`, this object is checked against it before the migration starts.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**dry_run:** `typing.Optional[bool]` — `true` to run the script over a sample of the records without saving anything it writes, and then count the rest. Running the script is still charged. The conditions of `records.setIf`, `records.deleteIf` and `records.check` and the limits of `records.increment` are not tested, so a real run can fail on them. Default `false`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**dry_run_records:** `typing.Optional[int]` — With `dryRun`, how many records the script is run over. There is no maximum: to cover every record, give a number larger than the number of records.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**batch_size:** `typing.Optional[int]` — How many records the script receives at a time. All the writes of a batch are saved together, or none are.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**max_failures:** `typing.Optional[int]` — The migration ends as `FAILED` when this many records have failed since it started or was last resumed, if records are left to walk. You can resume it.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**failures_of:** `typing.Optional[str]` — The id of an earlier migration of the same schema. Only the records listed in its failures are walked. Failures are listed for 30 days.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="src/vectros/migrations/client.py">resume_migration</a>(...) -> Migration</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Continues a migration that was stopped, failed or reached the credit limit, from where it was. Records already walked, the failed ones included, are not walked again; start a migration with `failuresOf` to try those. Whoever resumes needs everything starting it needs. Requires the `migrations:u` scope, and `scripts:x` on the script.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.migrations.resume_migration(
+    id="9f86d081884c7d659a2feaa0c55ad015",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The migration's id.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="src/vectros/migrations/client.py">stop_migration</a>(...) -> Migration</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Stops a migration or dry run. A batch being run when you stop it is not saved. Records already changed stay changed and stay charged. Resume the migration to go on from where it stopped. Stopping one that has already ended changes nothing, except that one waiting at the credit limit no longer continues by itself. Requires the `migrations:u` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.migrations.stop_migration(
+    id="9f86d081884c7d659a2feaa0c55ad015",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The migration's id.
     
 </dd>
 </dl>
@@ -4698,7 +5271,7 @@ client.agents.list_runs()
 <dl>
 <dd>
 
-Starts a run of a stored agent and streams what it does as Server-Sent Events. The response is always `text/event-stream` once the run has started, whatever `Accept` you send (a request refused before the run starts is answered with JSON); its `X-Vectros-Run-Id` header names the run. The run's tool calls act as you, with your own permissions, and only through the tools the agent lists. On a prepaid account the run reserves its budget from your inference balance when it starts and returns what its model calls did not use when it ends; a fixed fee per run, tool calls and run time are billed separately, against your plan. Read each event's `type`; ignore types and fields you do not know; stop at the event with `terminal: true`. A stream that ends without one: read the run with `GET /v1/runs/{id}`. Closing the stream stops the run only on a best-effort basis. Requires the `runs:c` scope (a grant naming an agent, `runs:c:<agent>`, starts only that agent), and agent runs switched on for your tenant by an account owner.
+Starts a run of a stored agent and streams what it does as Server-Sent Events. The response is always `text/event-stream` once the run has started, whatever `Accept` you send (a request refused before the run starts is answered with JSON); its `X-Vectros-Run-Id` header names the run. The run's tool calls act as you, with your own permissions, and only through the tools the agent lists. On a prepaid account a run on a platform model reserves its budget from your inference balance when it starts and returns what its model calls did not use when it ends; a run of an agent with a `providerAlias` reserves nothing, and your provider bills you for its model calls. A fixed fee per run, tool calls and run time are billed separately, against your plan. Read each event's `type`; ignore types and fields you do not know; stop at the event with `terminal: true`. A stream that ends without one: read the run with `GET /v1/runs/{id}`. Closing the stream stops the run only on a best-effort basis. Requires the `runs:c` scope (a grant naming an agent, `runs:c:<agent>`, starts only that agent), and agent runs switched on for your tenant by an account owner.
 </dd>
 </dl>
 </dd>
@@ -5514,6 +6087,78 @@ client.connectors.delete_connector_session(
 </dl>
 </details>
 
+<details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">get_connector_sign_ins</a>(...) -> ConnectorSignInsResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns when a sign-in through this connector was last sent to the identity provider, came back and completed, and when each kind of problem last happened, over the past 30 days. Use it to find out why members cannot sign in. It names no member. A time is recorded at most once a minute. Requires a root API key or the provisioning capability. A credential confined to one app context sees only that context's connector; any other reads as not found.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.connectors.get_connector_sign_ins(
+    connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**connector_id:** `str` — The connector's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 <details><summary><code>client.connectors.<a href="src/vectros/connectors/client.py">set_connector_idp_client_secret</a>(...)</code></summary>
 <dl>
 <dd>
@@ -6050,7 +6695,7 @@ client.documents.update_document(
 <dl>
 <dd>
 
-Permanently deletes the document and removes it from the search index. While its version history and its stored text or file are still kept, `POST /v1/documents/{id}/restore` can bring it back as a new document, without the values of its sensitive fields. The text or file is kept only for the recovery window (`recoveryWindowDays`, 35 days by default); after that, or without version history, or for a public-media document, the deletion cannot be undone. Requires the `documents:d` scope.
+Permanently deletes the document and removes it from the search index. While its version history and its stored text or file are still kept, `POST /v1/documents/{id}/restore` can bring it back as a new document, without the values of its sensitive fields. The text or file is kept only for the recovery window (`recoveryWindowDays`, 35 days by default); after that, or without version history, or for a public-media document, the deletion cannot be undone. Requires the `documents:d` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 </dd>
 </dl>
 </dd>
@@ -6769,7 +7414,7 @@ client.documents.get_document_text(
 <dl>
 <dd>
 
-Returns the audit trail of changes (CREATE, UPDATE, DELETE) for a document. History is recorded only for documents bound to a schema that has audit history enabled (the default for typed documents); untyped documents have no version history. The response is a `{data, nextCursor}` envelope. Requires the `documents:r` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
+Returns the audit trail of changes (CREATE, UPDATE, DELETE) for a document. History is recorded only for documents bound to a schema that has audit history enabled (the default for typed documents); untyped documents have no version history. The response is a `{data, nextCursor}` envelope. Requires the `documents:r` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values. A page can hold fewer entries than usual, or none, while `nextCursor` is set. Keep paging until `nextCursor` is null.
 </dd>
 </dl>
 </dd>
@@ -7016,7 +7661,7 @@ client.documents.restore_document_version(
 <dl>
 <dd>
 
-Starts a file-based document by returning a short-lived presigned S3 PUT URL. Upload the file bytes directly to `uploadUrl`; the document is then automatically queued for text extraction and asynchronous indexing. Any type of file can be uploaded. Text is extracted only from document formats (plain text, CSV, TSV, Markdown, JSON, YAML, HTML, XML, PDF, RTF, Word, Excel, PowerPoint, Outlook messages, OpenDocument, EPUB, e-mail messages and mbox exports, WordPerfect, Visio, Publisher, OneNote and Apple iWork), and which format a file is in is decided from its content, not from `fileType`. Any other file (audio, video, images, archives such as zip) is stored and can be downloaded, but is not read: its `extraction.outcome` is `NOT_EXTRACTED`. So is any file over 51,000,000 bytes; above that size the request is refused unless the file's type, as given in `fileType` or inferred from the extension of `fileName`, is one text is never extracted from (see `size`). **Each upload is charged when its file arrives:** 0.1 credit for any file over 51,000,000 bytes, and for an image, audio or video file in a format the upload recognizes from its content (PNG, JPEG, GIF, TIFF, WebP, HEIC, HEIF, AVIF and Photoshop images; MP3 with an ID3 tag, WAV, FLAC, MIDI and M4A audio; MP4, QuickTime, M4V, 3GP, AVI, Matroska and WebM video, and other MP4-family containers), which are stored without their text being read. Any other file, including an image, audio or video file in another format (such as SVG or BMP), an archive, an executable or a file of unrecognized type, and an image for a document of a public-media type, costs 0.1 credit plus 0.02 credit for every started 1,000,000 bytes after the first (a 5,000,000-byte PDF or zip costs 0.18 credit). A re-upload is a new upload and is charged again. If the price of the declared `size` does not fit within your account's remaining credit limit for the month, this request is refused (`402`). If it no longer fits when the file arrives, the file is deleted without being processed and nothing is charged: the document's `indexFailure.code` is `SUBSCRIPTION_LIMIT_EXCEEDED`. Supplying an `externalId` makes this idempotent — re-initiating an upload with the same `externalId` re-issues a fresh presigned URL for the SAME existing document, targeting a newly-staged object rather than the document's current one — your PUT lands there first, and the document only adopts it once the upload is validated (so a re-upload inherently replaces the file body) rather than creating a duplicate. For a document of a public-media type the file is never replaced: while its upload is still pending, the same request issues a URL for the SAME object instead, and once the upload has arrived it is refused (`409`, errorCode `PUBLIC_MEDIA_IMMUTABLE`). An image uploaded as a document of a public-media type is re-encoded: to PNG when it has transparency, otherwise to JPEG, with its longest edge at most 2048 pixels; an animated GIF or WebP keeps only its first frame. The response's `created` field (and the HTTP status — 201 when a new document was minted, 200 when an existing one was matched) tells the two apart. With `?upsert=true`, the submitted `payload` and `fileName` (as the `title`) are also applied to the matched document (file-body divergence cannot be diffed at upload-init — the bytes have not arrived yet — so the re-upload itself replaces the body). Creating a NEW document requires the `documents:c` scope. Re-uploading over an EXISTING document overwrites (and re-indexes) its body, so it is an update: it requires the `documents:u` scope (as does `?upsert=true` for the metadata). **Your PUT to `uploadUrl` MUST send every header in the response's `requiredHeaders`, with its value unchanged** (`Content-Type` and `If-None-Match`; older clients read the latter from `requiredHeaderName` and `requiredHeaderValue`). Each is a signed part of the presigned request — the PUT never reaches this service either way, so neither failure uses this API's JSON error shape. Omitting one, or sending a different value, invalidates the request's signature and S3 rejects it with a 403 `SignatureDoesNotMatch`. Sending `If-None-Match: *` makes the URL single-use: `requiredHeaderName` is always `If-None-Match` and `requiredHeaderValue` is always `*` — a create, a recovery upload for a document whose earlier file is missing, and a re-upload ALL target a freshly-minted, never-written key (for a pending public-media document, its not-yet-written object), so the same S3 conditional-write precondition applies uniformly (S3's own documented conditional-write behavior): a replay after the object already exists (from your own completed PUT, or anyone else's) fails with `412 Precondition Failed`; a replay after the object was deleted and never re-created finds an absent key again and can succeed — single-use is a property of the object's existence, not a one-time token. **Either precondition can also fail with `409 Conflict` if your PUT genuinely races a concurrent delete on the same object.** Whichever of `412` or `409` you receive, the remedy is the same: call this endpoint again for a fresh URL rather than retrying the same PUT — a fresh call targets a new key (for a public-media document, see above), so it is never subject to whatever raced the previous one. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant. **`size`, the exact length of the file in bytes, is required** (without it, `400` with errorCode `SIZE_REQUIRED`). The upload is bound: the file's media type and its length are part of `uploadUrl`'s signature, so a PUT with another `Content-Type` or another length is refused with `403 SignatureDoesNotMatch` before anything is stored. An empty file cannot be uploaded. For a public-media type, a `429` with errorCode `PUBLIC_MEDIA_BACKLOG_FULL` means too many images in this app context are waiting to be set on a record: set or delete some, then try again (no `Retry-After`).
+Starts a file-based document by returning a short-lived presigned S3 PUT URL. Upload the file bytes directly to `uploadUrl`; the document is then automatically queued for text extraction and asynchronous indexing. Any type of file can be uploaded. Text is extracted only from document formats (plain text, CSV, TSV, Markdown, JSON, YAML, HTML, XML, PDF, RTF, Word, Excel, PowerPoint, Outlook messages, OpenDocument, EPUB, e-mail messages and mbox exports, WordPerfect, Visio, Publisher, OneNote and Apple iWork), and which format a file is in is decided from its content, not from `fileType`. Any other file (audio, video, images, archives such as zip) is stored and can be downloaded, but is not read: its `extraction.outcome` is `NOT_EXTRACTED`. The exception is a JPEG, PNG or TIFF image when `ocr` is `on`, which is read with OCR; each page read is charged on top of the upload. Nor is any other file over 51,000,000 bytes; above that size the request is refused unless the file's type, as given in `fileType` or inferred from the extension of `fileName`, is one text is never extracted from (see `size`). **Each upload is charged when its file arrives:** 0.1 credit for any file over 51,000,000 bytes, and for an image, audio or video file in a format the upload recognizes from its content (PNG, JPEG, GIF, TIFF, WebP, HEIC, HEIF, AVIF and Photoshop images; MP3 with an ID3 tag, WAV, FLAC, MIDI and M4A audio; MP4, QuickTime, M4V, 3GP, AVI, Matroska and WebM video, and other MP4-family containers). Any other file, including an image, audio or video file in another format (such as SVG or BMP), an archive, an executable or a file of unrecognized type, and an image for a document of a public-media type, costs 0.1 credit plus 0.02 credit for every started 1,000,000 bytes after the first (a 5,000,000-byte PDF or zip costs 0.18 credit). A re-upload is a new upload and is charged again. If the price of the declared `size` does not fit within your account's remaining credit limit for the month, this request is refused (`402`). If it no longer fits when the file arrives, the file is deleted without being processed and nothing is charged: the document's `indexFailure.code` is `SUBSCRIPTION_LIMIT_EXCEEDED`. Supplying an `externalId` makes this idempotent — re-initiating an upload with the same `externalId` re-issues a fresh presigned URL for the SAME existing document, targeting a newly-staged object rather than the document's current one — your PUT lands there first, and the document only adopts it once the upload is validated (so a re-upload inherently replaces the file body) rather than creating a duplicate. For a document of a public-media type the file is never replaced: while its upload is still pending, the same request issues a URL for the SAME object instead, and once the upload has arrived it is refused (`409`, errorCode `PUBLIC_MEDIA_IMMUTABLE`). An image uploaded as a document of a public-media type is re-encoded: to PNG when it has transparency, otherwise to JPEG, with its longest edge at most 2048 pixels; an animated GIF or WebP keeps only its first frame. The response's `created` field (and the HTTP status — 201 when a new document was minted, 200 when an existing one was matched) tells the two apart. With `?upsert=true`, the submitted `payload` and `fileName` (as the `title`) are also applied to the matched document (file-body divergence cannot be diffed at upload-init — the bytes have not arrived yet — so the re-upload itself replaces the body). Creating a NEW document requires the `documents:c` scope. Re-uploading over an EXISTING document overwrites (and re-indexes) its body, so it is an update: it requires the `documents:u` scope (as does `?upsert=true` for the metadata). **Your PUT to `uploadUrl` MUST send every header in the response's `requiredHeaders`, with its value unchanged** (`Content-Type` and `If-None-Match`; older clients read the latter from `requiredHeaderName` and `requiredHeaderValue`). Each is a signed part of the presigned request — the PUT never reaches this service either way, so neither failure uses this API's JSON error shape. Omitting one, or sending a different value, invalidates the request's signature and S3 rejects it with a 403 `SignatureDoesNotMatch`. Sending `If-None-Match: *` makes the URL single-use: `requiredHeaderName` is always `If-None-Match` and `requiredHeaderValue` is always `*` — a create, a recovery upload for a document whose earlier file is missing, and a re-upload ALL target a freshly-minted, never-written key (for a pending public-media document, its not-yet-written object), so the same S3 conditional-write precondition applies uniformly (S3's own documented conditional-write behavior): a replay after the object already exists (from your own completed PUT, or anyone else's) fails with `412 Precondition Failed`; a replay after the object was deleted and never re-created finds an absent key again and can succeed — single-use is a property of the object's existence, not a one-time token. **Either precondition can also fail with `409 Conflict` if your PUT genuinely races a concurrent delete on the same object.** Whichever of `412` or `409` you receive, the remedy is the same: call this endpoint again for a fresh URL rather than retrying the same PUT — a fresh call targets a new key (for a public-media document, see above), so it is never subject to whatever raced the previous one. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant. **`size`, the exact length of the file in bytes, is required** (without it, `400` with errorCode `SIZE_REQUIRED`). The upload is bound: the file's media type and its length are part of `uploadUrl`'s signature, so a PUT with another `Content-Type` or another length is refused with `403 SignatureDoesNotMatch` before anything is stored. An empty file cannot be uploaded. For a public-media type, a `429` with errorCode `PUBLIC_MEDIA_BACKLOG_FULL` means too many images in this app context are waiting to be set on a record: set or delete some, then try again (no `Retry-After`).
 </dd>
 </dl>
 </dd>
@@ -7065,7 +7710,7 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**size:** `int` — The exact length of the file in bytes, at least 1. Required: without it the request is refused (`400`, errorCode `SIZE_REQUIRED`), so an empty file cannot be uploaded. The upload is bound: the file's media type and this length become part of `uploadUrl`'s signature, so the storage service refuses a PUT whose `Content-Type` differs from the one in the response's `requiredHeaders` or whose length differs from `size` (`403 SignatureDoesNotMatch`), before anything is stored. Send the exact number of bytes you will upload (in a browser, `File.size`); your HTTP client sets `Content-Length` from the body. A file can be at most 104857600 bytes (100 MiB). Text is extracted only from a file of at most 51000000 bytes (51 MB): above that, the file's type must be one text is never extracted from, such as an image, audio, video or an archive, and the file is stored without its text being extracted. The type is `fileType`, or, when `fileType` is omitted or `application/octet-stream`, the type inferred from the extension of `fileName`. A document format, or a type still unrecognized after that inference, is refused (`400`). For a document of a public-media type, at most 10485760 bytes (10 MiB), or less if the type sets a lower `maxBytes` (`400` `MEDIA_TOO_LARGE`).
+**size:** `int` — The exact length of the file in bytes, at least 1. Required: without it the request is refused (`400`, errorCode `SIZE_REQUIRED`), so an empty file cannot be uploaded. The upload is bound: the file's media type and this length become part of `uploadUrl`'s signature, so the storage service refuses a PUT whose `Content-Type` differs from the one in the response's `requiredHeaders` or whose length differs from `size` (`403 SignatureDoesNotMatch`), before anything is stored. Send the exact number of bytes you will upload (in a browser, `File.size`); your HTTP client sets `Content-Length` from the body. A file can be at most 104857600 bytes (100 MiB). Text is extracted only from a file of at most 51000000 bytes (51 MB): above that, the file's type must be one text is never extracted from, such as an image, audio, video or an archive, and the file is stored without its text being extracted, except a TIFF image, which is read when `ocr` is `on`. The type is `fileType`, or, when `fileType` is omitted or `application/octet-stream`, the type inferred from the extension of `fileName`. A document format, or a type still unrecognized after that inference, is refused (`400`). For a document of a public-media type, at most 26214400 bytes (25 MiB), or less if the type sets a lower `maxBytes` (`400` `MEDIA_TOO_LARGE`).
     
 </dd>
 </dl>
@@ -7105,7 +7750,15 @@ client.documents.upload_document(
 <dl>
 <dd>
 
-**store_text:** `typing.Optional[bool]` — Whether the text extracted from this file is retained after indexing. Defaults to true: the extracted text stays retrievable via `GET /v1/documents/{id}/text` and usable by `POST /v1/documents/{id}/ask`. Set false to discard the extracted text once indexing completes — search results and the original file download are unaffected, but `/text` returns 404 and `/ask` returns 409 for the document. Fixed at ingest time: it cannot be changed later, and a re-upload to the same document keeps the original choice.
+**store_text:** `typing.Optional[bool]` — Whether the text extracted from this file is retained after indexing. Defaults to true: the extracted text stays retrievable via `GET /v1/documents/{id}/text` and usable by `POST /v1/documents/{id}/ask`. Set false to discard the extracted text once indexing completes: the original file download is unaffected, but `/text` returns 404 and `/ask` returns 409 for the document. Indexed text stays searchable, but a later re-index, for example after an edit, has to read it from the original file again; if it cannot be read, search stops finding it, unless the edit changed only the title. Keep the default if the text must stay searchable. Reading scanned pages and images with OCR (`ocr`) needs `true`. Fixed at ingest time: it cannot be changed later, and a re-upload to the same document keeps the original choice.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**ocr:** `typing.Optional[FileUploadRequestOcr]` — Whether scanned pages and images in this file are read with OCR: `on` or `off`. With `on`, a scanned PDF or a JPEG, PNG or TIFF image is read as text; in a PDF that has text on some pages, only the scanned pages are read. There, a page counts as scanned when it has almost no text of its own and an image covers at least half of it, so a full-page photo is read too. At most 500 pages are read with OCR for each document, and a JPEG or PNG over 10485760 bytes (10 MiB) is not read. Each page read is charged, blank pages included. Omit to use the document type's `ocr`. When the type sets none, the default is `on` for a document that is indexed and `off` when `indexMode` is `NONE`; set `on` there to get the text without making the document searchable. The default, or the type's `on`, becomes `off` when `storeText` is `false`, or when the document has too many filterable fields to add the OCR ones; asking for `on` in those cases is refused (`400`). Always `off` for a document of a public-media type. Fixed once the document is created: a re-upload to the same document keeps the original choice.
     
 </dd>
 </dl>
@@ -7649,7 +8302,7 @@ client.identity.update_entity(
 <dl>
 <dd>
 
-Permanently deletes an entity. This action cannot be undone. Requires the `entities:d:<namespace>` scope.
+Permanently deletes an entity. This action cannot be undone. Requires the `entities:d:<namespace>` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 </dd>
 </dl>
 </dd>
@@ -7830,7 +8483,7 @@ client.identity.lookup_entities(
 <dl>
 <dd>
 
-Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
+Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values. A page can hold fewer entries than usual, or none, while `nextCursor` is set. Keep paging until `nextCursor` is null.
 </dd>
 </dl>
 </dd>
@@ -8945,7 +9598,7 @@ client.identity.user_exists_by_email(
 <dl>
 <dd>
 
-Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. A credential that may update users and has no reveal scope is not shown entries that changed only sensitive values. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
+Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. A credential that may update users and has no reveal scope is not shown entries that changed only sensitive values. Returns a page in the `{data, nextCursor}` envelope. A page can hold fewer entries than usual, or none, while `nextCursor` is set. Keep paging until `nextCursor` is null. Requires the `users:r` scope.
 </dd>
 </dl>
 </dd>
@@ -9026,7 +9679,7 @@ client.identity.get_user_versions(
 <dl>
 <dd>
 
-Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
+Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. Each record or document the erasure deletes, and the user or entity itself when it is deleted, is charged like any other delete. Deleting a folder or schema this way is not charged. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
 </dd>
 </dl>
 </dd>
@@ -9049,6 +9702,7 @@ client = VectrosApi(
 )
 
 client.compliance.create_erasure_request(
+    idempotency_key="erase-8412",
     subject_type="user",
 )
 
@@ -9067,6 +9721,14 @@ client.compliance.create_erasure_request(
 <dd>
 
 **subject_type:** `str` — The kind of end-subject to erase: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you registered with `entityBacked` set. A namespace without entities is a label on rows, never a subject: a request naming one is refused with 400.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**idempotency_key:** `typing.Optional[str]` — Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A request repeated under the same key within 24 hours, by the same credential, receives the first attempt's response, with the same `requestId`, and starts no second erasure; a refused attempt is not remembered. An erasure that was accepted and later ended `failed` needs a new key to be requested again. In the rare case that our servers stop just after accepting the first request, a repeat can start a second job. Nothing is deleted or charged twice. The body is compared byte for byte; the same key with a different request is `422`.
     
 </dd>
 </dl>
@@ -9098,7 +9760,15 @@ client.compliance.create_erasure_request(
 <dl>
 <dd>
 
-**audit_disposition:** `typing.Optional[ErasureRequestAuditDisposition]` — How to handle the subject's audit and version-history trail. This governs only the audit data — which of the subject's records and documents are erased does not depend on it. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. The request completes only when those audit records and payloads are gone; a payload delete that cannot complete is retried and raised to Vectros operations, and the request does not complete until it has worked. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+**audit_disposition:** `typing.Optional[ErasureRequestAuditDisposition]` — How to handle the subject's audit and version-history trail. This governs only the audit data — which of the subject's records and documents are erased does not depend on it. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the subject's erased data, including the subject's own identity history and the audit payloads in secondary storage for that data. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of an item that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. The request completes only when those audit records and payloads are gone; a payload delete that cannot complete is retried and raised to Vectros operations, and the request does not complete until it has worked. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**retained_rows:** `typing.Optional[ErasureRequestRetainedRows]` — What to do with the rows this request keeps because another owner also owns them. `keep` (the default) leaves them unchanged, so they still name the subject as an owner. `clearAttribution` removes the subject as an owner, so a lookup by the subject no longer finds them. Choose before you erase: after the subject's identity is deleted, you can no longer send a request to clear these rows. The content of a kept row is not changed, and its version history is kept, so either can still name the subject. Clearing a row is an update: it is recorded in the row's version history and can run your update triggers. It also changes who can reach the row, which then has no owner in that dimension. A credential whose `dataScope` lists `null` for that dimension, or whose `*` rule did not match only because of the subject's value, can then read the row (search included) and, if its scope allows, change it. A credential that needs an owner there no longer matches. Two kinds of row are not cleared and still name the subject: a row whose only other owner is erased or being erased too (`retainedRowsOtherOwnerErased`), and a row that could not be updated. A folder that only the subject owns and that is kept because it is not empty (`foldersKeptNotEmpty`) is not cleared either. A record schema that only the subject owns stays as well if something the erasure does not delete still uses it (`schemasKeptInUse`). Clearing a record or document is charged at the usual write fee for an update. A searchable one is also indexed again at the usual indexing fee. The usual charges also apply to any webhook deliveries and trigger scripts that clearing sets off, and to storing any version history entry it adds. Clearing a folder or schema has no write fee.
     
 </dd>
 </dl>
@@ -9130,7 +9800,7 @@ client.compliance.create_erasure_request(
 <dl>
 <dd>
 
-Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and shared rows left intact). Requires a root API key.
+Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and of the shared rows that were kept). Requires a root API key.
 </dd>
 </dl>
 </dd>
@@ -9559,7 +10229,7 @@ client.compliance.get_pending_self_erasure()
 <dl>
 <dd>
 
-Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Only this app is affected; other app contexts are other apps. The user's identity is removed too when this is the account's only app context. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
+Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Data in your other app contexts is not touched. The user's identity record is deleted too, unless the user still has access or data in another app context of your account, is an owner of the account, or Vectros could not check this. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Each record or document it deletes, and the user's identity record when it is deleted, is charged to your Vectros account like any other delete. Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
 </dd>
 </dl>
 </dd>
@@ -10328,7 +10998,7 @@ client.folders.update_folder(
 <dl>
 <dd>
 
-Permanently deletes a folder. The folder must be empty — it must contain no documents, no records, and no sub-folders — and must not be protected. Your context's root folder is protected and cannot be deleted. Requires the `folders:d` scope.
+Permanently deletes a folder. The folder must be empty — it must contain no documents, no records, and no sub-folders — and must not be protected. Your context's root folder is protected and cannot be deleted. Requires the `folders:d` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 </dd>
 </dl>
 </dd>
@@ -10561,7 +11231,7 @@ client.folders.get_folder_versions(
 <dl>
 <dd>
 
-Returns the whole platform model catalog, whatever your plan: `availableOn` names each model's plan tiers. Each entry also carries the context window and the credit rates per 1K input and output tokens: `regionPricing.base` for global-region requests, `regionPricing.us` for default requests, `longContext` for prompts over its threshold, and `cachePricing` for prompt-cache tokens on a model that has cache prices. A model reached through a `providerAlias` is not listed. Use this to populate model pickers and to validate a request before calling `/v1/chat`, `/v1/rag`, or `/v1/documents/{id}/ask`.
+Returns every model that at least one plan includes, whatever your plan: `availableOn` names each model's plan tiers. Each entry also carries the context window and the credit rates per 1K input and output tokens: `regionPricing.base` for global-region requests, `regionPricing.us` for default requests, `longContext` for prompts over its threshold, and `cachePricing` for prompt-cache tokens on a model that has cache prices. A model reached through a `providerAlias` is not listed. Use this to populate model pickers and to validate a request before calling `/v1/chat`, `/v1/rag`, or `/v1/documents/{id}/ask`.
 </dd>
 </dl>
 </dd>
@@ -10668,7 +11338,7 @@ client.inference.chat_inference(
 <dl>
 <dd>
 
-**messages:** `typing.List[ChatMessage]` — The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither.
+**messages:** `typing.List[ChatMessage]` — The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-sonnet-5-6` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither.
     
 </dd>
 </dl>
@@ -10692,7 +11362,7 @@ client.inference.chat_inference(
 <dl>
 <dd>
 
-**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
+**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-sonnet-5-6`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
     
 </dd>
 </dl>
@@ -10837,7 +11507,7 @@ client.inference.document_ask(
 <dl>
 <dd>
 
-**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
+**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-sonnet-5-6`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
     
 </dd>
 </dl>
@@ -10973,7 +11643,7 @@ client.inference.rag_inference(
 <dl>
 <dd>
 
-**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
+**temperature:** `typing.Optional[float]` — Sampling temperature, between 0.0 and 1.0. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-sonnet-5-6`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default.
     
 </dd>
 </dl>
@@ -11176,7 +11846,7 @@ client.records.batch_lookup_records()
 
 Writes up to 50 records per request in `best_effort` mode and up to 50 with `atomicity: all_or_nothing`, in a single request. Each item in `items` has exactly the same shape, and goes through exactly the same validation, authorization and idempotency rules, as the body of a single `POST /v1/records` — including schema validation, `externalId` idempotency, unique-field enforcement, and the `records:c:<type>` scope check, which is applied per item against that item's own record type. A batch is not a way to write a type your credential could not write one at a time.
 
-`atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. When the request runs out of time, the items it did not start report `not_attempted`: nothing was written or charged for them, so send them again. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more row per record: up to 49 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
+`atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. When the request runs out of time, the items it did not start report `not_attempted`: nothing was written or charged for them, so send them again. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of stored entries rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more entry per record: up to 48 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
 
 Within one `all_or_nothing` batch a unique value cannot move from one record to another: an item that takes an `externalId` or `unique` value another item in the same batch releases is refused with the whole batch. Send the two writes in separate requests.
 
@@ -11246,7 +11916,7 @@ client.records.batch_write_records(
 <dl>
 <dd>
 
-**atomicity:** `typing.Optional[BatchWriteRequestAtomicity]` — Controls how the batch commits. `best_effort` (the default, maximum 50 items) commits each item independently and reports a per-item outcome, so some items can succeed while others fail or, when the request runs out of time, are `not_attempted`. `all_or_nothing` (maximum 50 items) commits every item in one transaction: if any item fails, no record is created or updated at all and the items that were themselves fine come back with status `not_committed`. Because that transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can still be refused as too big to commit atomically even when it is within the item limit — nothing is written when that happens (each `externalId` and each `unique` lookup value is one more row: up to 49 records that each carry an `externalId` fit, about 32 when each also carries one `unique` value). Any value other than these two is rejected rather than treated as the default, so a typo can never silently downgrade a transactional batch.
+**atomicity:** `typing.Optional[BatchWriteRequestAtomicity]` — Controls how the batch commits. `best_effort` (the default, maximum 50 items) commits each item independently and reports a per-item outcome, so some items can succeed while others fail or, when the request runs out of time, are `not_attempted`. `all_or_nothing` (maximum 50 items) commits every item in one transaction: if any item fails, no record is created or updated at all and the items that were themselves fine come back with status `not_committed`. Because that transaction is bounded by the number of stored entries rather than by the number of records, a large `all_or_nothing` batch can still be refused as too big to commit atomically even when it is within the item limit — nothing is written when that happens (each `externalId` and each `unique` lookup value is one more entry: up to 48 records that each carry an `externalId` fit, about 32 when each also carries one `unique` value). Any value other than these two is rejected rather than treated as the default, so a typo can never silently downgrade a transactional batch.
     
 </dd>
 </dl>
@@ -11472,7 +12142,7 @@ client.records.create_record(
 <dl>
 <dd>
 
-**allow_clear:** `typing.Optional[bool]` — Only relevant with `?upsert=true`, which overwrites an existing record as a full replacement. If the submitted `payload` omits (or sends as null) a stored field that a list or lookup response returns only as an indexed projection (a large record whose payload is stored externally), the overwrite is rejected unless you set `allowClear=true` to confirm that clearing those fields is intended. Use PATCH to update without clearing omitted fields. Defaults to `false`.
+**allow_clear:** `typing.Optional[bool]` — Only relevant with `?upsert=true`, which overwrites an existing record as a full replacement. If the submitted `payload` omits (or sends as null) a stored field that a list or lookup response returns only as an indexed projection (a large record whose payload is stored externally), the overwrite is rejected unless you set `allowClear=true` to confirm that clearing those fields is intended. Use PATCH to update without clearing omitted fields. The same applies to a field that a republish of public copies added to the record's list results, until the next `PUT` or `PATCH` of the record. Defaults to `false`.
     
 </dd>
 </dl>
@@ -11552,7 +12222,7 @@ client.records.get_record(
 <dl>
 <dd>
 
-**consistent:** `typing.Optional[bool]` — When `true`, the record is read with strong consistency: the response reflects every write to this record that completed before this request started. Use it when a decision depends on the record's latest state. It is metered as one ordinary read, but it is slower and uses more database capacity than the default, so use it only where you need it. `false` (the default) is the ordinary read; any other value is rejected with 400, as is the parameter on the other data endpoints. It does not replace `expectedVersion` on an update: a write that lands between this read and your update is still caught only by the version check.
+**consistent:** `typing.Optional[bool]` — When `true`, the record is read with strong consistency: the response reflects every write to this record that completed before this request started. Use it when a decision depends on the record's latest state. It is metered as one ordinary read, but it is slower than the default, so use it only where you need it. `false` (the default) is the ordinary read; any other value is rejected with 400, as is the parameter on the other data endpoints. It does not replace `expectedVersion` on an update: a write that lands between this read and your update is still caught only by the version check.
     
 </dd>
 </dl>
@@ -11640,7 +12310,7 @@ client.records.update_record(
 <dl>
 <dd>
 
-**allow_clear:** `typing.Optional[bool]` — A `PUT` is a full replacement: if the submitted `payload` omits (or sends as null) a stored field that a list or lookup response returns only as an indexed projection (a large record whose payload is stored externally), the update is rejected unless you set `allowClear=true` to confirm that clearing those fields is intended. Use PATCH to update without clearing omitted fields. Defaults to `false`.
+**allow_clear:** `typing.Optional[bool]` — A `PUT` is a full replacement: if the submitted `payload` omits (or sends as null) a stored field that a list or lookup response returns only as an indexed projection (a large record whose payload is stored externally), the update is rejected unless you set `allowClear=true` to confirm that clearing those fields is intended. Use PATCH to update without clearing omitted fields. The same applies to a field that a republish of public copies added to the record's list results, until the next `PUT` or `PATCH` of the record. Defaults to `false`.
     
 </dd>
 </dl>
@@ -11797,6 +12467,98 @@ client.records.patch_record(
 <dd>
 
 **request:** `RecordRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.records.<a href="src/vectros/records/client.py">delete_record_if</a>(...) -> RecordDeleteIfResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Deletes a record only if every condition in `where` holds for the values it holds at the moment it is deleted: use it to discard a draft nobody has submitted, or to clean up a claim that has not been renewed, when another request may be changing the record at the same time. If a condition does not hold, nothing is deleted and the request is refused with `DELETE_IF_CONDITION_NOT_MET`; do not repeat it unchanged, read the record. A change to a field you do not test does not refuse it. Apart from the conditions it deletes as `DELETE /v1/records/{id}` does, with the same version-history entry and delete triggers, except that a record another request deletes first, while this one runs, is `404`. A string, number, boolean, date, instant, enum or reference field can be tested unless it is sensitive (otherwise `400` `DELETE_IF_FIELD_NOT_ELIGIBLE`). When the record's payload is stored externally (see `payloadExternalized` on the record), only fields declared `inline: true` can be tested; any other is `400` `DELETE_IF_PAYLOAD_EXTERNALIZED`. Send an `Idempotency-Key` to make a retry safe. Requires both the `records:d:<type>` and the `records:r:<type>` scope, because the answer tells you something about the values you test, with ownership checked as for deleting and reading the record. Charged as a record delete.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.records.delete_record_if(
+    id="id",
+    idempotency_key="discard-draft-8412",
+    where={
+        "status": {"eq": "draft"}
+    },
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**where:** `typing.Dict[str, typing.Any]` — Conditions on the values the record holds when it is deleted, by field id (1 to 10 fields). Every one must hold. Each is an object of operators: `eq`; `in` (a list of up to 25 values); `lt`, `lte`, `gt`, `gte` (number, date and instant fields); or `exists` on its own (`true`: the field has a value; `false`: it has none). A comparison with a field that has no value is false; add `orAbsent: true` beside it to accept that case too.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**idempotency_key:** `typing.Optional[str]` — Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A request repeated under the same key within 24 hours, by the same credential, receives the first attempt's response, when that attempt succeeded or ended `DELETE_IF_OUTCOME_UNKNOWN`; a refused attempt is not remembered, so a retry is decided again. The body is compared byte for byte; the same key with a different request is `422`.
     
 </dd>
 </dl>
@@ -12537,7 +13299,7 @@ client.records.get_record_tombstone(
 <dl>
 <dd>
 
-Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
+Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values. A page can hold fewer entries than usual, or none, while `nextCursor` is set. Keep paging until `nextCursor` is null.
 </dd>
 </dl>
 </dd>
@@ -12786,6 +13548,111 @@ client.records.restore_record_version(
 <dd>
 
 **idempotency_key:** `typing.Optional[str]` — Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A restore repeated under the same key within 24 hours, by the same credential, receives the first attempt's response and writes nothing again, when that attempt succeeded or ended `RESTORED_ANSWER_INCOMPLETE` (also when it restored only part, listing the rest in `notRestored`: to try those again, use a new key); a refused attempt is not remembered. The body is compared byte for byte; the same key with a different request is `422`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.records.<a href="src/vectros/records/client.py">set_record_if</a>(...) -> RecordSetIfResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Sets one or more fields of a record only if every condition in `where` holds, as a single database operation. The conditions are checked against the values the record holds at that moment. When the change itself makes a condition false, only one of several racing requests succeeds: use it to claim a job, move a record from one status to the next, or take a lease. Unlike an update with `expectedVersion`, a change to an unrelated field does not refuse it. If a condition does not hold, nothing changes and the request is refused with `SET_IF_CONDITION_NOT_MET`; do not repeat it unchanged, read the record. New values are validated as an update validates them. The record's `version` and update time change as for any update, and it records a version-history entry and fires the type's update triggers. A field can be set when it is a string, number, boolean, date, instant or enum that is not sensitive, not listed in the `fields` of the type's public view, not that view's `publishWhen` field, not an address source of a `geo` field and not the field that names the person of a membership; a searchable or filterable field only on a record whose `indexMode` is `NONE`; a lookup field, or a lookup's `sortBy`, unless the lookup is `unique`, `rangeEnabled` or beyond the type's fast-lookup budget (an `allowOverflow` or composite lookup) (otherwise `400` `SET_IF_FIELD_NOT_ELIGIBLE`). Any of those types, and a reference (`eq`, `in` and `exists`), can be tested in `where` unless it is sensitive. When the record's payload is stored externally (see `payloadExternalized` on the record), only fields declared `inline: true` can be set or tested; any other is `400` `SET_IF_PAYLOAD_EXTERNALIZED`. Send an `Idempotency-Key` to make a retry safe. Requires both the `records:u:<type>` and the `records:r:<type>` scope, because the answer tells you something about the values you test, with ownership checked as for updating and reading the record. Charged as a record update.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.records.set_record_if(
+    id="id",
+    idempotency_key="claim-8412",
+    set_={
+        "status": "claimed",
+        "claimedBy": "worker-7"
+    },
+    where={
+        "status": {"eq": "ready"},
+        "leaseUntil": {"lt": {}, "orAbsent": True}
+    },
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**set:** `typing.Dict[str, typing.Any]` — The new value of each field, by field id: 1 to 20 of the schema's string, number, boolean, date, instant or enum fields. Fields you do not name keep their value. A field cannot be cleared this way.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**where:** `typing.Dict[str, typing.Any]` — Conditions on the values the record holds BEFORE the change, by field id (1 to 10 fields). Every one must hold. Each is an object of operators: `eq`; `in` (a list of up to 25 values); `lt`, `lte`, `gt`, `gte` (number, date and instant fields); or `exists` on its own (`true`: the field has a value; `false`: it has none). A comparison with a field that has no value is false; add `orAbsent: true` beside it to accept that case too.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**idempotency_key:** `typing.Optional[str]` — Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A request repeated under the same key within 24 hours, by the same credential, receives the first attempt's response, when that attempt succeeded or ended `SET_IF_OUTCOME_UNKNOWN`; a refused attempt is not remembered, so a retry is decided again. The body is compared byte for byte; the same key with a different request is `422`.
     
 </dd>
 </dl>
@@ -13334,7 +14201,7 @@ client.schemas.get_backfill(
 <dl>
 <dd>
 
-Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. Each record changed is charged once (see Pricing), within your monthly credit limit. Checking records is free today; a later release may charge for it. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
+Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. A backfill and a dry run are charged for the records they check, and each record a backfill changes is charged once (see Pricing), within your monthly credit limit. A backfill starts about 90 seconds after the request, when the schema's latest change is in use everywhere; a dry run starts at once. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
 </dd>
 </dl>
 </dd>
@@ -13382,7 +14249,7 @@ client.schemas.backfill(
 <dl>
 <dd>
 
-**dry_run:** `typing.Optional[bool]` — `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation. The price leaves out the charge for text over 2 KB. Checking records is free today; a later release may charge for it. Default `false`.
+**dry_run:** `typing.Optional[bool]` — `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation and the price of the records it checks. The price leaves out the charge for text over 2 KB. Default `false`.
     
 </dd>
 </dl>
@@ -13390,7 +14257,7 @@ client.schemas.backfill(
 <dl>
 <dd>
 
-**kinds:** `typing.Optional[typing.List[SchemaBackfillRequestKindsItem]]` — Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes.
+**kinds:** `typing.Optional[typing.List[SchemaBackfillRequestKindsItem]]` — Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes. A kind you name runs even when the schema does not owe it: every record is checked again, and only one that does not match is changed.
     
 </dd>
 </dl>
@@ -13430,7 +14297,7 @@ client.schemas.backfill(
 <dl>
 <dd>
 
-Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Run a new backfill to continue: records already done are not changed again. Requires the `schemas:u` scope.
+Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Records already checked stay charged. Run a new backfill to continue: it checks every record again, and records already done are not changed again. Requires the `schemas:u` scope.
 </dd>
 </dl>
 </dd>
@@ -13574,7 +14441,7 @@ client.schemas.get_schema_republish(
 <dl>
 <dd>
 
-For a schema whose `publicView` is in `projection` mode: rewrites every record's public copy from the record as it is now, in the background. A republish also starts on its own whenever the public view changes, so you need this only to repair copies. Each copy written is billed as a record write. If one is already running for the current public view and making progress, that one is returned. Requires the `schemas:u` scope.
+For a schema whose `publicView` is in `projection` mode: rewrites every record's public copy from the record as it is now, in the background. A republish also starts on its own whenever the public view changes or a variant (`basedOn`) gains or loses one of the view's `fields`, so you need this only to repair copies. Each copy written is billed as a record write. A republish may also write a published record itself, once, when its payload is in secondary storage (`payloadExternalized` is true) and it was last written before the view listed one of its `fields`. A list or lookup then returns the view's `fields` for that record. That write raises the record's `version` by one and is not billed. A record that is not published is usually left as it is. If a published record's public fields are too large for its public copy (at most 256 KB), or do not fit in the record's primary storage beside its other inline fields (lookup, filterable and `inline: true` fields), the record is not public until you save it with fields that fit. The republish counts it in `oversize`. If one is already running for the current public view and making progress, that one is returned. Requires the `schemas:u` scope.
 </dd>
 </dl>
 </dd>
@@ -13727,13 +14594,13 @@ client.schemas.get_schema_versions(
 <dl>
 <dd>
 
-Runs a script you previously pushed to `POST /v1/scripts`, under your own credential, and returns what it returned. Every write the script makes is buffered and committed as ONE transaction after the script finishes: either all of them land or none do, and the response is sent only after they have committed — so everything in `result` is committed state or the script's own computation over it. On any failure the body is the standard error envelope and, except for `EXECUTION_OUTCOME_UNKNOWN`, nothing the script staged is committed: its rows are written only when the transaction commits, and a document body or a large payload is DECIDED at that point and WRITTEN to storage only after the commit, so an aborted execution leaves nothing behind. The one residual sits after a successful commit, outside this response: if storing a body fails then, the row exists and the body may not — so a `200` guarantees the rows, and a document's text should be read before it is relied on. Because the writes are one transaction, an entity's `externalId` cannot be freed (by a delete or by changing it) and given to another entity in the same run; the run fails with a `400` saying so. Free it in one run and reuse it in the next.
+Runs a script you previously pushed to `POST /v1/scripts`, under your own credential, and returns what it returned. Every write the script makes is buffered and committed as ONE transaction after the script finishes: either all of them land or none do, and the response is sent only after they have committed — so everything in `result` is committed state or the script's own computation over it. On any failure the body is the standard error envelope and, except for `EXECUTION_OUTCOME_UNKNOWN`, nothing the script staged is committed. A document's text is stored before the commit, so a `200` also means that the text of every document the script wrote is stored. If a text cannot be stored, the execution fails with a `500` (`errorCode` `INTERNAL_ERROR`) and nothing is committed; you can send it again, also with the same `Idempotency-Key`. Because the writes are one transaction, an entity's `externalId` cannot be freed (by a delete or by changing it) and given to another entity in the same run; the run fails with a `400` saying so. Free it in one run and reuse it in the next.
 
 **Permission.** Requires the `scripts:x` scope — the permission to *execute* — separate from the `scripts:c` permission to push scripts. Bare `scripts:x` grants every script in the context; `scripts:x:<name>` grants exactly that script name, every version of it. Execution discloses no source, so `scripts:r` is not needed. Inside the script, every read and write is enforced by your credential's data scopes exactly as the equivalent REST call would be — `scripts:x` alone can read and write nothing.
 
 **Input.** Your script sees `input.event` (the literal `"execute"`), `input.userId` (your credential's user id, or null), and `input.params` (the `input` object you sent, verbatim). That is the same `input` grammar a trigger rule uses, so one script can serve both by branching on `input.event`. When the script version declares an `inputSchema`, your `input` is checked against it before anything runs (a `400` naming every problem, the same words a script tool's call gets) and an optional member sent as null is removed; a version without one gets `params` unvalidated, and a script that needs a shape checks for it and throws. The script's `declaredInputContract` is documentation for readers and is not enforced.
 
-**Budget.** Seconds of useful work: the script has up to 25 s of wall clock and a bounded number of statements and host calls; a runaway script is stopped early with `RESOURCE_LIMIT_EXCEEDED`. The transaction is bounded by the number of underlying storage rows it writes — 100 rows after merging — rather than by the number of entities: creating a folder costs 4 rows; creating a plain text document or a record costs 1 row plus one per range-indexed lookup field and per lookup past the first 7 (`allowOverflow`), plus one for an `externalId` and one per value of a `unique` lookup field. So "create a folder and file N documents" holds up to 96 plain documents, 48 with one range field, 32 with two, and 48 plain documents that each carry an `externalId`; if a script exceeds the limit the error says so (`WRITE_BUFFER_CAP_EXCEEDED`, with `total` and `limit`) and nothing is committed. This request takes the write-path limits (burst, credit ceiling, principal quota) once, before the script runs — there is no free-read allowance here, so an account over its credit ceiling is refused even for a read-only script. Reads the script performs are metered as reads, writes as writes, and execution time beyond what those operations include is charged as script execution time (see `GET /v1/usage`).
+**Budget.** Seconds of useful work: the script has up to 25 s of wall clock and a bounded number of statements and host calls; a runaway script is stopped early with `RESOURCE_LIMIT_EXCEEDED`. The transaction is bounded by the number of stored entries it writes — 100 entries after merging — rather than by the number of entities: creating a folder costs 4 entries; creating a plain text document or a record costs 1 entry plus one per range-indexed lookup field and per lookup past the first 7 (`allowOverflow`), plus one for an `externalId` and one per value of a `unique` lookup field. So "create a folder and file N documents" holds about 92 plain documents, 46 with one range field, 30 with two, and 46 plain documents that each carry an `externalId`; deleting a record or document costs 3 entries (2 if it keeps no history) plus the same extras, a folder 6; each `records.check` counts as 1 entry; if a script exceeds the limit the error says so (`WRITE_BUFFER_CAP_EXCEEDED`, with `total` and `limit`) and nothing is committed. This request takes the write-path limits (burst, credit ceiling, principal quota) once, before the script runs — there is no free-read allowance here, so an account over its credit ceiling is refused even for a read-only script. Reads the script performs are metered as reads, writes as writes, and execution time beyond what those operations include is charged as script execution time (see `GET /v1/usage`).
 
 **Reads inside the script.** A `get` sees the script's own staged writes. A list, query or lookup never shows a row the script has deleted, shows a row it re-saved with the updated content, and does not show a row it created — you hold that row's id from `create()`. A `get`, list, query or lookup can trail a write another request just committed by a moment, unless it is a `records.get(id, { consistent: true })`; an `update` reads the item it changes with a consistent read (or this execution's own pending write to it).
 
@@ -14153,7 +15020,7 @@ client.scripts.update_script(
 <dl>
 <dd>
 
-Permanently deletes one script version by ID. Deleting one version does not affect any other version of the same name. Requires the `scripts:d` scope. Refused with 409 if a live trigger rule still references this version — either directly (a pinned `scriptRef`), or via `"latest"` when this IS the newest version of its name. Delete or re-point those rules first. Also refused with a retryable 409, deleting nothing, when it cannot be told yet whether this is the newest version (for example just after several of this name's newest versions were deleted, or while its first version is gone and the listing has not caught up) and a `"latest"` rule depends on the script: try again shortly.
+Permanently deletes one script version by ID. Deleting one version does not affect any other version of the same name. Requires the `scripts:d` scope. Refused with 409 if a live trigger rule still references this version — either directly (a pinned `scriptRef`), or via `"latest"` when this IS the newest version of its name. Delete or re-point those rules first. Refused with 409 too while a migration is running this version: stop it first. Also refused with a retryable 409, deleting nothing, when it cannot be told yet whether this is the newest version (for example just after several of this name's newest versions were deleted, or while its first version is gone and the listing has not caught up) and a `"latest"` rule depends on the script: try again shortly.
 </dd>
 </dl>
 </dd>
@@ -14512,7 +15379,7 @@ client.search.content()
 <dl>
 <dd>
 
-**require_complete:** `typing.Optional[bool]` — A fail-closed override. When true, the request returns HTTP 503 instead of partial results if one of the search engines is unavailable. Defaults to false, in which case an outage degrades to the surviving engine and the response carries `degraded: true` along with the failed engines in `degradedLegs`. Set this to true only when complete results are required and a degraded answer is unacceptable. It also returns a 503 instead of a search ordered by distance or by a field, or a search with filters and no query, that would carry `incompleteResults: true`.
+**require_complete:** `typing.Optional[bool]` — A fail-closed override. When true, the request returns HTTP 503 instead of partial results if one of the search engines is unavailable. Defaults to false, in which case an outage degrades to the surviving engine and the response carries `degraded: true` along with the failed engines in `degradedLegs`. Set this to true only when complete results are required and a degraded answer is unacceptable. If you have more memberships than one request reads, the call is refused with a `400` `MEMBERSHIPS_LIMITED` instead; trying again does not help. Any other answer that would carry `incompleteResults: true` is refused with a `503`.
     
 </dd>
 </dl>
@@ -14561,7 +15428,7 @@ client.search.content()
 <dl>
 <dd>
 
-Returns one public record of an app context, anonymously, by its public identifier. Send a publishable app key as the `k` query parameter; no other credential is accepted. Only the record's public fields are returned. A record that does not exist, is not published, or belongs to another app context returns the same 404.
+Returns one public record of an app context, anonymously, by its public identifier. Send a publishable app key as the `k` query parameter. A key that requires tokens also needs a signed token in the `X-Vectros-Public-Token` header. No other credential is accepted. Only the record's public fields are returned. A record that does not exist, is not published, or belongs to another app context returns the same 404.
 </dd>
 </dl>
 </dd>
@@ -14651,7 +15518,7 @@ client.public.get_public_record(
 <dl>
 <dd>
 
-Lists the public records of a type, anonymously, by one lookup field: send the field's name as a query parameter and the value to list by as its value (for example `city=Lisbon`). The field must be a lookup field the type declares; its name is not a fixed parameter of this operation. Parameters added in later releases will have names that start with `vectros`, which a new field cannot have. For a type published by a field's value, list by that field and a published value. A type published as a projection can also be listed by another lookup field it publishes, and lists only its published records; a field it does not publish returns the same 404 as a type with no public records. Send a publishable app key as the `k` query parameter. A page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `cursor`, until it is null. On a `projection` type listed by a lookup field, a page can come back shorter than `limit` only because of a record that is no longer public, never because of one that was not published.
+Lists the public records of a type, anonymously, by one lookup field: send the field's name as a query parameter and the value to list by as its value (for example `city=Lisbon`). The field must be a lookup field the type declares; its name is not a fixed parameter of this operation. Parameters added in later releases will have names that start with `vectros`, which a new field cannot have. For a type published by a field's value, list by that field and a published value. A type published as a projection can also be listed by another lookup field it publishes, and lists only its published records; a field it does not publish returns the same 404 as a type with no public records. Send a publishable app key as the `k` query parameter. A key that requires tokens also needs a signed token in the `X-Vectros-Public-Token` header. A page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `cursor`, until it is null. On a `projection` type listed by a lookup field, a page can come back shorter than `limit` only because of a record that is no longer public, never because of one that was not published. With a key that requires tokens, a page can also be shorter when the token's filters leave out most of the records read for it: one request reads at most 200 records.
 </dd>
 </dl>
 </dd>
@@ -14748,7 +15615,7 @@ client.public.list_public_records(
 <dl>
 <dd>
 
-Searches the public records of one type, anonymously. Send a publishable app key as the `k` query parameter; no other credential is accepted. The type must offer public search in the requested `mode`, and only published records are returned, with their public fields only. A `q` matches any of its words by default; to match every word or the words as a phrase, send `textMode=and` or `textMode=phrase`. Common English words such as `and` and `the` are left out of an `or` or `and` match unless `stopwords=none`. In a `text` search the words also match other forms (`invoice` finds `invoices`, `cafe` finds `café`) unless the type indexes without stemming or `stemming=false`; a `hybrid` search matches them as written unless `stemming=true`. To filter by a field the type marks filterable, send it as `filter.<field>` (for example `filter.city=Lisbon`), once per field, with a value of at most 128 characters; on a `date` field the value is a calendar day `YYYY-MM-DD` in UTC and matches that whole day. On an `instant` field the value is a moment in UTC to the millisecond, `YYYY-MM-DDTHH:MM:SS.sssZ` (for example `2026-11-20T09:30:00.000Z`), and matches that exact moment. On an `array` field an exact filter matches a record when any element matches, an element of a `date` array as a calendar day; a set matches the same way on an array of `string`, `number` or `instant` elements; a range on an `array` field is refused. To filter a filterable `number`, `date` or `instant` field by a range, send `filter.<field>.from` and/or `filter.<field>.to` instead (both inclusive; either alone is open on the other side): a number as a plain decimal in its shortest form (no leading or trailing zero, no plus sign, no `-0`, no exponent), at most 15 digits before and after the point (for example `filter.price.from=10&filter.price.to=20.5`), a date as a calendar day `YYYY-MM-DD` in UTC (for example `filter.day.from=2026-01-01&filter.day.to=2026-01-31`, which includes the whole of January 31), an instant as a moment in that one spelling (for example `filter.startsAt.from=2026-11-20T00:00:00.000Z&filter.startsAt.to=2026-11-20T23:59:59.999Z`, which matches the whole of 20 November: both bounds are inclusive, and a moment cannot be finer than a millisecond). For a bound that leaves its own value out, send `filter.<field>.gt` in place of `.from` or `filter.<field>.lt` in place of `.to`, in the same spelling (for example `filter.price.gt=10&filter.price.lt=20`); on a `date` field `.gt` starts the day after its day and `.lt` ends the day before. A field takes one lower and one upper bound, and a range with no value between its bounds is refused. A filterable `string` or `enum` field takes a range too, in `text` search only (`mode=text`, or left out on a type whose first offered mode is `text`; refused in `semantic` and `hybrid` search): its values are compared character by character, by Unicode code point, so upper case comes before lower case (for example `filter.postcode.from=LS1&filter.postcode.lt=LS3`). A string-range bound is 1 to 128 characters and may contain letters and digits of any alphabet, `_`, `.` and `-` (not first), and is not `AND`, `OR`, `NOT` or `TO` (`to` in any case); a value with spaces or other characters cannot be used as a bound, and nor can one that reads as a number (`10000`, a zero-padded code such as `02134`, `1e5`, `inf`, `infinity` or `nan` in any case), a date (`YYYY-MM-DD`), an IPv4 address (`10.0.0.1`) or `true`/`false`, since a string range compares text only. Bounds are compared in their composed Unicode form (NFC). To match any of several values of a filterable string, enum, number or instant field, send `filter.<field>.in` with 1 to 25 comma-separated values, each at most 128 characters and without a comma, unique and in ascending order (by value when every value is a plain decimal in that shortest form, otherwise in character-code order: `9,010` is in character order, so it is sent `010,9`; for example `filter.city.in=Leeds,York` or `filter.zip.in=9,10`). To leave out the records with a value, send `filter.<field>.ne` with one value, written as for `filter.<field>` (a number in the shortest form a range bound takes), on a filterable string, enum, number, instant or boolean field (for example `filter.city.ne=Leeds`); to leave out the records with any of several values, send `filter.<field>.nin`, written as `filter.<field>.in` is, on a filterable string, enum, number or instant field (for example `filter.city.nin=Leeds,York`); one value may be sent either way. A record with no value for the field is kept by both. Neither applies to a `date` field (a day is a range: use `filter.<field>.from` and `filter.<field>.to`) or an `array` field. At most five fields can have a range, a set or an exclusion, and a field takes only one of `filter.<field>`, a range, `.in`, `.ne` or `.nin`, except a range with `.ne` (for example `filter.price.from=10&filter.price.to=20&filter.price.ne=15`). A search sends at most 100 filter values in all: each exact filter, range bound and `.ne` counts as one, and so does each value of a `.in` or `.nin` set. In a `semantic` or `hybrid` search fewer may fit, because some filters take more than one condition there (a `400` says so); none of them except `filter.<field>` applies to the field a `record`-mode public view publishes by (`publishWhen.field`). There is no total count: page with `offset` while `hasMore` is true. To list the records that match your filters without searching for text, leave out `q` and send at least one filter or a `publishedAfter`/`publishedBefore` bound. While at most 2,000 index entries match, the results come in a fixed order, the same on every page. If more match, or a search limit stops it, the page carries `incompleteResults: true`. It is billed as one text search and uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. `mode` must be left out or be `text`, and the type must offer `text`. Search, with or without `q`, reaches at most the first 240 results of a request; to read every published record of a type, use its public list (by a lookup field; on a type that publishes by a field, by that field, once per published value), which pages with a cursor. To put the results in the order of a field, send `sortBy` with the id of a filterable `number`, `date` or `instant` field of the type, one of the fields its public view publishes, and optionally `order`: `asc` (the default) or `desc`. Records without a value for the field come last in either direction. With no `q`, records with the same value come in the same order on every page. With a `q`, they are ordered by relevance. For example, `filter.startsAt.from=2026-11-20T09:00:00.000Z&sortBy=startsAt` lists the records that start from that moment, soonest first. `q` is optional with `sortBy`. With `sortBy`, `mode` must be left out or be `text`, and the type must offer `text`. An ordered search is billed as one text search. It uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. It puts at most 2,000 matching index entries in order. With a `q`, these are the most relevant. If more match, or a search limit stops it, the page carries `incompleteResults: true`. Records that belong on the page may then be missing. `sortBy` cannot be sent with `near.lat`, `near.lon` and `near.radius`. In JavaScript, `new Date().toISOString()` gives a moment in this spelling, and `new Date('2026-11-20T00:00:00.000Z').toISOString()` is the first moment of 20 November UTC; the last is `2026-11-20T23:59:59.999Z`. If the type sets `publicView.cacheSeconds` above 0, the edge cache keeps the answer to an identical search for up to that long. A page flagged `incompleteResults` that has no results, or that a search limit cut short, is not cached. A bound that changes on every request, such as the current millisecond, makes every search different, so it never hits the cache. Round such a bound, for example to the start of the hour. To search near a place, send `near.lat`, `near.lon` and `near.radius` together, on a type that publishes one location field: with no `q`, the type's published records within the radius are returned nearest first. It is billed as one text search. A flagged page with no results is not billed. The type must offer `text`. With a `q`, the radius filters the results, which keep their usual order. Each result then carries `distanceMeters`. To also keep the records that have no location, send `unlocated=include` with a `q`: they keep their place in the usual order and carry no `distanceMeters`. The centre is rounded to 3 decimal places (about 110 m) and the radius up to the next of 1, 2, 5, 10, 25, 50, 100 or 200 km. Location search is not available on the Free plan, and needs the Geocoding waiver, signed for the tenant by an owner of the account in the developer portal.
+Searches the public records of one type, anonymously. Send a publishable app key as the `k` query parameter. A key that requires tokens also needs a signed token in the `X-Vectros-Public-Token` header. No other credential is accepted. The type must offer public search in the requested `mode`, and only published records are returned, with their public fields only. A `q` matches any of its words by default; to match every word or the words as a phrase, send `textMode=and` or `textMode=phrase`. Common English words such as `and` and `the` are left out of an `or` or `and` match unless `stopwords=none`. In a `text` search the words also match other forms (`invoice` finds `invoices`, `cafe` finds `café`) unless the type indexes without stemming or `stemming=false`; a `hybrid` search matches them as written unless `stemming=true`. To filter by a field the type marks filterable, send it as `filter.<field>` (for example `filter.city=Lisbon`), once per field, with a value of at most 128 characters; on a `date` field the value is a calendar day `YYYY-MM-DD` in UTC and matches that whole day. On an `instant` field the value is a moment in UTC to the millisecond, `YYYY-MM-DDTHH:MM:SS.sssZ` (for example `2026-11-20T09:30:00.000Z`), and matches that exact moment. On an `array` field an exact filter matches a record when any element matches, an element of a `date` array as a calendar day; a set matches the same way on an array of `string`, `number` or `instant` elements; a range on an `array` field is refused. To filter a filterable `number`, `date` or `instant` field by a range, send `filter.<field>.from` and/or `filter.<field>.to` instead (both inclusive; either alone is open on the other side): a number as a plain decimal in its shortest form (no leading or trailing zero, no plus sign, no `-0`, no exponent), at most 15 digits before and after the point (for example `filter.price.from=10&filter.price.to=20.5`), a date as a calendar day `YYYY-MM-DD` in UTC (for example `filter.day.from=2026-01-01&filter.day.to=2026-01-31`, which includes the whole of January 31), an instant as a moment in that one spelling (for example `filter.startsAt.from=2026-11-20T00:00:00.000Z&filter.startsAt.to=2026-11-20T23:59:59.999Z`, which matches the whole of 20 November: both bounds are inclusive, and a moment cannot be finer than a millisecond). For a bound that leaves its own value out, send `filter.<field>.gt` in place of `.from` or `filter.<field>.lt` in place of `.to`, in the same spelling (for example `filter.price.gt=10&filter.price.lt=20`); on a `date` field `.gt` starts the day after its day and `.lt` ends the day before. A field takes one lower and one upper bound, and a range with no value between its bounds is refused. A filterable `string` or `enum` field takes a range too, in `text` search only (`mode=text`, or left out on a type whose first offered mode is `text`; refused in `semantic` and `hybrid` search): its values are compared character by character, by Unicode code point, so upper case comes before lower case (for example `filter.postcode.from=LS1&filter.postcode.lt=LS3`). A string-range bound is 1 to 128 characters and may contain letters and digits of any alphabet, `_`, `.` and `-` (not first), and is not `AND`, `OR`, `NOT` or `TO` (`to` in any case); a value with spaces or other characters cannot be used as a bound, and nor can one that reads as a number (`10000`, a zero-padded code such as `02134`, `1e5`, `inf`, `infinity` or `nan` in any case), a date (`YYYY-MM-DD`), an IPv4 address (`10.0.0.1`) or `true`/`false`, since a string range compares text only. Bounds are compared in their composed Unicode form (NFC). To match any of several values of a filterable string, enum, number or instant field, send `filter.<field>.in` with 1 to 25 comma-separated values, each at most 128 characters and without a comma, unique and in ascending order (by value when every value is a plain decimal in that shortest form, otherwise in character-code order: `9,010` is in character order, so it is sent `010,9`; for example `filter.city.in=Leeds,York` or `filter.zip.in=9,10`). To leave out the records with a value, send `filter.<field>.ne` with one value, written as for `filter.<field>` (a number in the shortest form a range bound takes), on a filterable string, enum, number, instant or boolean field (for example `filter.city.ne=Leeds`); to leave out the records with any of several values, send `filter.<field>.nin`, written as `filter.<field>.in` is, on a filterable string, enum, number or instant field (for example `filter.city.nin=Leeds,York`); one value may be sent either way. A record with no value for the field is kept by both. Neither applies to a `date` field (a day is a range: use `filter.<field>.from` and `filter.<field>.to`) or an `array` field. At most five fields can have a range, a set or an exclusion, and a field takes only one of `filter.<field>`, a range, `.in`, `.ne` or `.nin`, except a range with `.ne` (for example `filter.price.from=10&filter.price.to=20&filter.price.ne=15`). A search sends at most 100 filter values in all: each exact filter, range bound and `.ne` counts as one, and so does each value of a `.in` or `.nin` set. In a `semantic` or `hybrid` search fewer may fit, because some filters take more than one condition there (a `400` says so); none of them except `filter.<field>` applies to the field a `record`-mode public view publishes by (`publishWhen.field`). There is no total count: while `hasMore` is true, get the next page by adding the number of results you received to `offset` (at most 200). Stop when `hasMore` is false or a page has no results. Any search can carry `incompleteResults: true`: some matches may be missing from the page. A flagged page that has no results is not billed. A search over many large inline payloads can also use reads and extra tokens; see the pricing guide. To list the records that match your filters without searching for text, leave out `q` and send at least one filter or a `publishedAfter`/`publishedBefore` bound. While at most 2,000 index entries match, the results come in a fixed order, the same on every page. If more match, or a search limit stops it, the page carries `incompleteResults: true`. It is billed as one text search and uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. `mode` must be left out or be `text`, and the type must offer `text`. Search, with or without `q`, reaches at most the first 240 results of a request; to read every published record of a type, use its public list (by a lookup field; on a type that publishes by a field, by that field, once per published value), which pages with a cursor. To put the results in the order of a field, send `sortBy` with the id of a filterable `number`, `date` or `instant` field of the type, one of the fields its public view publishes, and optionally `order`: `asc` (the default) or `desc`. Records without a value for the field come last in either direction. With no `q`, records with the same value come in the same order on every page. With a `q`, they are ordered by relevance. For example, `filter.startsAt.from=2026-11-20T09:00:00.000Z&sortBy=startsAt` lists the records that start from that moment, soonest first. `q` is optional with `sortBy`. With `sortBy`, `mode` must be left out or be `text`, and the type must offer `text`. An ordered search is billed as one text search. It uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. It puts at most 2,000 matching index entries in order. With a `q`, these are the most relevant. If more match, or a search limit stops it, the page carries `incompleteResults: true`. Records that belong on the page may then be missing. `sortBy` cannot be sent with `near.lat`, `near.lon` and `near.radius`. In JavaScript, `new Date().toISOString()` gives a moment in this spelling, and `new Date('2026-11-20T00:00:00.000Z').toISOString()` is the first moment of 20 November UTC; the last is `2026-11-20T23:59:59.999Z`. If the type sets `publicView.cacheSeconds` above 0, the edge cache keeps the answer to an identical search for up to that long. An answer to a key that requires tokens is never cached. A page flagged `incompleteResults` is cached only if it has results and is flagged because more than 2,000 index entries match. A bound that changes on every request, such as the current millisecond, makes every search different, so it never hits the cache. Round such a bound, for example to the start of the hour. To search near a place, send `near.lat`, `near.lon` and `near.radius` together, on a type that publishes one location field: with no `q`, the type's published records within the radius are returned nearest first. It is billed as one text search. The type must offer `text`. With a `q`, the radius filters the results, which keep their usual order. Each result then carries `distanceMeters`. To also keep the records that have no location, send `unlocated=include` with a `q`: they keep their place in the usual order and carry no `distanceMeters`. The center is rounded to 3 decimal places (about 110 m) and the radius up to the next of 1, 2, 5, 10, 25, 50, 100 or 200 km. Location search is not available on the Free plan, and needs the Geocoding waiver, signed for the tenant by an owner of the account in the developer portal.
 </dd>
 </dl>
 </dd>
@@ -14829,7 +15696,7 @@ client.public.search_public_records(
 <dl>
 <dd>
 
-**offset:** `typing.Optional[int]` — How many results to skip, 0 to 200 (default 0).
+**offset:** `typing.Optional[int]` — How many results to skip, 0 to 200 (default 0). For the next page, add the number of results you received to this value.
     
 </dd>
 </dl>
@@ -14933,7 +15800,7 @@ client.public.search_public_records(
 <dl>
 <dd>
 
-**near_radius:** `typing.Optional[int]` — The search radius in whole metres, 1 to 200000. Send with `near.lat` and `near.lon`.
+**near_radius:** `typing.Optional[int]` — The search radius in whole meters, 1 to 200000. Send with `near.lat` and `near.lon`.
     
 </dd>
 </dl>
@@ -15106,6 +15973,86 @@ client.triggers.list_trigger_failures(
 </dl>
 </details>
 
+<details><summary><code>client.triggers.<a href="src/vectros/triggers/client.py">rerun_trigger_failure</a>(...) -> TriggerFailureResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Starts one failed run of a `CREATE` rule again, once its cause is fixed. The script gets the record as it is now, with the rule, the script version and the permissions that are in force now. The answer comes before the run: if the run succeeds, the failure entry is removed; if it fails, the entry shows the new reason and `rerunRequestedAt` is gone. If by then the rule no longer fires on `CREATE` for this type, the record is gone or triggers are turned off, nothing runs: `rerunRequestedAt` is gone and the old reason stays.
+
+**A start is tried once.** The platform does not wait at a rate or concurrency limit and does not retry a failure; start it again yourself. If the platform itself is interrupted during the run, the script can run twice.
+
+**A call the first run already made can be made again.** It carries the same `Idempotency-Key` while its destination, method, path, query, body and position among the run's calls are unchanged. After an `INTERNAL_ERROR`, first check whether the first run's writes are there.
+
+Costs 0.06 credits for each accepted request, plus the run at the usual price.
+
+Requires the `triggers:u` scope, and permissions that cover the rule's own.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from vectros import VectrosApi
+
+client = VectrosApi(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.triggers.rerun_trigger_failure(
+    id="9f3c1e7b2a5d8460c1e9a7b4d20f8365e4a1c9d2b7f03a4e586c9e2f1d0a7b3c",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**id:** `str` — The failure entry's id.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 <details><summary><code>client.triggers.<a href="src/vectros/triggers/client.py">list_triggers</a>(...) -> TriggerRulePage</code></summary>
 <dl>
 <dd>
@@ -15198,7 +16145,7 @@ client.triggers.list_triggers(
 <dl>
 <dd>
 
-Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one of the same name to the submitted shape. Once declared, the rule fires: a record write on the named schema dispatches the referenced script, which runs asynchronously under this rule's own grant. Because that grant is executed, a scoped credential may not declare a trigger whose grant exceeds its own — such a request is rejected with a `403`, and a `roleIds` entry that does not resolve in this context with a `400`. Requires the `triggers:c` scope (also `triggers:u` when `?upsert=true` matches an existing row). `name`, `firingSource`, `scriptRef`, `fields` and exactly one of `scopes` or `roleIds` are required when declaring a rule.
+Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one of the same name to the submitted shape. Once declared, the rule fires: a record write on the named schema, or the rule's schedule, dispatches the referenced script, which runs asynchronously under this rule's own grant. Because that grant is executed, a scoped credential may not declare a trigger whose grant exceeds its own — such a request is rejected with a `403`, and a `roleIds` entry that does not resolve in this context with a `400`. Requires the `triggers:c` scope (also `triggers:u` when `?upsert=true` matches an existing row). `name`, `scriptRef`, `fields`, exactly one of `firingSource` or `schedule`, and exactly one of `scopes` or `roleIds` are required when declaring a rule.
 </dd>
 </dl>
 </dd>
@@ -15286,6 +16233,22 @@ client.triggers.create_trigger(
 <dl>
 <dd>
 
+**schedule:** `typing.Optional[ScheduleRequest]` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**paused:** `typing.Optional[bool]` — Stops a rule that has a `schedule` without deleting it. A run already in progress finishes; one that has not started, or is waiting to be tried again, is dropped. When you set it back to false the rule continues from its next scheduled time, and does not make up times that passed while it was paused. Omit it to keep the current value, including on `POST ?upsert=true`; a new rule is not paused. Not supported with `firingSource`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
 **role_ids:** `typing.Optional[typing.List[str]]` — Role composition — the trigger's principal is granted each named role's clauses, concatenated in the order listed. Mutually exclusive with 'scopes'; provide exactly one.
     
 </dd>
@@ -15302,7 +16265,7 @@ client.triggers.create_trigger(
 <dl>
 <dd>
 
-**manifest:** `typing.Optional[typing.List[str]]` — Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+**manifest:** `typing.Optional[typing.List[str]]` — Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment', 'setIf', 'deleteIf' and 'check'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
     
 </dd>
 </dl>
@@ -15310,7 +16273,7 @@ client.triggers.create_trigger(
 <dl>
 <dd>
 
-**principal_id:** `typing.Optional[str]` — The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+**principal_id:** `typing.Optional[str]` — The service user this rule runs as, as `usr_<user id>`. It must have an active access profile in this app context. Required for a rule with a `schedule`; a rule with a `firingSource` is accepted without it, but every run fails as `PRINCIPAL_UNRESOLVED`. The CLI sets it for a trigger declared in a blueprint; set it yourself for a rule you create through the API.
     
 </dd>
 </dl>
@@ -15486,6 +16449,22 @@ client.triggers.update_trigger(
 <dl>
 <dd>
 
+**schedule:** `typing.Optional[ScheduleRequest]` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**paused:** `typing.Optional[bool]` — Stops a rule that has a `schedule` without deleting it. A run already in progress finishes; one that has not started, or is waiting to be tried again, is dropped. When you set it back to false the rule continues from its next scheduled time, and does not make up times that passed while it was paused. Omit it to keep the current value, including on `POST ?upsert=true`; a new rule is not paused. Not supported with `firingSource`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
 **script_ref:** `typing.Optional[ScriptRefRequest]` 
     
 </dd>
@@ -15510,7 +16489,7 @@ client.triggers.update_trigger(
 <dl>
 <dd>
 
-**manifest:** `typing.Optional[typing.List[str]]` — Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+**manifest:** `typing.Optional[typing.List[str]]` — Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment', 'setIf', 'deleteIf' and 'check'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
     
 </dd>
 </dl>
@@ -15526,7 +16505,7 @@ client.triggers.update_trigger(
 <dl>
 <dd>
 
-**principal_id:** `typing.Optional[str]` — The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+**principal_id:** `typing.Optional[str]` — The service user this rule runs as, as `usr_<user id>`. It must have an active access profile in this app context. Required for a rule with a `schedule`; a rule with a `firingSource` is accepted without it, but every run fails as `PRINCIPAL_UNRESOLVED`. The CLI sets it for a trigger declared in a blueprint; set it yourself for a rule you create through the API.
     
 </dd>
 </dl>
@@ -15566,7 +16545,7 @@ client.triggers.update_trigger(
 <dl>
 <dd>
 
-Permanently deletes one trigger rule by ID. Requires the `triggers:d` scope.
+Permanently deletes one trigger rule by ID. Requires the `triggers:d` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 </dd>
 </dl>
 </dd>

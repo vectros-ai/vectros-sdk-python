@@ -15,7 +15,7 @@ class DeletionCertificateResidual(UniversalBaseModel):
 
     store: typing.Optional[str] = pydantic.Field(default=None)
     """
-    `searchIndex` (the search index storage), `storedFileVersions` (earlier versions of stored files), `backupCopies` (the backup and recovery copies the platform keeps for a limited time and then removes automatically) or `exports` (a data export taken before a context delete or an end-subject erasure: kept for 7 days after it completes, and each of its files is deleted at most 10 days after it was written).
+    `searchIndex` (the search index storage), `storedFileVersions` (earlier versions of stored files, and working copies made while a file is being read), `backupCopies` (the backup and recovery copies the platform keeps for a limited time and then removes automatically) or `exports` (a data export taken before a context delete or an end-subject erasure: kept for 7 days after it completes, and each of its files is deleted at most 10 days after it was written).
     """
 
     days: typing.Optional[int] = pydantic.Field(default=None)

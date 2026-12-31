@@ -40,7 +40,7 @@ class SchemaBackfill(UniversalBaseModel):
 
     examined: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Records read so far.
+    Records checked so far. Each is charged (see Pricing).
     """
 
     changed: typing.Optional[int] = pydantic.Field(default=None)
@@ -50,7 +50,7 @@ class SchemaBackfill(UniversalBaseModel):
 
     unchanged: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Records that already matched and were not changed or charged.
+    Records that already matched and were not changed. Only their check is charged.
     """
 
     failed: typing.Optional[int] = pydantic.Field(default=None)
@@ -78,7 +78,7 @@ class SchemaBackfill(UniversalBaseModel):
     ] = None
     credits: typing.Optional[float] = pydantic.Field(default=None)
     """
-    Credits charged so far (for a dry run: the estimated charge for the whole backfill at current prices, based on your records as they were read). The charge for text over 2 KB is not included: it is charged separately, when the text is indexed.
+    Credits charged so far, for checking records and for changing them (for a dry run: the estimated charge for the whole backfill at current prices, its check included, based on your records as they were read; the dry run itself costs one setup operation and the price of the records it checks). The charge for text over 2 KB is not included: it is charged separately, when the text is indexed.
     """
 
     failure_reason: typing_extensions.Annotated[

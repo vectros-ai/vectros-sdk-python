@@ -83,7 +83,7 @@ class ExportRequestResponse(UniversalBaseModel):
         FieldMetadata(alias="failureReason"),
         pydantic.Field(
             alias="failureReason",
-            description="Reason the export failed, when `status` is `failed`: `size_limit_exceeded` (past the plan's export size), `time_limit_exceeded` (still running 2 days after it was accepted), `account_not_active` (the account was suspended or closed while it ran) or `internal_error` (a platform failure: not counted toward the daily number of exports). A failed export is never charged. `revoked_after_erasure`: this export contains data that was erased or deleted after the export started. Start a new export. A `completed` export with this reason keeps its status but no longer returns download URLs; one still running is `failed` with it. Null otherwise.",
+            description="Reason the export failed, when `status` is `failed`: `size_limit_exceeded` (past the plan's export size), `time_limit_exceeded` (still running 2 days after it was accepted), `account_not_active` (the account was suspended or closed while it ran) or `internal_error` (a platform failure: not counted toward the daily number of exports). A failed export is never charged. `revoked_after_erasure`: this is an export of one person's data, and that person was erased after it started. A `completed` export with this reason keeps its status but no longer returns download URLs; one still running is `failed` with it. Null otherwise.",
         ),
     ] = None
     manifest: typing.Optional[ExportManifest] = None

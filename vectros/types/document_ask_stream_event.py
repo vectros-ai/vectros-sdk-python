@@ -25,6 +25,12 @@ class DocumentAskStreamEvent_DocumentContext(UniversalBaseModel):
     document_id: typing_extensions.Annotated[str, FieldMetadata(alias="documentId"), pydantic.Field(alias="documentId")]
     title: typing.Optional[str] = None
     text_bytes: typing_extensions.Annotated[int, FieldMetadata(alias="textBytes"), pydantic.Field(alias="textBytes")]
+    text_source: typing_extensions.Annotated[
+        typing.Optional[str], FieldMetadata(alias="textSource"), pydantic.Field(alias="textSource")
+    ] = None
+    ocr_confidence: typing_extensions.Annotated[
+        typing.Optional[float], FieldMetadata(alias="ocrConfidence"), pydantic.Field(alias="ocrConfidence")
+    ] = None
     model: str
 
     if IS_PYDANTIC_V2:

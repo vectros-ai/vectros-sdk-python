@@ -7,13 +7,14 @@ import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .firing_source_request import FiringSourceRequest
+from .schedule_request import ScheduleRequest
 from .scope_clause import ScopeClause
 from .script_ref_request import ScriptRefRequest
 
 
 class TriggerRuleResponse(UniversalBaseModel):
     """
-    A declared trigger rule. A record write on the named schema runs the referenced script asynchronously under this rule's own grant.
+    A declared trigger rule. A record write on the named schema, or the rule's schedule, runs the referenced script asynchronously under this rule's own grant.
     """
 
     id: typing.Optional[str] = pydantic.Field(default=None)
@@ -28,6 +29,28 @@ class TriggerRuleResponse(UniversalBaseModel):
 
     firing_source: typing_extensions.Annotated[
         typing.Optional[FiringSourceRequest], FieldMetadata(alias="firingSource"), pydantic.Field(alias="firingSource")
+    ] = None
+    schedule: typing.Optional[ScheduleRequest] = None
+    paused: typing.Optional[bool] = pydantic.Field(default=None)
+    """
+    Whether a rule with a `schedule` is paused, by you or by the platform (see `pausedReason`). Absent when a record change fires the rule.
+    """
+
+    paused_reason: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="pausedReason"),
+        pydantic.Field(
+            alias="pausedReason",
+            description="Why the platform paused this rule: the `category`, as in `GET /v1/trigger-failures`, of the last of 100 refused runs in a row. Fix the cause, then send `paused: false`. Absent when the rule is not paused, or when you paused it.",
+        ),
+    ] = None
+    next_run_at: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="nextRunAt"),
+        pydantic.Field(
+            alias="nextRunAt",
+            description="The next time in the rule's `schedule`, as an ISO-8601 UTC timestamp. The run starts at or shortly after it. Absent while the rule is paused and when a record change fires it.",
+        ),
     ] = None
     script_ref: typing_extensions.Annotated[
         typing.Optional[ScriptRefRequest], FieldMetadata(alias="scriptRef"), pydantic.Field(alias="scriptRef")

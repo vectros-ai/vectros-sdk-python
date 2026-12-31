@@ -103,7 +103,7 @@ class RagSearch(UniversalBaseModel):
         FieldMetadata(alias="requireComplete"),
         pydantic.Field(
             alias="requireComplete",
-            description="Require complete retrieval. When true, if a search backend is unavailable the request returns HTTP 503 before any answer is streamed, rather than grounding the answer on partial results. Defaults to false, in which case an outage degrades to the surviving search engine and the `search_results` event reports `degraded: true`. Set this to true when an answer grounded on incomplete retrieval is unacceptable.",
+            description="Require complete retrieval. When true, if a search backend is unavailable the request returns HTTP 503 before any answer is streamed, rather than grounding the answer on partial results. Defaults to false, in which case an outage degrades to the surviving search engine and the `search_results` event reports `degraded: true`. Set this to true when an answer grounded on incomplete retrieval is unacceptable. If you have more memberships than one request reads, the call is refused with a `400` `MEMBERSHIPS_LIMITED` instead; trying again does not help. Any other answer that would carry `incompleteResults: true` is refused with a `503`.",
         ),
     ] = None
     stopwords: typing.Optional[RagSearchStopwords] = pydantic.Field(default=None)

@@ -33,9 +33,17 @@ class AgentDefinitionRequest(UniversalBaseModel):
 
     model: str = pydantic.Field()
     """
-    The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`.
+    The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`. With `providerAlias`, the provider's own model id instead, 1 to 200 characters, which Vectros does not check.
     """
 
+    provider_alias: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="providerAlias"),
+        pydantic.Field(
+            alias="providerAlias",
+            description="Runs the agent on your own model provider: the alias of one of your provider configurations, exactly as stored. `model` is then the provider's own model id. Every model call of a run sends that provider the system prompt, the run's input, the tool definitions and the conversation so far, tool results included; an Anthropic-type provider is also sent the reasoning in the model's earlier tool-calling replies, where possible. An owner must have signed version 3 or later of the provider waiver and, if your account has accepted the Business Associate Agreement with Vectros in the developer portal, attested on the configuration. This is checked when the agent is saved, when a run starts and before each model call. Your credential needs `inference:r`, and so does the one that starts a run. Cannot be combined with `budget` or the `rag_ask` tool. Leave it out to run on a platform model; an update that leaves it out removes it.",
+        ),
+    ] = None
     system: typing.Optional[str] = pydantic.Field(default=None)
     """
     The agent's system prompt. At most 32,000 characters.

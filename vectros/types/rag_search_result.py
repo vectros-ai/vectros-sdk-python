@@ -25,7 +25,7 @@ class RagSearchResult(UniversalBaseModel):
         FieldMetadata(alias="externalId"),
         pydantic.Field(
             alias="externalId",
-            description="The externalId you supplied for the source item at ingestion, if any. Null when the item was ingested without one, or when its search entry does not hold it yet; updating or reindexing the item adds it.",
+            description="The `externalId` you supplied for the source item, if any. Null when the item has none.",
         ),
     ] = None
     score: float = pydantic.Field()
@@ -54,7 +54,7 @@ class RagSearchResult(UniversalBaseModel):
         FieldMetadata(alias="chunkText"),
         pydantic.Field(
             alias="chunkText",
-            description="The specific chunk of text that matched the query — the narrowest snippet, useful for citation.",
+            description="The specific chunk of text that matched the query — the narrowest snippet, useful for citation. It, `contextText` and `snippet` can be null when the text of the record or document has changed since it was indexed, until the new text is indexed.",
         ),
     ] = None
     context_text: typing_extensions.Annotated[
@@ -86,6 +86,22 @@ class RagSearchResult(UniversalBaseModel):
             description="The name of the schema type the matched item is bound to: the record type of a record, or the schema type of a document that has a schema. Null for a document ingested without a schema.",
         ),
     ] = None
+    text_source: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="textSource"),
+        pydantic.Field(
+            alias="textSource",
+            description="Where a document's text came from: `EXTRACTED` (the file's own text), `OCR` (read from scanned pages or an image) or `MIXED` (both). Null for a record, for a document that was sent as text, and for a document whose `ocr` is `off`.",
+        ),
+    ] = None
+    ocr_confidence: typing_extensions.Annotated[
+        typing.Optional[float],
+        FieldMetadata(alias="ocrConfidence"),
+        pydantic.Field(
+            alias="ocrConfidence",
+            description="The mean confidence, from 0 to 1, of the words OCR read in the document. Null for a record, and when OCR read no words.",
+        ),
+    ] = None
     metadata: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)
     """
     Metadata you supplied on the source document, such as its title, folder id, or custom tags.
@@ -95,6 +111,14 @@ class RagSearchResult(UniversalBaseModel):
         typing.Optional[str],
         FieldMetadata(alias="createdAt"),
         pydantic.Field(alias="createdAt", description="The result's creation timestamp, as an ISO-8601 UTC timestamp."),
+    ] = None
+    index_coverage: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="indexCoverage"),
+        pydantic.Field(
+            alias="indexCoverage",
+            description="How much of this item's text search covers. `FULL`: all the text that was read from the file. A file that yielded no text is also `FULL`, and so is a PDF whose scanned pages were not read: see the document's `ocr` and `extraction`. `PARTIAL`: not all of it; the rest is not found by search (`indexCoverageReason` on the document, when present, says why). Values may be added; treat a value you do not know as `PARTIAL`.",
+        ),
     ] = None
 
     if IS_PYDANTIC_V2:

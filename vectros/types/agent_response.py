@@ -54,9 +54,17 @@ class AgentResponse(UniversalBaseModel):
 
     model: typing.Optional[str] = pydantic.Field(default=None)
     """
-    The model the agent runs on.
+    The model the agent runs on: a model catalog id or, with `providerAlias`, the provider's own model id.
     """
 
+    provider_alias: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="providerAlias"),
+        pydantic.Field(
+            alias="providerAlias",
+            description="The alias of the provider configuration the agent's model calls go to. Absent when the agent runs on a platform model.",
+        ),
+    ] = None
     system: typing.Optional[str] = pydantic.Field(default=None)
     """
     The agent's system prompt.

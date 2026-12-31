@@ -26,7 +26,7 @@ class SearchResult(UniversalBaseModel):
         FieldMetadata(alias="externalId"),
         pydantic.Field(
             alias="externalId",
-            description="The `externalId` you supplied for the source item at ingestion, if any. Null when the item was ingested without one, or when its search entry does not hold it yet; updating or reindexing the item adds it.",
+            description="The `externalId` you supplied for the source item, if any. Null when the item has none.",
         ),
     ] = None
     score: typing.Optional[float] = pydantic.Field(default=None)
@@ -55,7 +55,7 @@ class SearchResult(UniversalBaseModel):
         FieldMetadata(alias="chunkText"),
         pydantic.Field(
             alias="chunkText",
-            description="The exact text chunk that matched the query. Pass this to your model as the retrieved context.",
+            description="The exact text chunk that matched the query. Pass this to your model as the retrieved context. It, `contextText` and `snippet` can be null when the text of the record or document has changed since it was indexed, until the new text is indexed.",
         ),
     ] = None
     context_text: typing_extensions.Annotated[
@@ -81,7 +81,7 @@ class SearchResult(UniversalBaseModel):
     ] = None
     metadata: typing.Optional[typing.Dict[str, typing.Any]] = pydantic.Field(default=None)
     """
-    The metadata you supplied for this item when you ingested it, such as its title, folder ID, and any custom fields you included.
+    The metadata this item has now, such as its title, folder ID, and any custom fields you included.
     """
 
     created_at: typing_extensions.Annotated[
@@ -98,6 +98,14 @@ class SearchResult(UniversalBaseModel):
         pydantic.Field(
             alias="distanceMeters",
             description="The great-circle distance in meters, rounded to 0.1 m, from the `$near` point to this item's location. Present only when the request has a `$near` filter.",
+        ),
+    ] = None
+    index_coverage: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="indexCoverage"),
+        pydantic.Field(
+            alias="indexCoverage",
+            description="How much of this item's text search covers. `FULL`: all the text that was read from the file. A file that yielded no text is also `FULL`, and so is a PDF whose scanned pages were not read: see the document's `ocr` and `extraction`. `PARTIAL`: not all of it; the rest is not found by search (`indexCoverageReason` on the document, when present, says why). Values may be added; treat a value you do not know as `PARTIAL`.",
         ),
     ] = None
 

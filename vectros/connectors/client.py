@@ -9,6 +9,7 @@ from ..types.connector_idp_patch_body import ConnectorIdpPatchBody
 from ..types.connector_page import ConnectorPage
 from ..types.connector_response import ConnectorResponse
 from ..types.connector_session_page import ConnectorSessionPage
+from ..types.connector_sign_ins_response import ConnectorSignInsResponse
 from .raw_client import AsyncRawConnectorsClient, RawConnectorsClient
 from .types.connector_request_posture import ConnectorRequestPosture
 from .types.connector_update_request_posture import ConnectorUpdateRequestPosture
@@ -409,6 +410,40 @@ class ConnectorsClient:
         _response = self._raw_client.delete_connector_session(
             connector_id, session_id, user_id=user_id, request_options=request_options
         )
+        return _response.data
+
+    def get_connector_sign_ins(
+        self, connector_id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> ConnectorSignInsResponse:
+        """
+        Returns when a sign-in through this connector was last sent to the identity provider, came back and completed, and when each kind of problem last happened, over the past 30 days. Use it to find out why members cannot sign in. It names no member. A time is recorded at most once a minute. Requires a root API key or the provisioning capability. A credential confined to one app context sees only that context's connector; any other reads as not found.
+
+        Parameters
+        ----------
+        connector_id : str
+            The connector's ID.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        ConnectorSignInsResponse
+            The connector's sign-in outcomes.
+
+        Examples
+        --------
+        from vectros import VectrosApi
+
+        client = VectrosApi(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+        client.connectors.get_connector_sign_ins(
+            connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+        )
+        """
+        _response = self._raw_client.get_connector_sign_ins(connector_id, request_options=request_options)
         return _response.data
 
     def set_connector_idp_client_secret(
@@ -941,6 +976,48 @@ class AsyncConnectorsClient:
         _response = await self._raw_client.delete_connector_session(
             connector_id, session_id, user_id=user_id, request_options=request_options
         )
+        return _response.data
+
+    async def get_connector_sign_ins(
+        self, connector_id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> ConnectorSignInsResponse:
+        """
+        Returns when a sign-in through this connector was last sent to the identity provider, came back and completed, and when each kind of problem last happened, over the past 30 days. Use it to find out why members cannot sign in. It names no member. A time is recorded at most once a minute. Requires a root API key or the provisioning capability. A credential confined to one app context sees only that context's connector; any other reads as not found.
+
+        Parameters
+        ----------
+        connector_id : str
+            The connector's ID.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        ConnectorSignInsResponse
+            The connector's sign-in outcomes.
+
+        Examples
+        --------
+        import asyncio
+
+        from vectros import AsyncVectrosApi
+
+        client = AsyncVectrosApi(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+
+
+        async def main() -> None:
+            await client.connectors.get_connector_sign_ins(
+                connector_id="con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.get_connector_sign_ins(connector_id, request_options=request_options)
         return _response.data
 
     async def set_connector_idp_client_secret(

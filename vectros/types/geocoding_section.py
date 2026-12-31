@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class GeocodingSection(UniversalBaseModel):
     """
-    Address geocoding activity for the period
+    Address geocoding: the addresses the geocoding provider looked up for your `geo` fields this period, at 1 credit each, whether or not it found them, charged when the result is written to the record. Coordinates you send yourself are never charged, an address already looked up in the same app context is normally reused without a new lookup, and a lookup that errors or times out, or whose result is not written to the record (the record changed or was deleted first, or the coordinates would exceed the search-index limit), is not charged. A location the provider reports as being in Japan is not stored and is not charged.
     """
 
     geocodes: typing.Optional[int] = pydantic.Field(default=None)

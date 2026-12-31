@@ -22,7 +22,7 @@ class SearchResultsEvent(UniversalBaseModel):
 
     results: typing.List[RagSearchResult] = pydantic.Field()
     """
-    The ranked results used to ground the model's answer. An empty array means nothing matched.
+    The ranked results used to ground the model's answer. An empty array means that nothing matched, unless `incompleteResults` is true.
     """
 
     total_results: typing_extensions.Annotated[
@@ -30,7 +30,7 @@ class SearchResultsEvent(UniversalBaseModel):
         FieldMetadata(alias="totalResults"),
         pydantic.Field(
             alias="totalResults",
-            description="The total number of matches found, which may exceed the number of `results` returned when a result limit is applied.",
+            description="The approximate number of matches, not a count of every match. It does not say whether there are more results: use `hasMore`.",
         ),
     ]
     search_time_ms: typing_extensions.Annotated[
@@ -40,7 +40,7 @@ class SearchResultsEvent(UniversalBaseModel):
     ]
     degraded: typing.Optional[bool] = pydantic.Field(default=None)
     """
-    True when one search backend was unavailable and these results came from the remaining engine only (for example, keyword search degraded to semantic-only during an outage). The grounding context may be less complete in this case.
+    True when one search backend was unavailable and these results came from the remaining engine only (for example, keyword search degraded to semantic-only during an outage). The grounding context may be less complete in this case. Also true for a hybrid search with a text bound in a range filter, which only keyword search can apply. A bound on a date or instant field is not a text bound when you send `typeName`. With `requireComplete` that search is a `400`.
     """
 
     degraded_legs: typing_extensions.Annotated[
@@ -48,7 +48,7 @@ class SearchResultsEvent(UniversalBaseModel):
         FieldMetadata(alias="degradedLegs"),
         pydantic.Field(
             alias="degradedLegs",
-            description="Which retrieval legs were unavailable: `text` (keyword) and/or `vector` (semantic). Empty when retrieval was not degraded.",
+            description="Which retrieval legs were unavailable or could not apply the filter: `text` (keyword) and/or `vector` (semantic). Empty when retrieval was not degraded.",
         ),
     ] = None
     has_more: typing_extensions.Annotated[
@@ -59,6 +59,22 @@ class SearchResultsEvent(UniversalBaseModel):
             description="True when more matching results may exist than `results` returned — raise `search.limit` (maximum 100) or narrow your filters.",
         ),
     ]
+    incomplete_results: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="incompleteResults"),
+        pydantic.Field(
+            alias="incompleteResults",
+            description="True when results you can read may be missing: some possible results could not be checked against your filters and were left out, or you have more memberships than one request reads (`incompleteReasons` then says `memberships_limited`). Absent otherwise.",
+        ),
+    ] = None
+    incomplete_reasons: typing_extensions.Annotated[
+        typing.Optional[typing.List[str]],
+        FieldMetadata(alias="incompleteReasons"),
+        pydantic.Field(
+            alias="incompleteReasons",
+            description="Why results may be missing. `memberships_limited`: you have more memberships than one request reads, so results you can read only through the others are left out.",
+        ),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

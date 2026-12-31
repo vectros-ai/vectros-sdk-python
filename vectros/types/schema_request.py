@@ -14,6 +14,7 @@ from .render_hint_def import RenderHintDef
 from .schema_request_allowed_surfaces_item import SchemaRequestAllowedSurfacesItem
 from .schema_request_file_profile import SchemaRequestFileProfile
 from .schema_request_index_mode import SchemaRequestIndexMode
+from .schema_request_ocr import SchemaRequestOcr
 from .schema_request_stemming import SchemaRequestStemming
 from .schema_request_storage_profile import SchemaRequestStorageProfile
 from .write_policy import WritePolicy
@@ -68,7 +69,7 @@ class SchemaRequest(UniversalBaseModel):
     ] = None
     capabilities: typing.Optional[typing.Dict[str, bool]] = pydantic.Field(default=None)
     """
-    Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
+    Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record or a document leaves only its tombstone, with no `deleteVersionId`. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
     """
 
     index_mode: typing_extensions.Annotated[
@@ -84,7 +85,7 @@ class SchemaRequest(UniversalBaseModel):
         FieldMetadata(alias="storageProfile"),
         pydantic.Field(
             alias="storageProfile",
-            description="Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are externalized to S3, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: always externalize to S3, which lifts the 400 KB item-size ceiling. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.",
+            description="Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are kept in secondary storage, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: the payload is always kept in secondary storage, whatever its size; this lifts the 400 KB limit. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.",
         ),
     ] = None
     start_backfill: typing_extensions.Annotated[
@@ -116,7 +117,7 @@ class SchemaRequest(UniversalBaseModel):
         FieldMetadata(alias="maxBytes"),
         pydantic.Field(
             alias="maxBytes",
-            description="With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 10485760 (10 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).",
+            description="With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 26214400 (25 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).",
         ),
     ] = None
     content_types: typing_extensions.Annotated[
@@ -161,12 +162,17 @@ class SchemaRequest(UniversalBaseModel):
             description='The id of an existing schema this one is a CUSTOMIZATION of, when a schema named `typeName` already exists in this context — required in that case (a same-named schema without it is rejected: "specify basedOn"), and must be omitted when this create is the FIRST schema under that name (it becomes that name\'s shared base, and must be created with no `userId`/`scopes` — a root/unscoped credential). Must point directly at the base (one hop); a schema that itself declares `basedOn` is rejected. Immutable once set.',
         ),
     ] = None
+    ocr: typing.Optional[SchemaRequestOcr] = pydantic.Field(default=None)
+    """
+    The default `ocr` (`on` or `off`) for documents of this type that are uploaded without one. When the type sets none, the default is `on` for a document that is indexed and `off` for one whose `indexMode` is `NONE`. `on` applies only when the upload stores its text (`storeText`) and the document's filterable fields leave room for the OCR ones; otherwise the document gets `off`. Can be set only on a type whose `allowedSurfaces` includes `document`. On update, omit it to keep it; null removes it.
+    """
+
     recovery_window_days: typing_extensions.Annotated[
         typing.Optional[int],
         FieldMetadata(alias="recoveryWindowDays"),
         pydantic.Field(
             alias="recoveryWindowDays",
-            description="How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.",
+            description="How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; data in primary storage, including small inline bodies, is still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.",
         ),
     ] = None
     exclude_from_person_export: typing_extensions.Annotated[

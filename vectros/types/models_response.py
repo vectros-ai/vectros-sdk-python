@@ -11,12 +11,12 @@ from .model_info import ModelInfo
 
 class ModelsResponse(UniversalBaseModel):
     """
-    The platform model catalog plus the default model alias.
+    The models that at least one plan includes, plus the default model alias.
     """
 
     models: typing.List[ModelInfo] = pydantic.Field()
     """
-    The models in the platform catalog.
+    Every model that at least one plan includes.
     """
 
     default_model: typing_extensions.Annotated[

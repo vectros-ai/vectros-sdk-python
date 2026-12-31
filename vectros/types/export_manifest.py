@@ -95,7 +95,7 @@ class ExportManifest(UniversalBaseModel):
         FieldMetadata(alias="incompleteReasons"),
         pydantic.Field(
             alias="incompleteReasons",
-            description="Why the export is not complete, when it is not: `rows_withheld` (a row whose schema, or an agent version whose agent, is unavailable), `payloads_not_hydrated`, `files_unreadable`, `walk_probe_found_missed_rows`, `walk_probe_found_unclassified_model` or, for a subject export, `subject_removed` (the person was erased or deleted before the export finished). `manifest.json` has the details.",
+            description="Why the export is not complete, when it is not: `rows_withheld` (a row that could not be read, a row whose schema is unavailable, or an agent version whose agent is unavailable), `payloads_not_hydrated`, `files_unreadable`, `walk_probe_found_missed_rows`, `walk_probe_found_unclassified_model` or, for a subject export, `subject_removed` (the person was erased or deleted before the export finished). `manifest.json` has the details.",
         ),
     ] = None
     reveal_sensitive: typing_extensions.Annotated[
@@ -132,7 +132,7 @@ class ExportManifest(UniversalBaseModel):
         FieldMetadata(alias="externalizedPayloads"),
         pydantic.Field(
             alias="externalizedPayloads",
-            description="How many exported records and documents have a payload stored outside the table (storage profile `LARGE_PAYLOAD`, or a `STANDARD` payload of 4 KB or more). Each counts as at least 8,000 bytes in the export's charge.",
+            description="How many exported records and documents have a payload in secondary storage (storage profile `LARGE_PAYLOAD`, or a `STANDARD` payload of 4 KB or more). Each counts as at least 8,000 bytes in the export's charge.",
         ),
     ] = None
     rows_excluded_from_person_export: typing_extensions.Annotated[

@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class RunBudget(UniversalBaseModel):
     """
-    A budget for one run, which may only lower the agent's.
+    A budget for one run, which may only lower the agent's. Not accepted for an agent with a `providerAlias`.
     """
 
     max_inference_cents: typing_extensions.Annotated[

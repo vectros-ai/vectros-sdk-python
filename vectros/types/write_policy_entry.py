@@ -25,7 +25,7 @@ class WritePolicyEntry(UniversalBaseModel):
 
     paths: typing.Optional[typing.List[str]] = pydantic.Field(default=None)
     """
-    How the script may be running when it writes: `execute` (a direct run), `trigger` (a trigger rule named in `ruleIds`) or `tool` (an agent named in `agentIds`). Defaults to `["execute"]`.
+    How the script may be running when it writes: `execute` (a direct run), `trigger` (a trigger rule named in `ruleIds`), `tool` (an agent named in `agentIds`) or `migration` (any migration that runs this script version). Defaults to `["execute"]`.
     """
 
     rule_ids: typing_extensions.Annotated[

@@ -106,6 +106,14 @@ class IssuerResponse(UniversalBaseModel):
             description="Extra `aud` values accepted on an ID token presented to confirm a recent sign-in before an end user deletes their own account, beyond `audience`. Absent when none are configured.",
         ),
     ] = None
+    authorized_parties: typing_extensions.Annotated[
+        typing.Optional[typing.List[str]],
+        FieldMetadata(alias="authorizedParties"),
+        pydantic.Field(
+            alias="authorizedParties",
+            description="The client ids allowed to request tokens for this registration (a token's `azp` claim). If your provider sends no `azp`, this setting cannot tell your apps apart: register a separate audience for each app. Absent when any is accepted.",
+        ),
+    ] = None
     restricted_to_domain: typing_extensions.Annotated[
         typing.Optional[str],
         FieldMetadata(alias="restrictedToDomain"),

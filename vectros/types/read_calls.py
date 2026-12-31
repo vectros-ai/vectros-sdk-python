@@ -15,7 +15,7 @@ class ReadCalls(UniversalBaseModel):
 
     used: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Read (GET) calls this period
+    Read calls this period, including the extra reads of searches over large inline payloads
     """
 
     free_allowance: typing_extensions.Annotated[

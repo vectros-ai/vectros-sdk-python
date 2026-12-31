@@ -5,9 +5,11 @@ import typing
 from ..core.client_wrapper import AsyncClientWrapper, SyncClientWrapper
 from ..core.request_options import RequestOptions
 from ..types.firing_source_request import FiringSourceRequest
+from ..types.schedule_request import ScheduleRequest
 from ..types.scope_clause import ScopeClause
 from ..types.script_ref_request import ScriptRefRequest
 from ..types.trigger_failure_page import TriggerFailurePage
+from ..types.trigger_failure_response import TriggerFailureResponse
 from ..types.trigger_rule_page import TriggerRulePage
 from ..types.trigger_rule_response import TriggerRuleResponse
 from .raw_client import AsyncRawTriggersClient, RawTriggersClient
@@ -109,6 +111,48 @@ class TriggersClient:
         )
         return _response.data
 
+    def rerun_trigger_failure(
+        self, id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> TriggerFailureResponse:
+        """
+        Starts one failed run of a `CREATE` rule again, once its cause is fixed. The script gets the record as it is now, with the rule, the script version and the permissions that are in force now. The answer comes before the run: if the run succeeds, the failure entry is removed; if it fails, the entry shows the new reason and `rerunRequestedAt` is gone. If by then the rule no longer fires on `CREATE` for this type, the record is gone or triggers are turned off, nothing runs: `rerunRequestedAt` is gone and the old reason stays.
+
+        **A start is tried once.** The platform does not wait at a rate or concurrency limit and does not retry a failure; start it again yourself. If the platform itself is interrupted during the run, the script can run twice.
+
+        **A call the first run already made can be made again.** It carries the same `Idempotency-Key` while its destination, method, path, query, body and position among the run's calls are unchanged. After an `INTERNAL_ERROR`, first check whether the first run's writes are there.
+
+        Costs 0.06 credits for each accepted request, plus the run at the usual price.
+
+        Requires the `triggers:u` scope, and permissions that cover the rule's own.
+
+        Parameters
+        ----------
+        id : str
+            The failure entry's id.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        TriggerFailureResponse
+            The run will be started. `rerunRequestedAt` says when it was asked for.
+
+        Examples
+        --------
+        from vectros import VectrosApi
+
+        client = VectrosApi(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+        client.triggers.rerun_trigger_failure(
+            id="9f3c1e7b2a5d8460c1e9a7b4d20f8365e4a1c9d2b7f03a4e586c9e2f1d0a7b3c",
+        )
+        """
+        _response = self._raw_client.rerun_trigger_failure(id, request_options=request_options)
+        return _response.data
+
     def list_triggers(
         self,
         *,
@@ -158,6 +202,8 @@ class TriggersClient:
         fields: typing.Sequence[str],
         upsert: typing.Optional[bool] = None,
         firing_source: typing.Optional[FiringSourceRequest] = OMIT,
+        schedule: typing.Optional[ScheduleRequest] = OMIT,
+        paused: typing.Optional[bool] = OMIT,
         role_ids: typing.Optional[typing.Sequence[str]] = OMIT,
         scopes: typing.Optional[typing.Sequence[ScopeClause]] = OMIT,
         manifest: typing.Optional[typing.Sequence[str]] = OMIT,
@@ -166,7 +212,7 @@ class TriggersClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> TriggerRuleResponse:
         """
-        Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one of the same name to the submitted shape. Once declared, the rule fires: a record write on the named schema dispatches the referenced script, which runs asynchronously under this rule's own grant. Because that grant is executed, a scoped credential may not declare a trigger whose grant exceeds its own — such a request is rejected with a `403`, and a `roleIds` entry that does not resolve in this context with a `400`. Requires the `triggers:c` scope (also `triggers:u` when `?upsert=true` matches an existing row). `name`, `firingSource`, `scriptRef`, `fields` and exactly one of `scopes` or `roleIds` are required when declaring a rule.
+        Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one of the same name to the submitted shape. Once declared, the rule fires: a record write on the named schema, or the rule's schedule, dispatches the referenced script, which runs asynchronously under this rule's own grant. Because that grant is executed, a scoped credential may not declare a trigger whose grant exceeds its own — such a request is rejected with a `403`, and a `roleIds` entry that does not resolve in this context with a `400`. Requires the `triggers:c` scope (also `triggers:u` when `?upsert=true` matches an existing row). `name`, `scriptRef`, `fields`, exactly one of `firingSource` or `schedule`, and exactly one of `scopes` or `roleIds` are required when declaring a rule.
 
         Parameters
         ----------
@@ -183,6 +229,11 @@ class TriggersClient:
 
         firing_source : typing.Optional[FiringSourceRequest]
 
+        schedule : typing.Optional[ScheduleRequest]
+
+        paused : typing.Optional[bool]
+            Stops a rule that has a `schedule` without deleting it. A run already in progress finishes; one that has not started, or is waiting to be tried again, is dropped. When you set it back to false the rule continues from its next scheduled time, and does not make up times that passed while it was paused. Omit it to keep the current value, including on `POST ?upsert=true`; a new rule is not paused. Not supported with `firingSource`.
+
         role_ids : typing.Optional[typing.Sequence[str]]
             Role composition — the trigger's principal is granted each named role's clauses, concatenated in the order listed. Mutually exclusive with 'scopes'; provide exactly one.
 
@@ -190,10 +241,10 @@ class TriggersClient:
             Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
 
         manifest : typing.Optional[typing.Sequence[str]]
-            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment', 'setIf', 'deleteIf' and 'check'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
 
         principal_id : typing.Optional[str]
-            The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+            The service user this rule runs as, as `usr_<user id>`. It must have an active access profile in this app context. Required for a rule with a `schedule`; a rule with a `firingSource` is accepted without it, but every run fails as `PRINCIPAL_UNRESOLVED`. The CLI sets it for a trigger declared in a blueprint; set it yourself for a rule you create through the API.
 
         provisioned_by : typing.Optional[str]
             The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.
@@ -229,6 +280,8 @@ class TriggersClient:
             fields=fields,
             upsert=upsert,
             firing_source=firing_source,
+            schedule=schedule,
+            paused=paused,
             role_ids=role_ids,
             scopes=scopes,
             manifest=manifest,
@@ -275,6 +328,8 @@ class TriggersClient:
         *,
         name: typing.Optional[str] = OMIT,
         firing_source: typing.Optional[FiringSourceRequest] = OMIT,
+        schedule: typing.Optional[ScheduleRequest] = OMIT,
+        paused: typing.Optional[bool] = OMIT,
         script_ref: typing.Optional[ScriptRefRequest] = OMIT,
         role_ids: typing.Optional[typing.Sequence[str]] = OMIT,
         scopes: typing.Optional[typing.Sequence[ScopeClause]] = OMIT,
@@ -296,6 +351,11 @@ class TriggersClient:
 
         firing_source : typing.Optional[FiringSourceRequest]
 
+        schedule : typing.Optional[ScheduleRequest]
+
+        paused : typing.Optional[bool]
+            Stops a rule that has a `schedule` without deleting it. A run already in progress finishes; one that has not started, or is waiting to be tried again, is dropped. When you set it back to false the rule continues from its next scheduled time, and does not make up times that passed while it was paused. Omit it to keep the current value, including on `POST ?upsert=true`; a new rule is not paused. Not supported with `firingSource`.
+
         script_ref : typing.Optional[ScriptRefRequest]
 
         role_ids : typing.Optional[typing.Sequence[str]]
@@ -305,13 +365,13 @@ class TriggersClient:
             Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
 
         manifest : typing.Optional[typing.Sequence[str]]
-            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment', 'setIf', 'deleteIf' and 'check'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
 
         fields : typing.Optional[typing.Sequence[str]]
             REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
 
         principal_id : typing.Optional[str]
-            The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+            The service user this rule runs as, as `usr_<user id>`. It must have an active access profile in this app context. Required for a rule with a `schedule`; a rule with a `firingSource` is accepted without it, but every run fails as `PRINCIPAL_UNRESOLVED`. The CLI sets it for a trigger declared in a blueprint; set it yourself for a rule you create through the API.
 
         provisioned_by : typing.Optional[str]
             The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.
@@ -340,6 +400,8 @@ class TriggersClient:
             id,
             name=name,
             firing_source=firing_source,
+            schedule=schedule,
+            paused=paused,
             script_ref=script_ref,
             role_ids=role_ids,
             scopes=scopes,
@@ -353,7 +415,7 @@ class TriggersClient:
 
     def delete_trigger(self, id: str, *, request_options: typing.Optional[RequestOptions] = None) -> None:
         """
-        Permanently deletes one trigger rule by ID. Requires the `triggers:d` scope.
+        Permanently deletes one trigger rule by ID. Requires the `triggers:d` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 
         Parameters
         ----------
@@ -483,6 +545,56 @@ class AsyncTriggersClient:
         )
         return _response.data
 
+    async def rerun_trigger_failure(
+        self, id: str, *, request_options: typing.Optional[RequestOptions] = None
+    ) -> TriggerFailureResponse:
+        """
+        Starts one failed run of a `CREATE` rule again, once its cause is fixed. The script gets the record as it is now, with the rule, the script version and the permissions that are in force now. The answer comes before the run: if the run succeeds, the failure entry is removed; if it fails, the entry shows the new reason and `rerunRequestedAt` is gone. If by then the rule no longer fires on `CREATE` for this type, the record is gone or triggers are turned off, nothing runs: `rerunRequestedAt` is gone and the old reason stays.
+
+        **A start is tried once.** The platform does not wait at a rate or concurrency limit and does not retry a failure; start it again yourself. If the platform itself is interrupted during the run, the script can run twice.
+
+        **A call the first run already made can be made again.** It carries the same `Idempotency-Key` while its destination, method, path, query, body and position among the run's calls are unchanged. After an `INTERNAL_ERROR`, first check whether the first run's writes are there.
+
+        Costs 0.06 credits for each accepted request, plus the run at the usual price.
+
+        Requires the `triggers:u` scope, and permissions that cover the rule's own.
+
+        Parameters
+        ----------
+        id : str
+            The failure entry's id.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        TriggerFailureResponse
+            The run will be started. `rerunRequestedAt` says when it was asked for.
+
+        Examples
+        --------
+        import asyncio
+
+        from vectros import AsyncVectrosApi
+
+        client = AsyncVectrosApi(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+
+
+        async def main() -> None:
+            await client.triggers.rerun_trigger_failure(
+                id="9f3c1e7b2a5d8460c1e9a7b4d20f8365e4a1c9d2b7f03a4e586c9e2f1d0a7b3c",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.rerun_trigger_failure(id, request_options=request_options)
+        return _response.data
+
     async def list_triggers(
         self,
         *,
@@ -542,6 +654,8 @@ class AsyncTriggersClient:
         fields: typing.Sequence[str],
         upsert: typing.Optional[bool] = None,
         firing_source: typing.Optional[FiringSourceRequest] = OMIT,
+        schedule: typing.Optional[ScheduleRequest] = OMIT,
+        paused: typing.Optional[bool] = OMIT,
         role_ids: typing.Optional[typing.Sequence[str]] = OMIT,
         scopes: typing.Optional[typing.Sequence[ScopeClause]] = OMIT,
         manifest: typing.Optional[typing.Sequence[str]] = OMIT,
@@ -550,7 +664,7 @@ class AsyncTriggersClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> TriggerRuleResponse:
         """
-        Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one of the same name to the submitted shape. Once declared, the rule fires: a record write on the named schema dispatches the referenced script, which runs asynchronously under this rule's own grant. Because that grant is executed, a scoped credential may not declare a trigger whose grant exceeds its own — such a request is rejected with a `403`, and a `roleIds` entry that does not resolve in this context with a `400`. Requires the `triggers:c` scope (also `triggers:u` when `?upsert=true` matches an existing row). `name`, `firingSource`, `scriptRef`, `fields` and exactly one of `scopes` or `roleIds` are required when declaring a rule.
+        Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one of the same name to the submitted shape. Once declared, the rule fires: a record write on the named schema, or the rule's schedule, dispatches the referenced script, which runs asynchronously under this rule's own grant. Because that grant is executed, a scoped credential may not declare a trigger whose grant exceeds its own — such a request is rejected with a `403`, and a `roleIds` entry that does not resolve in this context with a `400`. Requires the `triggers:c` scope (also `triggers:u` when `?upsert=true` matches an existing row). `name`, `scriptRef`, `fields`, exactly one of `firingSource` or `schedule`, and exactly one of `scopes` or `roleIds` are required when declaring a rule.
 
         Parameters
         ----------
@@ -567,6 +681,11 @@ class AsyncTriggersClient:
 
         firing_source : typing.Optional[FiringSourceRequest]
 
+        schedule : typing.Optional[ScheduleRequest]
+
+        paused : typing.Optional[bool]
+            Stops a rule that has a `schedule` without deleting it. A run already in progress finishes; one that has not started, or is waiting to be tried again, is dropped. When you set it back to false the rule continues from its next scheduled time, and does not make up times that passed while it was paused. Omit it to keep the current value, including on `POST ?upsert=true`; a new rule is not paused. Not supported with `firingSource`.
+
         role_ids : typing.Optional[typing.Sequence[str]]
             Role composition — the trigger's principal is granted each named role's clauses, concatenated in the order listed. Mutually exclusive with 'scopes'; provide exactly one.
 
@@ -574,10 +693,10 @@ class AsyncTriggersClient:
             Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
 
         manifest : typing.Optional[typing.Sequence[str]]
-            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment', 'setIf', 'deleteIf' and 'check'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
 
         principal_id : typing.Optional[str]
-            The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+            The service user this rule runs as, as `usr_<user id>`. It must have an active access profile in this app context. Required for a rule with a `schedule`; a rule with a `firingSource` is accepted without it, but every run fails as `PRINCIPAL_UNRESOLVED`. The CLI sets it for a trigger declared in a blueprint; set it yourself for a rule you create through the API.
 
         provisioned_by : typing.Optional[str]
             The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.
@@ -621,6 +740,8 @@ class AsyncTriggersClient:
             fields=fields,
             upsert=upsert,
             firing_source=firing_source,
+            schedule=schedule,
+            paused=paused,
             role_ids=role_ids,
             scopes=scopes,
             manifest=manifest,
@@ -677,6 +798,8 @@ class AsyncTriggersClient:
         *,
         name: typing.Optional[str] = OMIT,
         firing_source: typing.Optional[FiringSourceRequest] = OMIT,
+        schedule: typing.Optional[ScheduleRequest] = OMIT,
+        paused: typing.Optional[bool] = OMIT,
         script_ref: typing.Optional[ScriptRefRequest] = OMIT,
         role_ids: typing.Optional[typing.Sequence[str]] = OMIT,
         scopes: typing.Optional[typing.Sequence[ScopeClause]] = OMIT,
@@ -698,6 +821,11 @@ class AsyncTriggersClient:
 
         firing_source : typing.Optional[FiringSourceRequest]
 
+        schedule : typing.Optional[ScheduleRequest]
+
+        paused : typing.Optional[bool]
+            Stops a rule that has a `schedule` without deleting it. A run already in progress finishes; one that has not started, or is waiting to be tried again, is dropped. When you set it back to false the rule continues from its next scheduled time, and does not make up times that passed while it was paused. Omit it to keep the current value, including on `POST ?upsert=true`; a new rule is not paused. Not supported with `firingSource`.
+
         script_ref : typing.Optional[ScriptRefRequest]
 
         role_ids : typing.Optional[typing.Sequence[str]]
@@ -707,13 +835,13 @@ class AsyncTriggersClient:
             Inline scope clauses granted to this trigger's principal — the same shape a role's own clause list carries. Mutually exclusive with 'roleIds'; provide exactly one.
 
         manifest : typing.Optional[typing.Sequence[str]]
-            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
+            Optional operation manifest: the host-object verbs this trigger's script may call (e.g. 'records.update'), narrowing its grant further for this usage only. ENFORCED at execution: a verb outside the manifest is refused even when the grant would allow it. An entry is '<namespace>.<verb>': 'records.' and 'entities.' offer create/get/update/delete/query/lookup, and 'records.' also offers 'increment', 'setIf', 'deleteIf' and 'check'; 'documents.' offers the same six plus 'text'; 'folders.' offers create/get/update/delete/query; 'search.' offers 'content'. 'http.request' can also be listed; a script can call it only when its version declares it in `optInOperations`. An unrecognized entry is rejected with a 400 listing the recognized set. On CREATE, omitting this field (or sending an empty list) means no manifest (the full grant applies). On UPDATE (PUT), omitting this field leaves the trigger's EXISTING manifest unchanged — it does NOT clear it; send an explicit empty list ([]) to remove a manifest restriction and return to the full grant.
 
         fields : typing.Optional[typing.Sequence[str]]
             REQUIRED on create: the record fields this rule projects into its script's `input.record` — and, on an UPDATE firing, `input.previous` (the same fields from the row before the write). On a DELETE firing `input.record` carries these fields from the deleted row, which is the only way a script can see anything of it. Send an empty list to project nothing beyond the record's identity (`input.recordId`). Every entry must name a field the schema keeps INLINE — declared `inline: true`, `filterable`, or as a lookup field — and not `sensitive`; anything else is rejected with a 400 listing the projectable fields, and a schema update that would un-inline a field a rule still projects is refused. A field the record does not carry is simply absent (`undefined`), never null. Together, `record` and `previous` are limited to 224 KB serialised; a firing whose projected input exceeds that is not run and is recorded as an `INPUT_TOO_LARGE` failure naming the size. A rule that declares fields must be able to READ every record it fires on: its grant must hold a records:r clause covering the schema's type (a grant with no read at all is rejected), and that clause may not carry a literal data_scope constraint (a `${{ input.userId }}` / `${{ input.scope.<namespace>}}` placeholder is fine — it is the firing record's own value), or the rule is rejected with a 400; and if at execution the rule's grant cannot read the firing record, `record` and `previous` are delivered as empty objects. On UPDATE (PUT), omitting this field leaves the trigger's existing declaration unchanged.
 
         principal_id : typing.Optional[str]
-            The id of the service principal minted for this trigger (set by the CLI loader at blueprint-apply time; not normally authored by hand, but accepted here so the loader can set it explicitly).
+            The service user this rule runs as, as `usr_<user id>`. It must have an active access profile in this app context. Required for a rule with a `schedule`; a rule with a `firingSource` is accepted without it, but every run fails as `PRINCIPAL_UNRESOLVED`. The CLI sets it for a trigger declared in a blueprint; set it yourself for a rule you create through the API.
 
         provisioned_by : typing.Optional[str]
             The name of the blueprint that provisions this trigger. Set by `vectros bootstrap --blueprint` so that a later apply of the SAME blueprint can safely delete a trigger you have removed from it, and so that a trigger belonging to another blueprint — or hand-authored through this API — is never deleted by someone else's apply. Leave it unset for a trigger you manage yourself. Immutable once set: to move a trigger between blueprints, delete it and re-create it.
@@ -750,6 +878,8 @@ class AsyncTriggersClient:
             id,
             name=name,
             firing_source=firing_source,
+            schedule=schedule,
+            paused=paused,
             script_ref=script_ref,
             role_ids=role_ids,
             scopes=scopes,
@@ -763,7 +893,7 @@ class AsyncTriggersClient:
 
     async def delete_trigger(self, id: str, *, request_options: typing.Optional[RequestOptions] = None) -> None:
         """
-        Permanently deletes one trigger rule by ID. Requires the `triggers:d` scope.
+        Permanently deletes one trigger rule by ID. Requires the `triggers:d` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 
         Parameters
         ----------

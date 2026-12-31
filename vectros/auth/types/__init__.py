@@ -7,10 +7,12 @@ from importlib import import_module
 
 if typing.TYPE_CHECKING:
     from .create_public_app_key_request_key_class import CreatePublicAppKeyRequestKeyClass
+    from .create_public_app_key_request_token_mode import CreatePublicAppKeyRequestTokenMode
     from .issuer_request_email_verified_check import IssuerRequestEmailVerifiedCheck
     from .issuer_update_request_email_verified_check import IssuerUpdateRequestEmailVerifiedCheck
 _dynamic_imports: typing.Dict[str, str] = {
     "CreatePublicAppKeyRequestKeyClass": ".create_public_app_key_request_key_class",
+    "CreatePublicAppKeyRequestTokenMode": ".create_public_app_key_request_token_mode",
     "IssuerRequestEmailVerifiedCheck": ".issuer_request_email_verified_check",
     "IssuerUpdateRequestEmailVerifiedCheck": ".issuer_update_request_email_verified_check",
 }
@@ -39,6 +41,7 @@ def __dir__():
 
 __all__ = [
     "CreatePublicAppKeyRequestKeyClass",
+    "CreatePublicAppKeyRequestTokenMode",
     "IssuerRequestEmailVerifiedCheck",
     "IssuerUpdateRequestEmailVerifiedCheck",
 ]

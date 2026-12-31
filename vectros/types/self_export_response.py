@@ -47,7 +47,7 @@ class SelfExportResponse(UniversalBaseModel):
         FieldMetadata(alias="someDataWithheld"),
         pydantic.Field(
             alias="someDataWithheld",
-            description="True when some of the user's data in this app was left out of the export: data the app does not include in a person's export, or data that account deletion would keep because it also belongs to someone else. Absent until the export has completed.",
+            description="True when some of the user's data in this app was left out of the export: data the app does not include in a person's export, data that account deletion would keep because it also belongs to someone else, or data that could not be read. Absent until the export has completed.",
         ),
     ] = None
     ready_notice: typing_extensions.Annotated[

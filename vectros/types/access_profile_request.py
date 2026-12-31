@@ -41,7 +41,7 @@ class AccessProfileRequest(UniversalBaseModel):
         FieldMetadata(alias="roleId"),
         pydantic.Field(
             alias="roleId",
-            description='Deprecated single-role form of `roleIds`, accepted for backward compatibility and equivalent to `roleIds: ["<value>"]`. Setting both is a 400 — send `roleIds` alone. Reads always return `roleIds`; `roleId` is also returned, but only when exactly one role composes.',
+            description='Deprecated single-role form of `roleIds`, accepted for backward compatibility and equivalent to `roleIds: ["<value>"]`. You can send both only when they name the same one role, as a read returns them; otherwise it is a 400. Reads always return `roleIds`; `roleId` is also returned, but only when exactly one role composes.',
         ),
     ] = None
     identity_overrides: typing_extensions.Annotated[

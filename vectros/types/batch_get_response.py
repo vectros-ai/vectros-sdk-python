@@ -3,7 +3,9 @@
 import typing
 
 import pydantic
+import typing_extensions
 from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
+from ..core.serialization import FieldMetadata
 from .record_response import RecordResponse
 
 
@@ -16,6 +18,23 @@ class BatchGetResponse(UniversalBaseModel):
     """
     The records you can access, in no guaranteed order. Any requested id not present here was not accessible to you.
     """
+
+    incomplete_results: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="incompleteResults"),
+        pydantic.Field(
+            alias="incompleteResults",
+            description="True when this answer may lack items you can read. `incompleteReasons` says why. Absent otherwise.",
+        ),
+    ] = None
+    incomplete_reasons: typing_extensions.Annotated[
+        typing.Optional[typing.List[str]],
+        FieldMetadata(alias="incompleteReasons"),
+        pydantic.Field(
+            alias="incompleteReasons",
+            description="Why items may be missing. `memberships_limited`: you have more memberships than one request reads, so items you can read only through the others are left out.",
+        ),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

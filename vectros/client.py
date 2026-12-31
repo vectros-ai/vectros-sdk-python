@@ -17,6 +17,7 @@ if typing.TYPE_CHECKING:
     from .folders.client import AsyncFoldersClient, FoldersClient
     from .identity.client import AsyncIdentityClient, IdentityClient
     from .inference.client import AsyncInferenceClient, InferenceClient
+    from .migrations.client import AsyncMigrationsClient, MigrationsClient
     from .public.client import AsyncPublicClient, PublicClient
     from .records.client import AsyncRecordsClient, RecordsClient
     from .schemas.client import AsyncSchemasClient, SchemasClient
@@ -93,6 +94,7 @@ class VectrosApi:
             logging=logging,
         )
         self._auth: typing.Optional[AuthClient] = None
+        self._migrations: typing.Optional[MigrationsClient] = None
         self._agents: typing.Optional[AgentsClient] = None
         self._connectors: typing.Optional[ConnectorsClient] = None
         self._documents: typing.Optional[DocumentsClient] = None
@@ -114,6 +116,14 @@ class VectrosApi:
 
             self._auth = AuthClient(client_wrapper=self._client_wrapper)
         return self._auth
+
+    @property
+    def migrations(self):
+        if self._migrations is None:
+            from .migrations.client import MigrationsClient  # noqa: E402
+
+            self._migrations = MigrationsClient(client_wrapper=self._client_wrapper)
+        return self._migrations
 
     @property
     def agents(self):
@@ -309,6 +319,7 @@ class AsyncVectrosApi:
             logging=logging,
         )
         self._auth: typing.Optional[AsyncAuthClient] = None
+        self._migrations: typing.Optional[AsyncMigrationsClient] = None
         self._agents: typing.Optional[AsyncAgentsClient] = None
         self._connectors: typing.Optional[AsyncConnectorsClient] = None
         self._documents: typing.Optional[AsyncDocumentsClient] = None
@@ -330,6 +341,14 @@ class AsyncVectrosApi:
 
             self._auth = AsyncAuthClient(client_wrapper=self._client_wrapper)
         return self._auth
+
+    @property
+    def migrations(self):
+        if self._migrations is None:
+            from .migrations.client import AsyncMigrationsClient  # noqa: E402
+
+            self._migrations = AsyncMigrationsClient(client_wrapper=self._client_wrapper)
+        return self._migrations
 
     @property
     def agents(self):

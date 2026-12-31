@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class PublicViewRepublishResponse(UniversalBaseModel):
     """
-    The progress of a republish of a schema's public copies. A republish starts on its own whenever the schema's public view changes, and can be requested.
+    The progress of a republish of a schema's public copies. A republish starts on its own whenever the schema's public view changes or a variant (`basedOn`) gains or loses one of the view's `fields`, and can be requested.
     """
 
     schema_id: typing_extensions.Annotated[
@@ -47,7 +47,7 @@ class PublicViewRepublishResponse(UniversalBaseModel):
 
     oversize: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Records whose public fields are over the size limit of a public copy: they are not public until the fields are shortened.
+    Published records whose public fields do not fit, in the public copy (at most 256 KB) or in the record's primary storage beside its other inline fields: they are not public until you save them with fields that fit.
     """
 
     unreadable: typing.Optional[int] = pydantic.Field(default=None)

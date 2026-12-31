@@ -9,6 +9,7 @@ from ..core.serialization import FieldMetadata
 from .deletion_certificate_initiator import DeletionCertificateInitiator
 from .deletion_certificate_pending import DeletionCertificatePending
 from .deletion_certificate_residual import DeletionCertificateResidual
+from .deletion_certificate_retained import DeletionCertificateRetained
 from .deletion_certificate_tenant import DeletionCertificateTenant
 
 
@@ -91,12 +92,17 @@ class DeletionCertificate(UniversalBaseModel):
     ] = None
     residuals: typing.Optional[typing.List[DeletionCertificateResidual]] = pydantic.Field(default=None)
     """
-    Where copies can still exist after the deletion, and the latest date each can survive until: the search index storage, earlier versions of stored files, the backup and recovery copies the platform keeps for a limited time and then removes automatically, and, after a context delete or an end-subject erasure, data exports taken before the deletion. None of them is served by the API except a data export, which stays downloadable with your root key until it expires.
+    Where copies can still exist after the deletion, and the latest date each can survive until: the search index storage, earlier versions of stored files and working copies made while a file is being read, the backup and recovery copies the platform keeps for a limited time and then removes automatically, and, after a context delete or an end-subject erasure, data exports taken before the deletion. None of them is served by the API except a data export that was not withdrawn, which stays downloadable until it expires. Not listed here: an answer stored under an `Idempotency-Key`; a request repeated with the same key and the same credential can get it for up to 24 hours.
     """
 
     pending: typing.Optional[typing.List[DeletionCertificatePending]] = pydantic.Field(default=None)
     """
     After an end-subject erasure or a context delete only: the stores where a copy may remain because its removal was started and not yet confirmed when the certificate was issued, listed here instead of being counted as done (a store is listed whether or not it held a copy). Each entry names the store and the latest date a copy can survive until. None of these copies is served by the API.
+    """
+
+    retained: typing.Optional[DeletionCertificateRetained] = pydantic.Field(default=None)
+    """
+    After an end-subject erasure only: how many rows were kept because another owner also owns them, and what was done with them. Absent on certificates issued before this member existed.
     """
 
     fingerprint_algorithm: typing_extensions.Annotated[

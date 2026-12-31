@@ -36,6 +36,14 @@ class RagStreamEvent_SearchResults(UniversalBaseModel):
         typing.Optional[typing.List[str]], FieldMetadata(alias="degradedLegs"), pydantic.Field(alias="degradedLegs")
     ] = None
     has_more: typing_extensions.Annotated[bool, FieldMetadata(alias="hasMore"), pydantic.Field(alias="hasMore")]
+    incomplete_results: typing_extensions.Annotated[
+        typing.Optional[bool], FieldMetadata(alias="incompleteResults"), pydantic.Field(alias="incompleteResults")
+    ] = None
+    incomplete_reasons: typing_extensions.Annotated[
+        typing.Optional[typing.List[str]],
+        FieldMetadata(alias="incompleteReasons"),
+        pydantic.Field(alias="incompleteReasons"),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

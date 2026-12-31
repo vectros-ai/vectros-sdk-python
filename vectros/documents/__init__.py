@@ -10,12 +10,14 @@ if typing.TYPE_CHECKING:
         DocumentLookupRequestOrder,
         DocumentPatchRequestStatus,
         FileUploadRequestIndexMode,
+        FileUploadRequestOcr,
         LookupDocumentsRequestOrder,
     )
 _dynamic_imports: typing.Dict[str, str] = {
     "DocumentLookupRequestOrder": ".types",
     "DocumentPatchRequestStatus": ".types",
     "FileUploadRequestIndexMode": ".types",
+    "FileUploadRequestOcr": ".types",
     "LookupDocumentsRequestOrder": ".types",
 }
 
@@ -45,5 +47,6 @@ __all__ = [
     "DocumentLookupRequestOrder",
     "DocumentPatchRequestStatus",
     "FileUploadRequestIndexMode",
+    "FileUploadRequestOcr",
     "LookupDocumentsRequestOrder",
 ]

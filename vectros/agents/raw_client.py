@@ -150,6 +150,7 @@ class RawAgentsClient:
         name: typing.Optional[str] = OMIT,
         description: typing.Optional[str] = OMIT,
         authority: typing.Optional[str] = OMIT,
+        provider_alias: typing.Optional[str] = OMIT,
         system: typing.Optional[str] = OMIT,
         tools: typing.Optional[typing.Sequence[AgentToolEntry]] = OMIT,
         limits: typing.Optional[AgentLimits] = OMIT,
@@ -164,7 +165,7 @@ class RawAgentsClient:
         Parameters
         ----------
         model : str
-            The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`.
+            The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`. With `providerAlias`, the provider's own model id instead, 1 to 200 characters, which Vectros does not check.
 
         upsert : typing.Optional[bool]
             When `true` and an agent of this name exists, write a new version if its definition differs (nothing is written if it is identical).
@@ -180,6 +181,9 @@ class RawAgentsClient:
 
         authority : typing.Optional[str]
             Whose identity the agent's tool calls run with. `CALLER` (the default, and the only value accepted today): every tool call runs with the identity and permissions of the caller who starts the run, further limited by the tool whitelist. Other values may be added; a value this server does not support is refused with `400`.
+
+        provider_alias : typing.Optional[str]
+            Runs the agent on your own model provider: the alias of one of your provider configurations, exactly as stored. `model` is then the provider's own model id. Every model call of a run sends that provider the system prompt, the run's input, the tool definitions and the conversation so far, tool results included; an Anthropic-type provider is also sent the reasoning in the model's earlier tool-calling replies, where possible. An owner must have signed version 3 or later of the provider waiver and, if your account has accepted the Business Associate Agreement with Vectros in the developer portal, attested on the configuration. This is checked when the agent is saved, when a run starts and before each model call. Your credential needs `inference:r`, and so does the one that starts a run. Cannot be combined with `budget` or the `rag_ask` tool. Leave it out to run on a platform model; an update that leaves it out removes it.
 
         system : typing.Optional[str]
             The agent's system prompt. At most 32,000 characters.
@@ -217,6 +221,7 @@ class RawAgentsClient:
                 "description": description,
                 "authority": authority,
                 "model": model,
+                "providerAlias": provider_alias,
                 "system": system,
                 "tools": convert_and_respect_annotation_metadata(
                     object_=tools, annotation=typing.Sequence[AgentToolEntry], direction="write"
@@ -432,6 +437,7 @@ class RawAgentsClient:
         name: typing.Optional[str] = OMIT,
         description: typing.Optional[str] = OMIT,
         authority: typing.Optional[str] = OMIT,
+        provider_alias: typing.Optional[str] = OMIT,
         system: typing.Optional[str] = OMIT,
         tools: typing.Optional[typing.Sequence[AgentToolEntry]] = OMIT,
         limits: typing.Optional[AgentLimits] = OMIT,
@@ -448,7 +454,7 @@ class RawAgentsClient:
         id : str
 
         model : str
-            The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`.
+            The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`. With `providerAlias`, the provider's own model id instead, 1 to 200 characters, which Vectros does not check.
 
         restore : typing.Optional[bool]
             When `true`, restore a retired agent with this version. A purged agent cannot be restored.
@@ -464,6 +470,9 @@ class RawAgentsClient:
 
         authority : typing.Optional[str]
             Whose identity the agent's tool calls run with. `CALLER` (the default, and the only value accepted today): every tool call runs with the identity and permissions of the caller who starts the run, further limited by the tool whitelist. Other values may be added; a value this server does not support is refused with `400`.
+
+        provider_alias : typing.Optional[str]
+            Runs the agent on your own model provider: the alias of one of your provider configurations, exactly as stored. `model` is then the provider's own model id. Every model call of a run sends that provider the system prompt, the run's input, the tool definitions and the conversation so far, tool results included; an Anthropic-type provider is also sent the reasoning in the model's earlier tool-calling replies, where possible. An owner must have signed version 3 or later of the provider waiver and, if your account has accepted the Business Associate Agreement with Vectros in the developer portal, attested on the configuration. This is checked when the agent is saved, when a run starts and before each model call. Your credential needs `inference:r`, and so does the one that starts a run. Cannot be combined with `budget` or the `rag_ask` tool. Leave it out to run on a platform model; an update that leaves it out removes it.
 
         system : typing.Optional[str]
             The agent's system prompt. At most 32,000 characters.
@@ -504,6 +513,7 @@ class RawAgentsClient:
                 "description": description,
                 "authority": authority,
                 "model": model,
+                "providerAlias": provider_alias,
                 "system": system,
                 "tools": convert_and_respect_annotation_metadata(
                     object_=tools, annotation=typing.Sequence[AgentToolEntry], direction="write"
@@ -1258,7 +1268,7 @@ class RawAgentsClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> typing.Iterator[HttpResponse[typing.Iterator[RunStreamEvent]]]:
         """
-        Starts a run of a stored agent and streams what it does as Server-Sent Events. The response is always `text/event-stream` once the run has started, whatever `Accept` you send (a request refused before the run starts is answered with JSON); its `X-Vectros-Run-Id` header names the run. The run's tool calls act as you, with your own permissions, and only through the tools the agent lists. On a prepaid account the run reserves its budget from your inference balance when it starts and returns what its model calls did not use when it ends; a fixed fee per run, tool calls and run time are billed separately, against your plan. Read each event's `type`; ignore types and fields you do not know; stop at the event with `terminal: true`. A stream that ends without one: read the run with `GET /v1/runs/{id}`. Closing the stream stops the run only on a best-effort basis. Requires the `runs:c` scope (a grant naming an agent, `runs:c:<agent>`, starts only that agent), and agent runs switched on for your tenant by an account owner.
+        Starts a run of a stored agent and streams what it does as Server-Sent Events. The response is always `text/event-stream` once the run has started, whatever `Accept` you send (a request refused before the run starts is answered with JSON); its `X-Vectros-Run-Id` header names the run. The run's tool calls act as you, with your own permissions, and only through the tools the agent lists. On a prepaid account a run on a platform model reserves its budget from your inference balance when it starts and returns what its model calls did not use when it ends; a run of an agent with a `providerAlias` reserves nothing, and your provider bills you for its model calls. A fixed fee per run, tool calls and run time are billed separately, against your plan. Read each event's `type`; ignore types and fields you do not know; stop at the event with `terminal: true`. A stream that ends without one: read the run with `GET /v1/runs/{id}`. Closing the stream stops the run only on a best-effort basis. Requires the `runs:c` scope (a grant naming an agent, `runs:c:<agent>`, starts only that agent), and agent runs switched on for your tenant by an account owner.
 
         Parameters
         ----------
@@ -1577,6 +1587,7 @@ class AsyncRawAgentsClient:
         name: typing.Optional[str] = OMIT,
         description: typing.Optional[str] = OMIT,
         authority: typing.Optional[str] = OMIT,
+        provider_alias: typing.Optional[str] = OMIT,
         system: typing.Optional[str] = OMIT,
         tools: typing.Optional[typing.Sequence[AgentToolEntry]] = OMIT,
         limits: typing.Optional[AgentLimits] = OMIT,
@@ -1591,7 +1602,7 @@ class AsyncRawAgentsClient:
         Parameters
         ----------
         model : str
-            The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`.
+            The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`. With `providerAlias`, the provider's own model id instead, 1 to 200 characters, which Vectros does not check.
 
         upsert : typing.Optional[bool]
             When `true` and an agent of this name exists, write a new version if its definition differs (nothing is written if it is identical).
@@ -1607,6 +1618,9 @@ class AsyncRawAgentsClient:
 
         authority : typing.Optional[str]
             Whose identity the agent's tool calls run with. `CALLER` (the default, and the only value accepted today): every tool call runs with the identity and permissions of the caller who starts the run, further limited by the tool whitelist. Other values may be added; a value this server does not support is refused with `400`.
+
+        provider_alias : typing.Optional[str]
+            Runs the agent on your own model provider: the alias of one of your provider configurations, exactly as stored. `model` is then the provider's own model id. Every model call of a run sends that provider the system prompt, the run's input, the tool definitions and the conversation so far, tool results included; an Anthropic-type provider is also sent the reasoning in the model's earlier tool-calling replies, where possible. An owner must have signed version 3 or later of the provider waiver and, if your account has accepted the Business Associate Agreement with Vectros in the developer portal, attested on the configuration. This is checked when the agent is saved, when a run starts and before each model call. Your credential needs `inference:r`, and so does the one that starts a run. Cannot be combined with `budget` or the `rag_ask` tool. Leave it out to run on a platform model; an update that leaves it out removes it.
 
         system : typing.Optional[str]
             The agent's system prompt. At most 32,000 characters.
@@ -1644,6 +1658,7 @@ class AsyncRawAgentsClient:
                 "description": description,
                 "authority": authority,
                 "model": model,
+                "providerAlias": provider_alias,
                 "system": system,
                 "tools": convert_and_respect_annotation_metadata(
                     object_=tools, annotation=typing.Sequence[AgentToolEntry], direction="write"
@@ -1859,6 +1874,7 @@ class AsyncRawAgentsClient:
         name: typing.Optional[str] = OMIT,
         description: typing.Optional[str] = OMIT,
         authority: typing.Optional[str] = OMIT,
+        provider_alias: typing.Optional[str] = OMIT,
         system: typing.Optional[str] = OMIT,
         tools: typing.Optional[typing.Sequence[AgentToolEntry]] = OMIT,
         limits: typing.Optional[AgentLimits] = OMIT,
@@ -1875,7 +1891,7 @@ class AsyncRawAgentsClient:
         id : str
 
         model : str
-            The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`.
+            The model the agent runs on, by its id in the model catalog. It must be a model agents can run on: another catalog model is refused with errorCode `MODEL_NOT_SUPPORTED_IN_RUNS`. With `providerAlias`, the provider's own model id instead, 1 to 200 characters, which Vectros does not check.
 
         restore : typing.Optional[bool]
             When `true`, restore a retired agent with this version. A purged agent cannot be restored.
@@ -1891,6 +1907,9 @@ class AsyncRawAgentsClient:
 
         authority : typing.Optional[str]
             Whose identity the agent's tool calls run with. `CALLER` (the default, and the only value accepted today): every tool call runs with the identity and permissions of the caller who starts the run, further limited by the tool whitelist. Other values may be added; a value this server does not support is refused with `400`.
+
+        provider_alias : typing.Optional[str]
+            Runs the agent on your own model provider: the alias of one of your provider configurations, exactly as stored. `model` is then the provider's own model id. Every model call of a run sends that provider the system prompt, the run's input, the tool definitions and the conversation so far, tool results included; an Anthropic-type provider is also sent the reasoning in the model's earlier tool-calling replies, where possible. An owner must have signed version 3 or later of the provider waiver and, if your account has accepted the Business Associate Agreement with Vectros in the developer portal, attested on the configuration. This is checked when the agent is saved, when a run starts and before each model call. Your credential needs `inference:r`, and so does the one that starts a run. Cannot be combined with `budget` or the `rag_ask` tool. Leave it out to run on a platform model; an update that leaves it out removes it.
 
         system : typing.Optional[str]
             The agent's system prompt. At most 32,000 characters.
@@ -1931,6 +1950,7 @@ class AsyncRawAgentsClient:
                 "description": description,
                 "authority": authority,
                 "model": model,
+                "providerAlias": provider_alias,
                 "system": system,
                 "tools": convert_and_respect_annotation_metadata(
                     object_=tools, annotation=typing.Sequence[AgentToolEntry], direction="write"
@@ -2685,7 +2705,7 @@ class AsyncRawAgentsClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> typing.AsyncIterator[AsyncHttpResponse[typing.AsyncIterator[RunStreamEvent]]]:
         """
-        Starts a run of a stored agent and streams what it does as Server-Sent Events. The response is always `text/event-stream` once the run has started, whatever `Accept` you send (a request refused before the run starts is answered with JSON); its `X-Vectros-Run-Id` header names the run. The run's tool calls act as you, with your own permissions, and only through the tools the agent lists. On a prepaid account the run reserves its budget from your inference balance when it starts and returns what its model calls did not use when it ends; a fixed fee per run, tool calls and run time are billed separately, against your plan. Read each event's `type`; ignore types and fields you do not know; stop at the event with `terminal: true`. A stream that ends without one: read the run with `GET /v1/runs/{id}`. Closing the stream stops the run only on a best-effort basis. Requires the `runs:c` scope (a grant naming an agent, `runs:c:<agent>`, starts only that agent), and agent runs switched on for your tenant by an account owner.
+        Starts a run of a stored agent and streams what it does as Server-Sent Events. The response is always `text/event-stream` once the run has started, whatever `Accept` you send (a request refused before the run starts is answered with JSON); its `X-Vectros-Run-Id` header names the run. The run's tool calls act as you, with your own permissions, and only through the tools the agent lists. On a prepaid account a run on a platform model reserves its budget from your inference balance when it starts and returns what its model calls did not use when it ends; a run of an agent with a `providerAlias` reserves nothing, and your provider bills you for its model calls. A fixed fee per run, tool calls and run time are billed separately, against your plan. Read each event's `type`; ignore types and fields you do not know; stop at the event with `terminal: true`. A stream that ends without one: read the run with `GET /v1/runs/{id}`. Closing the stream stops the run only on a best-effort basis. Requires the `runs:c` scope (a grant naming an agent, `runs:c:<agent>`, starts only that agent), and agent runs switched on for your tenant by an account owner.
 
         Parameters
         ----------

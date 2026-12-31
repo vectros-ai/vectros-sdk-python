@@ -42,7 +42,7 @@ class ReadAccessLogResponse(UniversalBaseModel):
     ] = None
     action: typing.Optional[str] = pydantic.Field(default=None)
     """
-    What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, and a create that returned one that already existed), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject), or `aggregate` (a count or aggregate over a record type: one entry per call, naming no subject, with the record type as `resourceType` and the match, owner filter and aggregates, by field name and never by value, as `resourceId`).
+    What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, a create that returned one that already existed, and an update whose answer shows a sensitive value unmasked), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject), or `aggregate` (a count or aggregate over a record type: one entry per call, naming no subject, with the record type as `resourceType` and the match, owner filter and aggregates, by field name and never by value, as `resourceId`).
     """
 
     resource_type: typing_extensions.Annotated[
@@ -87,7 +87,7 @@ class ReadAccessLogResponse(UniversalBaseModel):
         FieldMetadata(alias="destinationAlias"),
         pydantic.Field(
             alias="destinationAlias",
-            description="For a disclosure into a model call that you routed to your own model provider (a `providerAlias` request): the alias of the provider configuration the call was sent through. It is recorded when the content is disclosed to the call, before the provider answers. Null for every other read.",
+            description="The alias of the configuration of your own model provider that the content was read for. Set for content added to a model call routed with `providerAlias`, and for a read made by a tool of an agent run on that provider, because the run can send what its tools return there. Recorded when the content is read, before the provider is called, so it does not confirm that the provider received it. Null for every other read.",
         ),
     ] = None
     destination_host: typing_extensions.Annotated[
@@ -95,7 +95,7 @@ class ReadAccessLogResponse(UniversalBaseModel):
         FieldMetadata(alias="destinationHost"),
         pydantic.Field(
             alias="destinationHost",
-            description="For a disclosure into a routed model call: the host of the endpoint address the call is sent to, as saved on the provider configuration when the call was made (host only, no path). Null for every other read.",
+            description="The host of that provider's endpoint (host only, no path). For a routed model call, as saved on the configuration when the call was made; for an agent run, as saved when the run started. Null for every other read.",
         ),
     ] = None
     acting_via: typing_extensions.Annotated[

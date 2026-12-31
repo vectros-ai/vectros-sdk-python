@@ -11,7 +11,7 @@ from .storage_entry import StorageEntry
 
 class HistorySection(UniversalBaseModel):
     """
-    Version-history storage, on the same two tiers as other storage.
+    Version-history storage, on the same two tiers as other storage. The size also counts entries that your credential is not shown.
     """
 
     primary_storage_bytes: typing_extensions.Annotated[

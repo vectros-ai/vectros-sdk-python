@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class RunUsage(UniversalBaseModel):
     """
-    What a run was charged and refunded on your inference balance, in milli-cents (1 cent = 1000). A usage-billed account is billed for its usage afterwards, and both amounts are 0.
+    What a run was charged and refunded on your inference balance, in milli-cents (1 cent = 1000). A usage-billed account is billed for its usage afterwards, and both amounts are 0. Both are also 0 for a run on your own model provider.
     """
 
     inference_balance_cents_charged_milli: typing_extensions.Annotated[

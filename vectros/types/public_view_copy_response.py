@@ -51,7 +51,7 @@ class PublicViewCopyResponse(UniversalBaseModel):
         FieldMetadata(alias="geoPrecision"),
         pydantic.Field(
             alias="geoPrecision",
-            description='The precision each `geo` field in `fields` is public at, from the type\'s `publicView.geoPrecision`: `"exact"`, or the minimum size in metres of the grid cell whose centre `fields` holds. Omitted when no `geo` field is public.',
+            description='The precision each `geo` field in `fields` is public at, from the type\'s `publicView.geoPrecision`: `"exact"`, or the minimum size in meters of the grid cell whose center `fields` holds. Omitted when no `geo` field is public.',
         ),
     ] = None
 

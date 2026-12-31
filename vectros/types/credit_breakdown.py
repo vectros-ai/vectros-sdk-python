@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class CreditBreakdown(UniversalBaseModel):
     """
-    Per-category credit decomposition for the period. Each category has both a rounded value (for display) and a *Milli value (for exact math).
+    Credits by category for the period. Each category has both a rounded value (for display) and an exact *Milli value. The categories do not add up exactly to `used`: `storageEstimate` is an estimate for the month, while `used` contains the storage charged so far. `inferenceFees`, `principalBurst` and `principalUsage` start with release 1.1.0; earlier charges of these kinds are in `used` only.
     """
 
     search_queries: typing_extensions.Annotated[
@@ -48,7 +48,7 @@ class CreditBreakdown(UniversalBaseModel):
     ] = None
     records: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Credits consumed by record writes and deletes
+    Credits consumed by record writes and deletes, and by `vectros.records.check` in scripts
     """
 
     records_milli: typing_extensions.Annotated[
@@ -58,7 +58,7 @@ class CreditBreakdown(UniversalBaseModel):
     ] = None
     identity: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Credits consumed by identity (user and entity) writes
+    Credits consumed by identity (user and entity) writes and deletes
     """
 
     identity_milli: typing_extensions.Annotated[
@@ -106,7 +106,7 @@ class CreditBreakdown(UniversalBaseModel):
         FieldMetadata(alias="scriptExecution"),
         pydantic.Field(
             alias="scriptExecution",
-            description="Credits consumed by script executions (trigger rules, synchronous `POST /v1/scripts/execute` calls and agent script tools): the per-execution fee, plus execution time beyond the allowance your billable operations earned. See the `execution` section for the figures behind this charge.",
+            description="Credits consumed by script executions (trigger rules, synchronous `POST /v1/scripts/execute` calls, agent script tools and migrations): the per-execution fee, plus execution time beyond the allowance your billable operations earned. See the `execution` section for the figures behind this charge.",
         ),
     ] = None
     script_execution_milli: typing_extensions.Annotated[
@@ -153,18 +153,51 @@ class CreditBreakdown(UniversalBaseModel):
         FieldMetadata(alias="geocodeStoredMilli"),
         pydantic.Field(alias="geocodeStoredMilli", description="geocodeStored in milli-credit precision (exact)"),
     ] = None
+    ocr: typing.Optional[int] = pydantic.Field(default=None)
+    """
+    Credits consumed by reading pages with OCR (see the `ocr` section).
+    """
+
+    ocr_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="ocrMilli"),
+        pydantic.Field(alias="ocrMilli", description="ocr in milli-credit precision (exact)"),
+    ] = None
     data_export: typing_extensions.Annotated[
         typing.Optional[int],
         FieldMetadata(alias="dataExport"),
         pydantic.Field(
             alias="dataExport",
-            description="Credits consumed by data exports: 20 credits per GB of completed export (row bytes uncompressed plus file bytes; each file counted as at least 4 KB, and the text of each document created from text, and each record or document whose payload is stored outside the table, as at least 8,000 bytes). Downloading an export is charged separately on `dataOut`.",
+            description="Credits consumed by data exports: 20 credits per GB of completed export (row bytes uncompressed plus file bytes; each file counted as at least 4 KB, and the text of each document created from text, and each record or document whose payload is in secondary storage, as at least 8,000 bytes). Downloading an export is charged separately on `dataOut`.",
         ),
     ] = None
     data_export_milli: typing_extensions.Annotated[
         typing.Optional[int],
         FieldMetadata(alias="dataExportMilli"),
         pydantic.Field(alias="dataExportMilli", description="dataExport in milli-credit precision (exact)"),
+    ] = None
+    agent_runs: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="agentRuns"),
+        pydantic.Field(
+            alias="agentRuns",
+            description="Credits consumed by agent runs: the fee per run, run time, and fees for web tools. The data calls and script tools of a run are on the lines for those operations, and its code sandbox is on `codeSandbox`.",
+        ),
+    ] = None
+    agent_runs_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="agentRunsMilli"),
+        pydantic.Field(alias="agentRunsMilli", description="agentRuns in milli-credit precision (exact)"),
+    ] = None
+    code_sandbox: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="codeSandbox"),
+        pydantic.Field(alias="codeSandbox", description="Credits consumed by the code sandboxes of agent runs."),
+    ] = None
+    code_sandbox_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="codeSandboxMilli"),
+        pydantic.Field(alias="codeSandboxMilli", description="codeSandbox in milli-credit precision (exact)"),
     ] = None
     read_access_log: typing_extensions.Annotated[
         typing.Optional[int],
@@ -184,7 +217,7 @@ class CreditBreakdown(UniversalBaseModel):
         FieldMetadata(alias="setupOperations"),
         pydantic.Field(
             alias="setupOperations",
-            description="Credits consumed by setup operations: 40 milli-credits for each API call that creates or changes a folder, schema, role, scoped or publishable key, sign-in issuer, app context, access profile, trigger rule, agent, script, namespace or hosted MCP connector, or deletes a folder, schema, role, script, namespace or hosted MCP connector, and for each schema backfill (a dry run included) or public view republish that starts. A repeated call that changes nothing is not charged, except a new script version or a new agent version, which is charged each time.",
+            description="Credits consumed by setup operations: 40 milli-credits for each API call that creates or changes a folder, schema, role, scoped or publishable key, sign-in issuer, app context, access profile, trigger rule, agent, script, namespace or hosted MCP connector, or deletes a folder, schema, role, script, namespace or hosted MCP connector, and for each schema backfill or migration (a dry run included) or public view republish that starts. A repeated call that changes nothing is not charged, except a new script version or a new agent version, which is charged each time. Each accepted request to start a failed trigger run again also counts here, at 60 milli-credits.",
         ),
     ] = None
     setup_operations_milli: typing_extensions.Annotated[
@@ -251,13 +284,52 @@ class CreditBreakdown(UniversalBaseModel):
         FieldMetadata(alias="schemaBackfill"),
         pydantic.Field(
             alias="schemaBackfill",
-            description="Credits consumed by schema backfills (`POST /v1/schemas/{id}/backfill`): each record a backfill changed, charged once.",
+            description="Credits consumed by schema backfills and their dry runs (`POST /v1/schemas/{id}/backfill`): the records checked, and each record a backfill changed, charged once.",
         ),
     ] = None
     schema_backfill_milli: typing_extensions.Annotated[
         typing.Optional[int],
         FieldMetadata(alias="schemaBackfillMilli"),
         pydantic.Field(alias="schemaBackfillMilli", description="schemaBackfill in milli-credit precision (exact)"),
+    ] = None
+    inference_fees: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="inferenceFees"),
+        pydantic.Field(
+            alias="inferenceFees",
+            description="Credits consumed by the platform fee of chat, RAG and document-ask calls. Model tokens are charged separately and are not in this value.",
+        ),
+    ] = None
+    inference_fees_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="inferenceFeesMilli"),
+        pydantic.Field(alias="inferenceFeesMilli", description="inferenceFees in milli-credit precision (exact)"),
+    ] = None
+    principal_burst: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="principalBurst"),
+        pydantic.Field(
+            alias="principalBurst",
+            description="Credits consumed by the opt-in per-principal burst limit (`principalBurstLimit` on an app context): 1 credit for every 2,500 requests it counts, totalled for each context each month. Charged weekly.",
+        ),
+    ] = None
+    principal_burst_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="principalBurstMilli"),
+        pydantic.Field(alias="principalBurstMilli", description="principalBurst in milli-credit precision (exact)"),
+    ] = None
+    principal_usage: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="principalUsage"),
+        pydantic.Field(
+            alias="principalUsage",
+            description="Credits consumed by the opt-in per-principal usage tracking (`meteringAxis` on an app context): 1 credit for every 5,000 writes and deletes it counts, totalled for each context each month. Charged weekly.",
+        ),
+    ] = None
+    principal_usage_milli: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="principalUsageMilli"),
+        pydantic.Field(alias="principalUsageMilli", description="principalUsage in milli-credit precision (exact)"),
     ] = None
 
     if IS_PYDANTIC_V2:

@@ -10,12 +10,12 @@ from ..core.serialization import FieldMetadata
 
 class ExecutionSection(UniversalBaseModel):
     """
-    Script execution time this period — trigger rules, synchronous `POST /v1/scripts/execute` calls and agent script tools together — and the surcharge it incurred. The millisecond figures are SUPPORTING detail so you can verify the charge — the billing unit is credits, never milliseconds. To check it yourself: billableMillis is totalMillis less includedMillis; the charge is then 1 credit per 100 seconds of billableMillis, with sub-credit remainders carried forward within the period rather than rounded away. Because remainders carry, compare creditsMilli against your period-to-date total rather than against a single execution. Each charged execution also pays a fee of 10 milli-credits, reported separately as feeCreditsMilli.
+    Script execution time this period — trigger rules, synchronous `POST /v1/scripts/execute` calls, agent script tools and migrations together — and the surcharge it incurred. The millisecond figures are SUPPORTING detail so you can verify the charge — the billing unit is credits, never milliseconds. To check it yourself: billableMillis is totalMillis less includedMillis; the charge is then 1 credit per 100 seconds of billableMillis, with sub-credit remainders carried forward within the period rather than rounded away. Because remainders carry, compare creditsMilli against your period-to-date total rather than against a single execution. Each charged execution also pays a fee of 10 milli-credits, reported separately as feeCreditsMilli.
     """
 
     executions: typing.Optional[int] = pydantic.Field(default=None)
     """
-    Script executions metered this period: trigger, synchronous and agent script tool. Counts every execution that ran your script, including those that ended in an error and those that owed no charge; excludes firings refused before your script ran, which are never metered.
+    Script executions metered this period: trigger, synchronous, agent script tool and migration batch. Counts every execution that ran your script, including those that ended in an error and those that owed no charge; excludes firings refused before your script ran, which are never metered.
     """
 
     total_millis: typing_extensions.Annotated[
@@ -30,7 +30,7 @@ class ExecutionSection(UniversalBaseModel):
         FieldMetadata(alias="includedMillis"),
         pydantic.Field(
             alias="includedMillis",
-            description="Execution time included at no charge and actually applied against your execution time this period. A record or identity write or delete, or a document update or delete, earns 350 ms; a document ingest 1000 ms; a read charged as overage 150 ms (a read inside your plan's allowance earns nothing). This figure is the exact total applied, so you do not have to reconstruct it. Note it reports the allowance CONSUMED, not the allowance earned: an execution that finished well inside its included time contributes only what it used. It also absorbs the full duration of any execution we do not charge for at all — an internal platform error, for instance — so this figure can exceed what your own operations earned. Both are what keep the arithmetic above exact.",
+            description="Execution time included at no charge and actually applied against your execution time this period. A record or identity write or delete, or a document update or delete, earns 350 ms; a document ingest 1000 ms; a read charged as overage 150 ms (a read inside your plan's allowance earns nothing). This figure is the exact total applied, so you do not have to reconstruct it. Note it reports the allowance CONSUMED, not the allowance earned: an execution that finished well inside its included time contributes only what it used. It also absorbs the full duration of any execution whose time we do not charge (one that ended with `RATE_LIMITED`, `CREDIT_LIMIT_EXCEEDED`, `WRITE_FROZEN` or `INTERNAL_ERROR`), so this figure can exceed what your own operations earned. Both are what keep the arithmetic above exact.",
         ),
     ] = None
     billable_millis: typing_extensions.Annotated[
@@ -59,7 +59,7 @@ class ExecutionSection(UniversalBaseModel):
         FieldMetadata(alias="chargedExecutions"),
         pydantic.Field(
             alias="chargedExecutions",
-            description="Executions charged the per-execution fee of 10 milli-credits this period. An execution that ended in an internal platform error is not charged.",
+            description="Executions charged the per-execution fee of 10 milli-credits this period. An execution that ended with `RATE_LIMITED`, `CREDIT_LIMIT_EXCEEDED`, `WRITE_FROZEN` or `INTERNAL_ERROR` is not charged this fee.",
         ),
     ] = None
     fee_credits: typing_extensions.Annotated[

@@ -15,6 +15,7 @@ from .history_section import HistorySection
 from .identity_section import IdentitySection
 from .inference_section import InferenceSection
 from .limits_section import LimitsSection
+from .ocr_section import OcrSection
 from .read_access_section import ReadAccessSection
 from .reads_section import ReadsSection
 from .records_section import RecordsSection
@@ -46,6 +47,7 @@ class UsageReportResponse(UniversalBaseModel):
     reads: typing.Optional[ReadsSection] = None
     execution: typing.Optional[ExecutionSection] = None
     geocoding: typing.Optional[GeocodingSection] = None
+    ocr: typing.Optional[OcrSection] = None
     tenants: typing.Optional[Tenants] = None
     contexts: typing.Optional[typing.List[ContextDetail]] = pydantic.Field(default=None)
     """

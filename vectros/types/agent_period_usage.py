@@ -35,7 +35,7 @@ class AgentPeriodUsage(UniversalBaseModel):
         FieldMetadata(alias="maxInferenceCents"),
         pydantic.Field(
             alias="maxInferenceCents",
-            description="The cap in force for the period, in US cents: the agent's NEWEST version's, whichever version this response describes. Absent when the period is counted but not capped (the month without a monthly cap).",
+            description="The cap in force for the period, in US cents: that of the agent's newest version that runs on a platform model, whichever version this response describes. Absent when the period is counted but not capped (the month without a monthly cap).",
         ),
     ] = None
     spent_cents_milli: typing_extensions.Annotated[

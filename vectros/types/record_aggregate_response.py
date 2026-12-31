@@ -49,6 +49,22 @@ class RecordAggregateResponse(UniversalBaseModel):
             description="Pass this back as `startFrom`, with the rest of the request unchanged, to continue an incomplete call. Null when `complete` is true. The cursor is opaque: echo it back unchanged.",
         ),
     ] = None
+    incomplete_results: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="incompleteResults"),
+        pydantic.Field(
+            alias="incompleteResults",
+            description="True when records you can read may be missing from the figures. `incompleteReasons` says why. Absent otherwise. `complete` still says only whether this pass reached the end.",
+        ),
+    ] = None
+    incomplete_reasons: typing_extensions.Annotated[
+        typing.Optional[typing.List[str]],
+        FieldMetadata(alias="incompleteReasons"),
+        pydantic.Field(
+            alias="incompleteReasons",
+            description="Why records may be missing. `memberships_limited`: you have more memberships than one request reads, so records you can read only through the others are left out.",
+        ),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

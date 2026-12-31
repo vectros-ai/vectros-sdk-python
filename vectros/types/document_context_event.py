@@ -36,6 +36,22 @@ class DocumentContextEvent(UniversalBaseModel):
         FieldMetadata(alias="textBytes"),
         pydantic.Field(alias="textBytes", description="The size of the extracted document text, in bytes."),
     ]
+    text_source: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="textSource"),
+        pydantic.Field(
+            alias="textSource",
+            description="Where the document's text came from: `EXTRACTED` (the file's own text), `OCR` (read from scanned pages or an image), `MIXED` (both) or `INLINE` (sent in the request).",
+        ),
+    ] = None
+    ocr_confidence: typing_extensions.Annotated[
+        typing.Optional[float],
+        FieldMetadata(alias="ocrConfidence"),
+        pydantic.Field(
+            alias="ocrConfidence",
+            description="The mean confidence, from 0 to 1, of the words OCR read in the document. Null when OCR read no words.",
+        ),
+    ] = None
     model: str = pydantic.Field()
     """
     The model alias used to answer this request.

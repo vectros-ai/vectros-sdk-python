@@ -27,6 +27,22 @@ class TriggerFailurePage(UniversalBaseModel):
             description="An opaque cursor for the next page. Pass it back as the `startFrom` query parameter to continue paging; null when there are no more results. **Treat it as opaque** — echo it back unmodified, and never parse, construct, store long-term or compare it. Its format is unspecified, differs between endpoints, and changes between releases. A cursor is valid only for the exact query that returned it: keep every other parameter identical while paging.",
         ),
     ] = None
+    incomplete_results: typing_extensions.Annotated[
+        typing.Optional[bool],
+        FieldMetadata(alias="incompleteResults"),
+        pydantic.Field(
+            alias="incompleteResults",
+            description="True when this answer may lack items you can read. `incompleteReasons` says why. Absent otherwise. Only `nextCursor` says whether there are more pages.",
+        ),
+    ] = None
+    incomplete_reasons: typing_extensions.Annotated[
+        typing.Optional[typing.List[str]],
+        FieldMetadata(alias="incompleteReasons"),
+        pydantic.Field(
+            alias="incompleteReasons",
+            description="Why items may be missing. `memberships_limited`: you have more memberships than one request reads, so items you can read only through the others are left out.",
+        ),
+    ] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)  # type: ignore # Pydantic v2

@@ -17,11 +17,13 @@ from ..errors.not_found_error import NotFoundError
 from ..errors.payment_required_error import PaymentRequiredError
 from ..errors.service_unavailable_error import ServiceUnavailableError
 from ..errors.too_many_requests_error import TooManyRequestsError
+from ..errors.unprocessable_entity_error import UnprocessableEntityError
 from ..types.erasure_request_response import ErasureRequestResponse
 from ..types.export_request_response import ExportRequestResponse
 from ..types.self_erasure_response import SelfErasureResponse
 from ..types.self_export_response import SelfExportResponse
 from .types.erasure_request_audit_disposition import ErasureRequestAuditDisposition
+from .types.erasure_request_retained_rows import ErasureRequestRetainedRows
 from .types.export_request_format import ExportRequestFormat
 from .types.export_request_scope import ExportRequestScope
 from pydantic import ValidationError
@@ -38,19 +40,24 @@ class RawComplianceClient:
         self,
         *,
         subject_type: str,
+        idempotency_key: typing.Optional[str] = None,
         subject_id: typing.Optional[str] = OMIT,
         external_id: typing.Optional[str] = OMIT,
         context_scope: typing.Optional[typing.Sequence[str]] = OMIT,
         audit_disposition: typing.Optional[ErasureRequestAuditDisposition] = OMIT,
+        retained_rows: typing.Optional[ErasureRequestRetainedRows] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[ErasureRequestResponse]:
         """
-        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
+        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. Each record or document the erasure deletes, and the user or entity itself when it is deleted, is charged like any other delete. Deleting a folder or schema this way is not charged. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
 
         Parameters
         ----------
         subject_type : str
             The kind of end-subject to erase: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you registered with `entityBacked` set. A namespace without entities is a label on rows, never a subject: a request naming one is refused with 400.
+
+        idempotency_key : typing.Optional[str]
+            Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A request repeated under the same key within 24 hours, by the same credential, receives the first attempt's response, with the same `requestId`, and starts no second erasure; a refused attempt is not remembered. An erasure that was accepted and later ended `failed` needs a new key to be requested again. In the rare case that our servers stop just after accepting the first request, a repeat can start a second job. Nothing is deleted or charged twice. The body is compared byte for byte; the same key with a different request is `422`.
 
         subject_id : typing.Optional[str]
             The platform id of the subject to erase (the Vectros-assigned id returned when the subject was created). Provide exactly one of `subjectId` or `externalId`.
@@ -62,7 +69,10 @@ class RawComplianceClient:
             The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit it to erase in every context of your account: every context is swept, whether or not the subject holds data in it. An empty list or null is refused with 400. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`, unless it is a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`): that row is erased. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
 
         audit_disposition : typing.Optional[ErasureRequestAuditDisposition]
-            How to handle the subject's audit and version-history trail. This governs only the audit data — which of the subject's records and documents are erased does not depend on it. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. The request completes only when those audit records and payloads are gone; a payload delete that cannot complete is retried and raised to Vectros operations, and the request does not complete until it has worked. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+            How to handle the subject's audit and version-history trail. This governs only the audit data — which of the subject's records and documents are erased does not depend on it. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the subject's erased data, including the subject's own identity history and the audit payloads in secondary storage for that data. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of an item that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. The request completes only when those audit records and payloads are gone; a payload delete that cannot complete is retried and raised to Vectros operations, and the request does not complete until it has worked. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+
+        retained_rows : typing.Optional[ErasureRequestRetainedRows]
+            What to do with the rows this request keeps because another owner also owns them. `keep` (the default) leaves them unchanged, so they still name the subject as an owner. `clearAttribution` removes the subject as an owner, so a lookup by the subject no longer finds them. Choose before you erase: after the subject's identity is deleted, you can no longer send a request to clear these rows. The content of a kept row is not changed, and its version history is kept, so either can still name the subject. Clearing a row is an update: it is recorded in the row's version history and can run your update triggers. It also changes who can reach the row, which then has no owner in that dimension. A credential whose `dataScope` lists `null` for that dimension, or whose `*` rule did not match only because of the subject's value, can then read the row (search included) and, if its scope allows, change it. A credential that needs an owner there no longer matches. Two kinds of row are not cleared and still name the subject: a row whose only other owner is erased or being erased too (`retainedRowsOtherOwnerErased`), and a row that could not be updated. A folder that only the subject owns and that is kept because it is not empty (`foldersKeptNotEmpty`) is not cleared either. A record schema that only the subject owns stays as well if something the erasure does not delete still uses it (`schemasKeptInUse`). Clearing a record or document is charged at the usual write fee for an update. A searchable one is also indexed again at the usual indexing fee. The usual charges also apply to any webhook deliveries and trigger scripts that clearing sets off, and to storing any version history entry it adds. Clearing a folder or schema has no write fee.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -84,9 +94,11 @@ class RawComplianceClient:
                 "externalId": external_id,
                 "contextScope": context_scope,
                 "auditDisposition": audit_disposition,
+                "retainedRows": retained_rows,
             },
             headers={
                 "content-type": "application/json",
+                "Idempotency-Key": str(idempotency_key) if idempotency_key is not None else None,
             },
             request_options=_request_options_with_retries_disabled,
             omit=OMIT,
@@ -145,6 +157,17 @@ class RawComplianceClient:
                         ),
                     ),
                 )
+            if _response.status_code == 422:
+                raise UnprocessableEntityError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
                     headers=dict(_response.headers),
@@ -180,7 +203,7 @@ class RawComplianceClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[ErasureRequestResponse]:
         """
-        Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and shared rows left intact). Requires a root API key.
+        Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and of the shared rows that were kept). Requires a root API key.
 
         Parameters
         ----------
@@ -732,7 +755,7 @@ class RawComplianceClient:
         self, *, id_token: str, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[SelfErasureResponse]:
         """
-        Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Only this app is affected; other app contexts are other apps. The user's identity is removed too when this is the account's only app context. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
+        Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Data in your other app contexts is not touched. The user's identity record is deleted too, unless the user still has access or data in another app context of your account, is an owner of the account, or Vectros could not check this. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Each record or document it deletes, and the user's identity record when it is deleted, is charged to your Vectros account like any other delete. Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
 
         Parameters
         ----------
@@ -1384,19 +1407,24 @@ class AsyncRawComplianceClient:
         self,
         *,
         subject_type: str,
+        idempotency_key: typing.Optional[str] = None,
         subject_id: typing.Optional[str] = OMIT,
         external_id: typing.Optional[str] = OMIT,
         context_scope: typing.Optional[typing.Sequence[str]] = OMIT,
         audit_disposition: typing.Optional[ErasureRequestAuditDisposition] = OMIT,
+        retained_rows: typing.Optional[ErasureRequestRetainedRows] = OMIT,
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[ErasureRequestResponse]:
         """
-        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
+        Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. Each record or document the erasure deletes, and the user or entity itself when it is deleted, is charged like any other delete. Deleting a folder or schema this way is not charged. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
 
         Parameters
         ----------
         subject_type : str
             The kind of end-subject to erase: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you registered with `entityBacked` set. A namespace without entities is a label on rows, never a subject: a request naming one is refused with 400.
+
+        idempotency_key : typing.Optional[str]
+            Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A request repeated under the same key within 24 hours, by the same credential, receives the first attempt's response, with the same `requestId`, and starts no second erasure; a refused attempt is not remembered. An erasure that was accepted and later ended `failed` needs a new key to be requested again. In the rare case that our servers stop just after accepting the first request, a repeat can start a second job. Nothing is deleted or charged twice. The body is compared byte for byte; the same key with a different request is `422`.
 
         subject_id : typing.Optional[str]
             The platform id of the subject to erase (the Vectros-assigned id returned when the subject was created). Provide exactly one of `subjectId` or `externalId`.
@@ -1408,7 +1436,10 @@ class AsyncRawComplianceClient:
             The contexts in which to erase the subject. As the data controller, you declare the blast radius: each listed context is erased independently and reported separately on the certificate. Omit it to erase in every context of your account: every context is swept, whether or not the subject holds data in it. An empty list or null is refused with 400. Any context you do not list is left untouched, including the subject's access grants there, and managing that residual data is your responsibility. Every listed context must exist in your account: a `contextScope` that names a context that does not exist is rejected with 400 before anything is erased. A row in a listed context that is co-owned with another owner scope or principal is kept, not erased, and counted as `sharedRowsSkipped`, unless it is a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`): that row is erased. The subject's identity (its user or entity record) is account-wide rather than per-context, so it is deleted only when the request covers every context of your account, by omitting `contextScope` or by listing them all; the one exception is an entity that belongs to a single context (a context-owned namespace), which is deleted when that context is listed. A request that lists only some contexts leaves the identity in place and sets `identityRetained` on the certificate, so you can send further requests for the remaining contexts; send one without `contextScope` to finish and delete the identity.
 
         audit_disposition : typing.Optional[ErasureRequestAuditDisposition]
-            How to handle the subject's audit and version-history trail. This governs only the audit data — which of the subject's records and documents are erased does not depend on it. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the rows this request erased, including the subject's own identity history and the audit payloads stored outside the database for those rows. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of a row that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. The request completes only when those audit records and payloads are gone; a payload delete that cannot complete is retried and raised to Vectros operations, and the request does not complete until it has worked. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+            How to handle the subject's audit and version-history trail. This governs only the audit data — which of the subject's records and documents are erased does not depend on it. `retain-redacted` (the default) keeps the compliance audit trail with sensitive data redacted. `purge` additionally hard-removes the audit history of the subject's erased data, including the subject's own identity history and the audit payloads in secondary storage for that data. `purge` works for every subject type: `user` or an entity-backed namespace. It never removes the history of an item that was retained because another principal also owns it. `purge` finds history through every owner each version carried when it was written, so it is a primitive, not a completeness guarantee: versions written while a row belonged to a different owner are not found, and the history of an already-deleted row that another owner shared is removed together with the erased owner's. The request completes only when those audit records and payloads are gone; a payload delete that cannot complete is retried and raised to Vectros operations, and the request does not complete until it has worked. `purge` is subject to your own legal-retention obligations; it does not consult a retention setting.
+
+        retained_rows : typing.Optional[ErasureRequestRetainedRows]
+            What to do with the rows this request keeps because another owner also owns them. `keep` (the default) leaves them unchanged, so they still name the subject as an owner. `clearAttribution` removes the subject as an owner, so a lookup by the subject no longer finds them. Choose before you erase: after the subject's identity is deleted, you can no longer send a request to clear these rows. The content of a kept row is not changed, and its version history is kept, so either can still name the subject. Clearing a row is an update: it is recorded in the row's version history and can run your update triggers. It also changes who can reach the row, which then has no owner in that dimension. A credential whose `dataScope` lists `null` for that dimension, or whose `*` rule did not match only because of the subject's value, can then read the row (search included) and, if its scope allows, change it. A credential that needs an owner there no longer matches. Two kinds of row are not cleared and still name the subject: a row whose only other owner is erased or being erased too (`retainedRowsOtherOwnerErased`), and a row that could not be updated. A folder that only the subject owns and that is kept because it is not empty (`foldersKeptNotEmpty`) is not cleared either. A record schema that only the subject owns stays as well if something the erasure does not delete still uses it (`schemasKeptInUse`). Clearing a record or document is charged at the usual write fee for an update. A searchable one is also indexed again at the usual indexing fee. The usual charges also apply to any webhook deliveries and trigger scripts that clearing sets off, and to storing any version history entry it adds. Clearing a folder or schema has no write fee.
 
         request_options : typing.Optional[RequestOptions]
             Request-specific configuration.
@@ -1430,9 +1461,11 @@ class AsyncRawComplianceClient:
                 "externalId": external_id,
                 "contextScope": context_scope,
                 "auditDisposition": audit_disposition,
+                "retainedRows": retained_rows,
             },
             headers={
                 "content-type": "application/json",
+                "Idempotency-Key": str(idempotency_key) if idempotency_key is not None else None,
             },
             request_options=_request_options_with_retries_disabled,
             omit=OMIT,
@@ -1491,6 +1524,17 @@ class AsyncRawComplianceClient:
                         ),
                     ),
                 )
+            if _response.status_code == 422:
+                raise UnprocessableEntityError(
+                    headers=dict(_response.headers),
+                    body=typing.cast(
+                        typing.Any,
+                        parse_obj_as(
+                            type_=typing.Any,  # type: ignore
+                            object_=_response.json(),
+                        ),
+                    ),
+                )
             if _response.status_code == 429:
                 raise TooManyRequestsError(
                     headers=dict(_response.headers),
@@ -1526,7 +1570,7 @@ class AsyncRawComplianceClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[ErasureRequestResponse]:
         """
-        Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and shared rows left intact). Requires a root API key.
+        Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and of the shared rows that were kept). Requires a root API key.
 
         Parameters
         ----------
@@ -2078,7 +2122,7 @@ class AsyncRawComplianceClient:
         self, *, id_token: str, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[SelfErasureResponse]:
         """
-        Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Only this app is affected; other app contexts are other apps. The user's identity is removed too when this is the account's only app context. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
+        Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Data in your other app contexts is not touched. The user's identity record is deleted too, unless the user still has access or data in another app context of your account, is an owner of the account, or Vectros could not check this. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Each record or document it deletes, and the user's identity record when it is deleted, is charged to your Vectros account like any other delete. Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
 
         Parameters
         ----------

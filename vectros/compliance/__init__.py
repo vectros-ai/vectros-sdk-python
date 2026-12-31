@@ -6,9 +6,15 @@ import typing
 from importlib import import_module
 
 if typing.TYPE_CHECKING:
-    from .types import ErasureRequestAuditDisposition, ExportRequestFormat, ExportRequestScope
+    from .types import (
+        ErasureRequestAuditDisposition,
+        ErasureRequestRetainedRows,
+        ExportRequestFormat,
+        ExportRequestScope,
+    )
 _dynamic_imports: typing.Dict[str, str] = {
     "ErasureRequestAuditDisposition": ".types",
+    "ErasureRequestRetainedRows": ".types",
     "ExportRequestFormat": ".types",
     "ExportRequestScope": ".types",
 }
@@ -35,4 +41,4 @@ def __dir__():
     return sorted(lazy_attrs)
 
 
-__all__ = ["ErasureRequestAuditDisposition", "ExportRequestFormat", "ExportRequestScope"]
+__all__ = ["ErasureRequestAuditDisposition", "ErasureRequestRetainedRows", "ExportRequestFormat", "ExportRequestScope"]

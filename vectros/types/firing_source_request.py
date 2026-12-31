@@ -11,7 +11,7 @@ from .firing_source_request_event import FiringSourceRequestEvent
 
 class FiringSourceRequest(UniversalBaseModel):
     """
-    What fires the trigger.
+    The record change that fires a trigger rule. Absent on a rule that runs on a `schedule`.
     """
 
     schema_id: typing_extensions.Annotated[

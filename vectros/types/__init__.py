@@ -56,6 +56,8 @@ if typing.TYPE_CHECKING:
     from .connector_response import ConnectorResponse
     from .connector_session_page import ConnectorSessionPage
     from .connector_session_response import ConnectorSessionResponse
+    from .connector_sign_in_problem import ConnectorSignInProblem
+    from .connector_sign_ins_response import ConnectorSignInsResponse
     from .content_delta_event import ContentDeltaEvent
     from .content_delta_event_event import ContentDeltaEventEvent
     from .context_detail import ContextDetail
@@ -71,6 +73,7 @@ if typing.TYPE_CHECKING:
     from .deletion_certificate_initiator import DeletionCertificateInitiator
     from .deletion_certificate_pending import DeletionCertificatePending
     from .deletion_certificate_residual import DeletionCertificateResidual
+    from .deletion_certificate_retained import DeletionCertificateRetained
     from .deletion_certificate_tenant import DeletionCertificateTenant
     from .document_ask_stream_event import (
         DocumentAskStreamEvent,
@@ -148,6 +151,10 @@ if typing.TYPE_CHECKING:
     from .log_entry import LogEntry
     from .long_context_pricing import LongContextPricing
     from .lookup_def import LookupDef
+    from .migration import Migration
+    from .migration_failure import MigrationFailure
+    from .migration_failure_page import MigrationFailurePage
+    from .migration_page import MigrationPage
     from .mint_token_response import MintTokenResponse
     from .model_changes import ModelChanges
     from .model_data_version_page import ModelDataVersionPage
@@ -157,6 +164,7 @@ if typing.TYPE_CHECKING:
     from .namespace_page import NamespacePage
     from .namespace_request import NamespaceRequest
     from .namespace_response import NamespaceResponse
+    from .ocr_section import OcrSection
     from .ping_response import PingResponse
     from .public_app_key_page import PublicAppKeyPage
     from .public_app_key_response import PublicAppKeyResponse
@@ -201,6 +209,7 @@ if typing.TYPE_CHECKING:
     from .record_aggregate_metric_op import RecordAggregateMetricOp
     from .record_aggregate_owner import RecordAggregateOwner
     from .record_aggregate_response import RecordAggregateResponse
+    from .record_delete_if_response import RecordDeleteIfResponse
     from .record_increment_limits import RecordIncrementLimits
     from .record_increment_response import RecordIncrementResponse
     from .record_lookup_page import RecordLookupPage
@@ -210,6 +219,7 @@ if typing.TYPE_CHECKING:
     from .record_request_status import RecordRequestStatus
     from .record_response import RecordResponse
     from .record_restore_response import RecordRestoreResponse
+    from .record_set_if_response import RecordSetIfResponse
     from .record_writes import RecordWrites
     from .records_section import RecordsSection
     from .refusals_section import RefusalsSection
@@ -249,6 +259,7 @@ if typing.TYPE_CHECKING:
     from .run_tool_completed_event import RunToolCompletedEvent
     from .run_usage import RunUsage
     from .scalar import Scalar
+    from .schedule_request import ScheduleRequest
     from .schema_backfill import SchemaBackfill
     from .schema_backfill_owed import SchemaBackfillOwed
     from .schema_override import SchemaOverride
@@ -257,6 +268,7 @@ if typing.TYPE_CHECKING:
     from .schema_request_allowed_surfaces_item import SchemaRequestAllowedSurfacesItem
     from .schema_request_file_profile import SchemaRequestFileProfile
     from .schema_request_index_mode import SchemaRequestIndexMode
+    from .schema_request_ocr import SchemaRequestOcr
     from .schema_request_stemming import SchemaRequestStemming
     from .schema_request_storage_profile import SchemaRequestStorageProfile
     from .schema_response import SchemaResponse
@@ -359,6 +371,8 @@ _dynamic_imports: typing.Dict[str, str] = {
     "ConnectorResponse": ".connector_response",
     "ConnectorSessionPage": ".connector_session_page",
     "ConnectorSessionResponse": ".connector_session_response",
+    "ConnectorSignInProblem": ".connector_sign_in_problem",
+    "ConnectorSignInsResponse": ".connector_sign_ins_response",
     "ContentDeltaEvent": ".content_delta_event",
     "ContentDeltaEventEvent": ".content_delta_event_event",
     "ContextDetail": ".context_detail",
@@ -374,6 +388,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "DeletionCertificateInitiator": ".deletion_certificate_initiator",
     "DeletionCertificatePending": ".deletion_certificate_pending",
     "DeletionCertificateResidual": ".deletion_certificate_residual",
+    "DeletionCertificateRetained": ".deletion_certificate_retained",
     "DeletionCertificateTenant": ".deletion_certificate_tenant",
     "DocumentAskStreamEvent": ".document_ask_stream_event",
     "DocumentAskStreamEvent_ContentDelta": ".document_ask_stream_event",
@@ -449,6 +464,10 @@ _dynamic_imports: typing.Dict[str, str] = {
     "LogEntry": ".log_entry",
     "LongContextPricing": ".long_context_pricing",
     "LookupDef": ".lookup_def",
+    "Migration": ".migration",
+    "MigrationFailure": ".migration_failure",
+    "MigrationFailurePage": ".migration_failure_page",
+    "MigrationPage": ".migration_page",
     "MintTokenResponse": ".mint_token_response",
     "ModelChanges": ".model_changes",
     "ModelDataVersionPage": ".model_data_version_page",
@@ -458,6 +477,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "NamespacePage": ".namespace_page",
     "NamespaceRequest": ".namespace_request",
     "NamespaceResponse": ".namespace_response",
+    "OcrSection": ".ocr_section",
     "PingResponse": ".ping_response",
     "PublicAppKeyPage": ".public_app_key_page",
     "PublicAppKeyResponse": ".public_app_key_response",
@@ -500,6 +520,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "RecordAggregateMetricOp": ".record_aggregate_metric_op",
     "RecordAggregateOwner": ".record_aggregate_owner",
     "RecordAggregateResponse": ".record_aggregate_response",
+    "RecordDeleteIfResponse": ".record_delete_if_response",
     "RecordIncrementLimits": ".record_increment_limits",
     "RecordIncrementResponse": ".record_increment_response",
     "RecordLookupPage": ".record_lookup_page",
@@ -509,6 +530,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "RecordRequestStatus": ".record_request_status",
     "RecordResponse": ".record_response",
     "RecordRestoreResponse": ".record_restore_response",
+    "RecordSetIfResponse": ".record_set_if_response",
     "RecordWrites": ".record_writes",
     "RecordsSection": ".records_section",
     "RefusalsSection": ".refusals_section",
@@ -546,6 +568,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "RunToolCompletedEvent": ".run_tool_completed_event",
     "RunUsage": ".run_usage",
     "Scalar": ".scalar",
+    "ScheduleRequest": ".schedule_request",
     "SchemaBackfill": ".schema_backfill",
     "SchemaBackfillOwed": ".schema_backfill_owed",
     "SchemaOverride": ".schema_override",
@@ -554,6 +577,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "SchemaRequestAllowedSurfacesItem": ".schema_request_allowed_surfaces_item",
     "SchemaRequestFileProfile": ".schema_request_file_profile",
     "SchemaRequestIndexMode": ".schema_request_index_mode",
+    "SchemaRequestOcr": ".schema_request_ocr",
     "SchemaRequestStemming": ".schema_request_stemming",
     "SchemaRequestStorageProfile": ".schema_request_storage_profile",
     "SchemaResponse": ".schema_response",
@@ -680,6 +704,8 @@ __all__ = [
     "ConnectorResponse",
     "ConnectorSessionPage",
     "ConnectorSessionResponse",
+    "ConnectorSignInProblem",
+    "ConnectorSignInsResponse",
     "ContentDeltaEvent",
     "ContentDeltaEventEvent",
     "ContextDetail",
@@ -695,6 +721,7 @@ __all__ = [
     "DeletionCertificateInitiator",
     "DeletionCertificatePending",
     "DeletionCertificateResidual",
+    "DeletionCertificateRetained",
     "DeletionCertificateTenant",
     "DocumentAskStreamEvent",
     "DocumentAskStreamEvent_ContentDelta",
@@ -770,6 +797,10 @@ __all__ = [
     "LogEntry",
     "LongContextPricing",
     "LookupDef",
+    "Migration",
+    "MigrationFailure",
+    "MigrationFailurePage",
+    "MigrationPage",
     "MintTokenResponse",
     "ModelChanges",
     "ModelDataVersionPage",
@@ -779,6 +810,7 @@ __all__ = [
     "NamespacePage",
     "NamespaceRequest",
     "NamespaceResponse",
+    "OcrSection",
     "PingResponse",
     "PublicAppKeyPage",
     "PublicAppKeyResponse",
@@ -821,6 +853,7 @@ __all__ = [
     "RecordAggregateMetricOp",
     "RecordAggregateOwner",
     "RecordAggregateResponse",
+    "RecordDeleteIfResponse",
     "RecordIncrementLimits",
     "RecordIncrementResponse",
     "RecordLookupPage",
@@ -830,6 +863,7 @@ __all__ = [
     "RecordRequestStatus",
     "RecordResponse",
     "RecordRestoreResponse",
+    "RecordSetIfResponse",
     "RecordWrites",
     "RecordsSection",
     "RefusalsSection",
@@ -867,6 +901,7 @@ __all__ = [
     "RunToolCompletedEvent",
     "RunUsage",
     "Scalar",
+    "ScheduleRequest",
     "SchemaBackfill",
     "SchemaBackfillOwed",
     "SchemaOverride",
@@ -875,6 +910,7 @@ __all__ = [
     "SchemaRequestAllowedSurfacesItem",
     "SchemaRequestFileProfile",
     "SchemaRequestIndexMode",
+    "SchemaRequestOcr",
     "SchemaRequestStemming",
     "SchemaRequestStorageProfile",
     "SchemaResponse",

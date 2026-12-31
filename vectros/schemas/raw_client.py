@@ -29,6 +29,7 @@ from ..types.schema_page import SchemaPage
 from ..types.schema_request_allowed_surfaces_item import SchemaRequestAllowedSurfacesItem
 from ..types.schema_request_file_profile import SchemaRequestFileProfile
 from ..types.schema_request_index_mode import SchemaRequestIndexMode
+from ..types.schema_request_ocr import SchemaRequestOcr
 from ..types.schema_request_stemming import SchemaRequestStemming
 from ..types.schema_request_storage_profile import SchemaRequestStorageProfile
 from ..types.schema_response import SchemaResponse
@@ -174,6 +175,7 @@ class RawSchemasClient:
         user_id: typing.Optional[str] = OMIT,
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
+        ocr: typing.Optional[SchemaRequestOcr] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
         exclude_from_person_export: typing.Optional[bool] = OMIT,
         stemming: typing.Optional[SchemaRequestStemming] = OMIT,
@@ -209,13 +211,13 @@ class RawSchemasClient:
             UI rendering hints keyed by field id. Each text (`label`, `section`, `helpText`) has at most 4,000 characters.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record or a document leaves only its tombstone, with no `deleteVersionId`. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
 
         storage_profile : typing.Optional[SchemaRequestStorageProfile]
-            Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are externalized to S3, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: always externalize to S3, which lifts the 400 KB item-size ceiling. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
+            Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are kept in secondary storage, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: the payload is always kept in secondary storage, whatever its size; this lifts the 400 KB limit. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
 
         start_backfill : typing.Optional[bool]
             `true` to start a backfill of the existing records when this save leaves the schema owing one, with webhooks off. Use `POST /v1/schemas/{id}/backfill` for a dry run or other options. Default `false`: the save starts no backfill. It starts none while another backfill runs, at your monthly credit limit, or while the app context is being deleted; `backfill.latest` shows the latest run.
@@ -227,7 +229,7 @@ class RawSchemasClient:
             With `fileProfile: PUBLIC_MEDIA`: the kinds of media this type accepts. Only `image` is available; `video` is refused with errorCode `MEDIA_KIND_NOT_AVAILABLE`. Defaults to `["image"]`.
 
         max_bytes : typing.Optional[int]
-            With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 10485760 (10 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).
+            With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 26214400 (25 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).
 
         content_types : typing.Optional[typing.Sequence[str]]
             With `fileProfile: PUBLIC_MEDIA`: the file types this type declares. A subset of `image/jpeg`, `image/png`, `image/webp` and `image/gif`, which is also the default. An upload of this type whose `fileType` is not one of them is refused at upload start (`MEDIA_FORMAT_NOT_ACCEPTED`).
@@ -247,8 +249,11 @@ class RawSchemasClient:
         based_on : typing.Optional[str]
             The id of an existing schema this one is a CUSTOMIZATION of, when a schema named `typeName` already exists in this context — required in that case (a same-named schema without it is rejected: "specify basedOn"), and must be omitted when this create is the FIRST schema under that name (it becomes that name's shared base, and must be created with no `userId`/`scopes` — a root/unscoped credential). Must point directly at the base (one hop); a schema that itself declares `basedOn` is rejected. Immutable once set.
 
+        ocr : typing.Optional[SchemaRequestOcr]
+            The default `ocr` (`on` or `off`) for documents of this type that are uploaded without one. When the type sets none, the default is `on` for a document that is indexed and `off` for one whose `indexMode` is `NONE`. `on` applies only when the upload stores its text (`storeText`) and the document's filterable fields leave room for the OCR ones; otherwise the document gets `off`. Can be set only on a type whose `allowedSurfaces` includes `document`. On update, omit it to keep it; null removes it.
+
         recovery_window_days : typing.Optional[int]
-            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
+            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; data in primary storage, including small inline bodies, is still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
 
         exclude_from_person_export : typing.Optional[bool]
             When true, this type's records and documents are left out of person-level exports: a subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`, and the manifest names the type with the number of items left out. A variant of the type follows it. Tenant and app-context exports are not affected. Changing it needs a root API key or the CLI bootstrap's provisioning capability. On update, omit to keep it; send null or false to include the type again.
@@ -303,6 +308,7 @@ class RawSchemasClient:
                 "userId": user_id,
                 "scopes": scopes,
                 "basedOn": based_on,
+                "ocr": ocr,
                 "recoveryWindowDays": recovery_window_days,
                 "excludeFromPersonExport": exclude_from_person_export,
                 "stemming": stemming,
@@ -515,6 +521,7 @@ class RawSchemasClient:
         user_id: typing.Optional[str] = OMIT,
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
+        ocr: typing.Optional[SchemaRequestOcr] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
         exclude_from_person_export: typing.Optional[bool] = OMIT,
         stemming: typing.Optional[SchemaRequestStemming] = OMIT,
@@ -550,13 +557,13 @@ class RawSchemasClient:
             UI rendering hints keyed by field id. Each text (`label`, `section`, `helpText`) has at most 4,000 characters.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record or a document leaves only its tombstone, with no `deleteVersionId`. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
 
         storage_profile : typing.Optional[SchemaRequestStorageProfile]
-            Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are externalized to S3, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: always externalize to S3, which lifts the 400 KB item-size ceiling. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
+            Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are kept in secondary storage, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: the payload is always kept in secondary storage, whatever its size; this lifts the 400 KB limit. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
 
         start_backfill : typing.Optional[bool]
             `true` to start a backfill of the existing records when this save leaves the schema owing one, with webhooks off. Use `POST /v1/schemas/{id}/backfill` for a dry run or other options. Default `false`: the save starts no backfill. It starts none while another backfill runs, at your monthly credit limit, or while the app context is being deleted; `backfill.latest` shows the latest run.
@@ -568,7 +575,7 @@ class RawSchemasClient:
             With `fileProfile: PUBLIC_MEDIA`: the kinds of media this type accepts. Only `image` is available; `video` is refused with errorCode `MEDIA_KIND_NOT_AVAILABLE`. Defaults to `["image"]`.
 
         max_bytes : typing.Optional[int]
-            With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 10485760 (10 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).
+            With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 26214400 (25 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).
 
         content_types : typing.Optional[typing.Sequence[str]]
             With `fileProfile: PUBLIC_MEDIA`: the file types this type declares. A subset of `image/jpeg`, `image/png`, `image/webp` and `image/gif`, which is also the default. An upload of this type whose `fileType` is not one of them is refused at upload start (`MEDIA_FORMAT_NOT_ACCEPTED`).
@@ -588,8 +595,11 @@ class RawSchemasClient:
         based_on : typing.Optional[str]
             The id of an existing schema this one is a CUSTOMIZATION of, when a schema named `typeName` already exists in this context — required in that case (a same-named schema without it is rejected: "specify basedOn"), and must be omitted when this create is the FIRST schema under that name (it becomes that name's shared base, and must be created with no `userId`/`scopes` — a root/unscoped credential). Must point directly at the base (one hop); a schema that itself declares `basedOn` is rejected. Immutable once set.
 
+        ocr : typing.Optional[SchemaRequestOcr]
+            The default `ocr` (`on` or `off`) for documents of this type that are uploaded without one. When the type sets none, the default is `on` for a document that is indexed and `off` for one whose `indexMode` is `NONE`. `on` applies only when the upload stores its text (`storeText`) and the document's filterable fields leave room for the OCR ones; otherwise the document gets `off`. Can be set only on a type whose `allowedSurfaces` includes `document`. On update, omit it to keep it; null removes it.
+
         recovery_window_days : typing.Optional[int]
-            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
+            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; data in primary storage, including small inline bodies, is still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
 
         exclude_from_person_export : typing.Optional[bool]
             When true, this type's records and documents are left out of person-level exports: a subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`, and the manifest names the type with the number of items left out. A variant of the type follows it. Tenant and app-context exports are not affected. Changing it needs a root API key or the CLI bootstrap's provisioning capability. On update, omit to keep it; send null or false to include the type again.
@@ -641,6 +651,7 @@ class RawSchemasClient:
                 "userId": user_id,
                 "scopes": scopes,
                 "basedOn": based_on,
+                "ocr": ocr,
                 "recoveryWindowDays": recovery_window_days,
                 "excludeFromPersonExport": exclude_from_person_export,
                 "stemming": stemming,
@@ -939,7 +950,7 @@ class RawSchemasClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> HttpResponse[SchemaBackfill]:
         """
-        Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. Each record changed is charged once (see Pricing), within your monthly credit limit. Checking records is free today; a later release may charge for it. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
+        Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. A backfill and a dry run are charged for the records they check, and each record a backfill changes is charged once (see Pricing), within your monthly credit limit. A backfill starts about 90 seconds after the request, when the schema's latest change is in use everywhere; a dry run starts at once. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
 
         Parameters
         ----------
@@ -947,10 +958,10 @@ class RawSchemasClient:
             The id of the schema.
 
         dry_run : typing.Optional[bool]
-            `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation. The price leaves out the charge for text over 2 KB. Checking records is free today; a later release may charge for it. Default `false`.
+            `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation and the price of the records it checks. The price leaves out the charge for text over 2 KB. Default `false`.
 
         kinds : typing.Optional[typing.Sequence[SchemaBackfillRequestKindsItem]]
-            Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes.
+            Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes. A kind you name runs even when the schema does not owe it: every record is checked again, and only one that does not match is changed.
 
         webhooks : typing.Optional[bool]
             `true` to send a `record.indexed` webhook for each record the backfill indexes, to the subscriptions that receive that event. Each delivery attempt is charged at the usual webhook price. Default `false`: a backfill sends no webhooks, and fires no triggers.
@@ -1077,7 +1088,7 @@ class RawSchemasClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[SchemaBackfill]:
         """
-        Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Run a new backfill to continue: records already done are not changed again. Requires the `schemas:u` scope.
+        Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Records already checked stay charged. Run a new backfill to continue: it checks every record again, and records already done are not changed again. Requires the `schemas:u` scope.
 
         Parameters
         ----------
@@ -1262,7 +1273,7 @@ class RawSchemasClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> HttpResponse[PublicViewRepublishResponse]:
         """
-        For a schema whose `publicView` is in `projection` mode: rewrites every record's public copy from the record as it is now, in the background. A republish also starts on its own whenever the public view changes, so you need this only to repair copies. Each copy written is billed as a record write. If one is already running for the current public view and making progress, that one is returned. Requires the `schemas:u` scope.
+        For a schema whose `publicView` is in `projection` mode: rewrites every record's public copy from the record as it is now, in the background. A republish also starts on its own whenever the public view changes or a variant (`basedOn`) gains or loses one of the view's `fields`, so you need this only to repair copies. Each copy written is billed as a record write. A republish may also write a published record itself, once, when its payload is in secondary storage (`payloadExternalized` is true) and it was last written before the view listed one of its `fields`. A list or lookup then returns the view's `fields` for that record. That write raises the record's `version` by one and is not billed. A record that is not published is usually left as it is. If a published record's public fields are too large for its public copy (at most 256 KB), or do not fit in the record's primary storage beside its other inline fields (lookup, filterable and `inline: true` fields), the record is not public until you save it with fields that fit. The republish counts it in `oversize`. If one is already running for the current public view and making progress, that one is returned. Requires the `schemas:u` scope.
 
         Parameters
         ----------
@@ -1588,6 +1599,7 @@ class AsyncRawSchemasClient:
         user_id: typing.Optional[str] = OMIT,
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
+        ocr: typing.Optional[SchemaRequestOcr] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
         exclude_from_person_export: typing.Optional[bool] = OMIT,
         stemming: typing.Optional[SchemaRequestStemming] = OMIT,
@@ -1623,13 +1635,13 @@ class AsyncRawSchemasClient:
             UI rendering hints keyed by field id. Each text (`label`, `section`, `helpText`) has at most 4,000 characters.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record or a document leaves only its tombstone, with no `deleteVersionId`. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
 
         storage_profile : typing.Optional[SchemaRequestStorageProfile]
-            Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are externalized to S3, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: always externalize to S3, which lifts the 400 KB item-size ceiling. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
+            Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are kept in secondary storage, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: the payload is always kept in secondary storage, whatever its size; this lifts the 400 KB limit. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
 
         start_backfill : typing.Optional[bool]
             `true` to start a backfill of the existing records when this save leaves the schema owing one, with webhooks off. Use `POST /v1/schemas/{id}/backfill` for a dry run or other options. Default `false`: the save starts no backfill. It starts none while another backfill runs, at your monthly credit limit, or while the app context is being deleted; `backfill.latest` shows the latest run.
@@ -1641,7 +1653,7 @@ class AsyncRawSchemasClient:
             With `fileProfile: PUBLIC_MEDIA`: the kinds of media this type accepts. Only `image` is available; `video` is refused with errorCode `MEDIA_KIND_NOT_AVAILABLE`. Defaults to `["image"]`.
 
         max_bytes : typing.Optional[int]
-            With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 10485760 (10 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).
+            With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 26214400 (25 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).
 
         content_types : typing.Optional[typing.Sequence[str]]
             With `fileProfile: PUBLIC_MEDIA`: the file types this type declares. A subset of `image/jpeg`, `image/png`, `image/webp` and `image/gif`, which is also the default. An upload of this type whose `fileType` is not one of them is refused at upload start (`MEDIA_FORMAT_NOT_ACCEPTED`).
@@ -1661,8 +1673,11 @@ class AsyncRawSchemasClient:
         based_on : typing.Optional[str]
             The id of an existing schema this one is a CUSTOMIZATION of, when a schema named `typeName` already exists in this context — required in that case (a same-named schema without it is rejected: "specify basedOn"), and must be omitted when this create is the FIRST schema under that name (it becomes that name's shared base, and must be created with no `userId`/`scopes` — a root/unscoped credential). Must point directly at the base (one hop); a schema that itself declares `basedOn` is rejected. Immutable once set.
 
+        ocr : typing.Optional[SchemaRequestOcr]
+            The default `ocr` (`on` or `off`) for documents of this type that are uploaded without one. When the type sets none, the default is `on` for a document that is indexed and `off` for one whose `indexMode` is `NONE`. `on` applies only when the upload stores its text (`storeText`) and the document's filterable fields leave room for the OCR ones; otherwise the document gets `off`. Can be set only on a type whose `allowedSurfaces` includes `document`. On update, omit it to keep it; null removes it.
+
         recovery_window_days : typing.Optional[int]
-            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
+            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; data in primary storage, including small inline bodies, is still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
 
         exclude_from_person_export : typing.Optional[bool]
             When true, this type's records and documents are left out of person-level exports: a subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`, and the manifest names the type with the number of items left out. A variant of the type follows it. Tenant and app-context exports are not affected. Changing it needs a root API key or the CLI bootstrap's provisioning capability. On update, omit to keep it; send null or false to include the type again.
@@ -1717,6 +1732,7 @@ class AsyncRawSchemasClient:
                 "userId": user_id,
                 "scopes": scopes,
                 "basedOn": based_on,
+                "ocr": ocr,
                 "recoveryWindowDays": recovery_window_days,
                 "excludeFromPersonExport": exclude_from_person_export,
                 "stemming": stemming,
@@ -1929,6 +1945,7 @@ class AsyncRawSchemasClient:
         user_id: typing.Optional[str] = OMIT,
         scopes: typing.Optional[typing.Sequence[str]] = OMIT,
         based_on: typing.Optional[str] = OMIT,
+        ocr: typing.Optional[SchemaRequestOcr] = OMIT,
         recovery_window_days: typing.Optional[int] = OMIT,
         exclude_from_person_export: typing.Optional[bool] = OMIT,
         stemming: typing.Optional[SchemaRequestStemming] = OMIT,
@@ -1964,13 +1981,13 @@ class AsyncRawSchemasClient:
             UI rendering hints keyed by field id. Each text (`label`, `section`, `helpText`) has at most 4,000 characters.
 
         capabilities : typing.Optional[typing.Dict[str, bool]]
-            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
+            Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record or a document leaves only its tombstone, with no `deleteVersionId`. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false; opt-in) controls accounting-of-disclosures logging: when true, each governed read of this schema's records writes a retained, subject-enumerable access record. The effective value resolves in order: this schema flag, then your context's default, then the platform default (false). `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. Any other key is refused with 400, unless the stored schema already has it.
 
         index_mode : typing.Optional[SchemaRequestIndexMode]
             Default search-index mode for instances of this type — applies to records of this type and to documents bound to this schema, unless the individual record or document sets its own indexMode. HYBRID, SEMANTIC, and TEXT make content searchable; NONE is store-only (the data is persisted, retrievable, and usable for lookups, but not searchable). Omit for no default: a record with no indexMode of its own then defaults to NONE, and a document with no indexMode is rejected.
 
         storage_profile : typing.Optional[SchemaRequestStorageProfile]
-            Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are externalized to S3, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: always externalize to S3, which lifts the 400 KB item-size ceiling. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
+            Where this type's payload is stored. STANDARD (default): payloads of 4 KB or larger are kept in secondary storage, smaller ones are stored inline. LOW_LATENCY: always store inline for the lowest read latency. LARGE_PAYLOAD: the payload is always kept in secondary storage, whatever its size; this lifts the 400 KB limit. For externalized types, list and lookup responses return only the indexed projection unless you pass `includePayload=true`.
 
         start_backfill : typing.Optional[bool]
             `true` to start a backfill of the existing records when this save leaves the schema owing one, with webhooks off. Use `POST /v1/schemas/{id}/backfill` for a dry run or other options. Default `false`: the save starts no backfill. It starts none while another backfill runs, at your monthly credit limit, or while the app context is being deleted; `backfill.latest` shows the latest run.
@@ -1982,7 +1999,7 @@ class AsyncRawSchemasClient:
             With `fileProfile: PUBLIC_MEDIA`: the kinds of media this type accepts. Only `image` is available; `video` is refused with errorCode `MEDIA_KIND_NOT_AVAILABLE`. Defaults to `["image"]`.
 
         max_bytes : typing.Optional[int]
-            With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 10485760 (10 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).
+            With `fileProfile: PUBLIC_MEDIA`: the largest file, in bytes, this type declares. At most 26214400 (25 MiB), which is also the default. An upload of this type whose `size` is above it is refused at upload start (`MEDIA_TOO_LARGE`).
 
         content_types : typing.Optional[typing.Sequence[str]]
             With `fileProfile: PUBLIC_MEDIA`: the file types this type declares. A subset of `image/jpeg`, `image/png`, `image/webp` and `image/gif`, which is also the default. An upload of this type whose `fileType` is not one of them is refused at upload start (`MEDIA_FORMAT_NOT_ACCEPTED`).
@@ -2002,8 +2019,11 @@ class AsyncRawSchemasClient:
         based_on : typing.Optional[str]
             The id of an existing schema this one is a CUSTOMIZATION of, when a schema named `typeName` already exists in this context — required in that case (a same-named schema without it is rejected: "specify basedOn"), and must be omitted when this create is the FIRST schema under that name (it becomes that name's shared base, and must be created with no `userId`/`scopes` — a root/unscoped credential). Must point directly at the base (one hop); a schema that itself declares `basedOn` is rejected. Immutable once set.
 
+        ocr : typing.Optional[SchemaRequestOcr]
+            The default `ocr` (`on` or `off`) for documents of this type that are uploaded without one. When the type sets none, the default is `on` for a document that is indexed and `off` for one whose `indexMode` is `NONE`. `on` applies only when the upload stores its text (`storeText`) and the document's filterable fields leave room for the OCR ones; otherwise the document gets `off`. Can be set only on a type whose `allowedSurfaces` includes `document`. On update, omit it to keep it; null removes it.
+
         recovery_window_days : typing.Optional[int]
-            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; database rows, including small inline bodies, are still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
+            How many days a replaced or deleted copy of this type's stored objects is kept for recovery: its record and document payloads, document text revisions, uploaded files and their extracted text. One of 0, 35, 90, 180 or 365; 0 keeps no recovery copy (a replaced or deleted object is removed by the next lifecycle run, usually within a day or two; data in primary storage, including small inline bodies, is still covered by the platform's database backups). Omit to inherit the app context's setting, then the account's, then 35 days. The window is fixed when each object is written: changing it never affects objects already stored. Lengthening it needs only `schemas:u`; shortening it, or setting a shorter value than the one inherited, needs the account owner (a root API key, or the developer portal) and is otherwise refused with errorCode `RECOVERY_WINDOW_OWNER_ONLY`. On update, omit to keep it; send null to remove the override.
 
         exclude_from_person_export : typing.Optional[bool]
             When true, this type's records and documents are left out of person-level exports: a subject export (`POST /v1/admin/export` with `scope: subject`) leaves them out unless the request sets `includeExcludedFromPersonExport`, and the manifest names the type with the number of items left out. A variant of the type follows it. Tenant and app-context exports are not affected. Changing it needs a root API key or the CLI bootstrap's provisioning capability. On update, omit to keep it; send null or false to include the type again.
@@ -2055,6 +2075,7 @@ class AsyncRawSchemasClient:
                 "userId": user_id,
                 "scopes": scopes,
                 "basedOn": based_on,
+                "ocr": ocr,
                 "recoveryWindowDays": recovery_window_days,
                 "excludeFromPersonExport": exclude_from_person_export,
                 "stemming": stemming,
@@ -2355,7 +2376,7 @@ class AsyncRawSchemasClient:
         request_options: typing.Optional[RequestOptions] = None,
     ) -> AsyncHttpResponse[SchemaBackfill]:
         """
-        Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. Each record changed is charged once (see Pricing), within your monthly credit limit. Checking records is free today; a later release may charge for it. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
+        Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. A backfill and a dry run are charged for the records they check, and each record a backfill changes is charged once (see Pricing), within your monthly credit limit. A backfill starts about 90 seconds after the request, when the schema's latest change is in use everywhere; a dry run starts at once. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
 
         Parameters
         ----------
@@ -2363,10 +2384,10 @@ class AsyncRawSchemasClient:
             The id of the schema.
 
         dry_run : typing.Optional[bool]
-            `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation. The price leaves out the charge for text over 2 KB. Checking records is free today; a later release may charge for it. Default `false`.
+            `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation and the price of the records it checks. The price leaves out the charge for text over 2 KB. Default `false`.
 
         kinds : typing.Optional[typing.Sequence[SchemaBackfillRequestKindsItem]]
-            Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes.
+            Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes. A kind you name runs even when the schema does not owe it: every record is checked again, and only one that does not match is changed.
 
         webhooks : typing.Optional[bool]
             `true` to send a `record.indexed` webhook for each record the backfill indexes, to the subscriptions that receive that event. Each delivery attempt is charged at the usual webhook price. Default `false`: a backfill sends no webhooks, and fires no triggers.
@@ -2493,7 +2514,7 @@ class AsyncRawSchemasClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[SchemaBackfill]:
         """
-        Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Run a new backfill to continue: records already done are not changed again. Requires the `schemas:u` scope.
+        Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Records already checked stay charged. Run a new backfill to continue: it checks every record again, and records already done are not changed again. Requires the `schemas:u` scope.
 
         Parameters
         ----------
@@ -2678,7 +2699,7 @@ class AsyncRawSchemasClient:
         self, id: str, *, request_options: typing.Optional[RequestOptions] = None
     ) -> AsyncHttpResponse[PublicViewRepublishResponse]:
         """
-        For a schema whose `publicView` is in `projection` mode: rewrites every record's public copy from the record as it is now, in the background. A republish also starts on its own whenever the public view changes, so you need this only to repair copies. Each copy written is billed as a record write. If one is already running for the current public view and making progress, that one is returned. Requires the `schemas:u` scope.
+        For a schema whose `publicView` is in `projection` mode: rewrites every record's public copy from the record as it is now, in the background. A republish also starts on its own whenever the public view changes or a variant (`basedOn`) gains or loses one of the view's `fields`, so you need this only to repair copies. Each copy written is billed as a record write. A republish may also write a published record itself, once, when its payload is in secondary storage (`payloadExternalized` is true) and it was last written before the view listed one of its `fields`. A list or lookup then returns the view's `fields` for that record. That write raises the record's `version` by one and is not billed. A record that is not published is usually left as it is. If a published record's public fields are too large for its public copy (at most 256 KB), or do not fit in the record's primary storage beside its other inline fields (lookup, filterable and `inline: true` fields), the record is not public until you save it with fields that fit. The republish counts it in `oversize`. If one is already running for the current public view and making progress, that one is returned. Requires the `schemas:u` scope.
 
         Parameters
         ----------

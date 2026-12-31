@@ -35,7 +35,7 @@ class ErasureCertificate(UniversalBaseModel):
         FieldMetadata(alias="danglingReferences"),
         pydantic.Field(
             alias="danglingReferences",
-            description="Number of rows that referenced the erased subject through a reverse-indexed `reference` field, counted before the erasure ran (including any such rows that the same request then deleted); it can include a row that references another subject of a different type holding the same value. Reverse indexing is a schema setting the public API does not offer, so this is 0 for schemas created through it; a plain `reference` field, or an id copied into a text field, is not counted. This is a report for your own diagnosis: erasure does not change the rows it keeps, so nothing is repaired for you.",
+            description="Number of rows that referenced the erased subject through a reverse-indexed `reference` field, counted before the erasure ran (including any such rows that the same request then deleted); it can include a row that references another subject of a different type holding the same value. Reverse indexing is a schema setting the public API does not offer, so this is 0 for schemas created through it; a plain `reference` field, or an id copied into a text field, is not counted. This is a report for your own diagnosis: erasure never changes a `reference` value in a row it keeps, so nothing is repaired for you.",
         ),
     ] = None
     shared_rows_skipped: typing_extensions.Annotated[
@@ -44,6 +44,30 @@ class ErasureCertificate(UniversalBaseModel):
         pydantic.Field(
             alias="sharedRowsSkipped",
             description="Number of rows the subject owned together with another owner scope or principal. These are kept and counted here, not erased. A co-owned record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`) is erased, and is counted as deleted instead.",
+        ),
+    ] = None
+    retained_rows: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="retainedRows"),
+        pydantic.Field(
+            alias="retainedRows",
+            description="What the request asked to be done with the rows counted in `sharedRowsSkipped`: `keep` or `clearAttribution`. For an account deletion a user requested themselves, it is the setting in force when they requested it. With `clearAttribution`, `retainedRowsCleared` says how many rows were changed.",
+        ),
+    ] = None
+    retained_rows_cleared: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="retainedRowsCleared"),
+        pydantic.Field(
+            alias="retainedRowsCleared",
+            description="Present when `retainedRows` is `clearAttribution`: how many of the rows counted in `sharedRowsSkipped` no longer name the subject as an owner. The others are kept unchanged and are not counted here: those in `retainedRowsOtherOwnerErased`, and any row that could not be updated, for example because it no longer matches its schema.",
+        ),
+    ] = None
+    retained_rows_other_owner_erased: typing_extensions.Annotated[
+        typing.Optional[int],
+        FieldMetadata(alias="retainedRowsOtherOwnerErased"),
+        pydantic.Field(
+            alias="retainedRowsOtherOwnerErased",
+            description="Present when `retainedRows` is `clearAttribution`: how many of the rows counted in `sharedRowsSkipped` were left unchanged because their only other owner is erased or being erased too. They still name both owners. Once the other owner's identity is deleted, another erasure request does not change them: delete them, or give them a new owner.",
         ),
     ] = None
     audit_disposition: typing_extensions.Annotated[
@@ -59,7 +83,7 @@ class ErasureCertificate(UniversalBaseModel):
         FieldMetadata(alias="identityRetained"),
         pydantic.Field(
             alias="identityRetained",
-            description="Present and true when the subject's identity, and its identity-level audit history under `purge`, were deliberately kept because the request's `contextScope` did not cover every context of your account. The identity is account-wide, so it is deleted only by a request that covers every context (or, for an entity that belongs to a single context, that lists that context); send a further request without `contextScope` to finish. Absent when the identity was deleted.",
+            description="Present and true when the subject's identity, and its identity-level audit history under `purge`, were deliberately kept because the request's `contextScope` did not cover every context of your account. The identity is account-wide, so it is deleted only by a request that covers every context (or, for an entity that belongs to a single context, that lists that context); send a further request without `contextScope` to finish. When a user deletes their own account, it is true if the user still has access or data in another app context, is an owner of the account, or if Vectros could not check this. Absent when the identity was deleted.",
         ),
     ] = None
 

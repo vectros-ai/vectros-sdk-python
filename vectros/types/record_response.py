@@ -72,7 +72,7 @@ class RecordResponse(UniversalBaseModel):
         FieldMetadata(alias="payloadBytes"),
         pydantic.Field(
             alias="payloadBytes",
-            description="Size in bytes of the full externalized payload. Present only when `payloadExternalized` is true.",
+            description="Size in bytes of the whole stored payload, including fields that this response leaves out or redacts. Present only when `payloadExternalized` is true.",
         ),
     ] = None
     payload_partial: typing_extensions.Annotated[

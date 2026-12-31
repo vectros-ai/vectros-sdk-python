@@ -10,7 +10,7 @@ from ..core.serialization import FieldMetadata
 
 class RefusalsSection(UniversalBaseModel):
     """
-    Requests refused by each concurrency limit in the last 24 hours, by the limit's name in the `limits` section
+    Requests refused by each concurrency limit in the last 24 hours, by the limit's name in the `limits` section. The limits on inference requests and public searches in progress are not included.
     """
 
     hours: typing.Optional[int] = pydantic.Field(default=None)

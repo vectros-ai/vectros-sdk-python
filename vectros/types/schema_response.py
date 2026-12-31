@@ -62,7 +62,7 @@ class SchemaResponse(UniversalBaseModel):
     ] = None
     capabilities: typing.Optional[typing.Dict[str, bool]] = pydantic.Field(default=None)
     """
-    Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false) controls accounting-of-disclosures logging for reads of this type's records. `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists.
+    Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record or a document leaves only its tombstone, with no `deleteVersionId`. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false) controls accounting-of-disclosures logging for reads of this type's records. `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists.
     """
 
     storage_profile: typing_extensions.Annotated[
@@ -70,7 +70,7 @@ class SchemaResponse(UniversalBaseModel):
         FieldMetadata(alias="storageProfile"),
         pydantic.Field(
             alias="storageProfile",
-            description="Payload storage profile: STANDARD (externalize large payloads to S3), LOW_LATENCY (always store inline), or LARGE_PAYLOAD (always externalize). Defaults to STANDARD.",
+            description="Payload storage profile: STANDARD (large payloads are kept in secondary storage), LOW_LATENCY (always stored inline), or LARGE_PAYLOAD (always kept in secondary storage, whatever the size). Defaults to STANDARD.",
         ),
     ] = None
     stemming: typing.Optional[str] = pydantic.Field(default=None)
@@ -116,7 +116,7 @@ class SchemaResponse(UniversalBaseModel):
         FieldMetadata(alias="maxBytes"),
         pydantic.Field(
             alias="maxBytes",
-            description="For a public-media type: the largest file, in bytes, as declared (absent means 10485760, 10 MiB).",
+            description="For a public-media type: the largest file, in bytes, as declared (absent means 26214400, 25 MiB).",
         ),
     ] = None
     content_types: typing_extensions.Annotated[
@@ -135,6 +135,11 @@ class SchemaResponse(UniversalBaseModel):
             description="Default search-index mode for this type's records: HYBRID, SEMANTIC, TEXT, or NONE (store-only, not searchable).",
         ),
     ] = None
+    ocr: typing.Optional[str] = pydantic.Field(default=None)
+    """
+    The default `ocr` for documents of this type that are uploaded without one. Absent when the type sets none.
+    """
+
     allowed_surfaces: typing_extensions.Annotated[
         typing.Optional[typing.List[str]],
         FieldMetadata(alias="allowedSurfaces"),
